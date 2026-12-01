@@ -430,6 +430,34 @@ describe('catalog quản trị', () => {
 });
 
 describe('identity', () => {
+  it('phạm vi platform đi qua /v1/platform/organizations — superadmin không phải thành viên', async () => {
+    reply = { status: 200, body: [] };
+    await getOrganization(client, 'org1', 'platform');
+    await getMembers(client, 'org1', 'platform');
+    await renameOrganization(client, 'org1', 'Tên mới', 'platform');
+    await changeMemberRole(client, 'org1', 'u1', 'ORG_ADMIN', 'platform');
+    await removeMember(client, 'org1', 'u1', 'platform');
+    await revokeMemberSessions(client, 'org1', 'u1', undefined, 'platform');
+    await sendMemberPasswordReset(client, 'org1', 'u1', 'platform');
+    await getPendingInvitations(client, 'org1', 'platform');
+    await revokeInvitation(client, 'org1', 'i1', 'platform');
+    await getAuditLogs(client, 'org1', {}, 'platform');
+
+    const base = '/v1/platform/organizations/org1';
+    expect(seen.map((s) => `${s.method} ${s.url.split('?')[0]}`)).toEqual([
+      `GET ${base}`,
+      `GET ${base}/members`,
+      `PATCH ${base}`,
+      `PATCH ${base}/members/u1`,
+      `DELETE ${base}/members/u1`,
+      `DELETE ${base}/members/u1/sessions`,
+      `POST ${base}/members/u1/password-reset`,
+      `GET ${base}/invitations`,
+      `DELETE ${base}/invitations/i1`,
+      `GET ${base}/audit-logs`,
+    ]);
+  });
+
   it('đường dẫn của thành viên, lời mời và tổ chức', async () => {
     reply = { status: 200, body: [] };
     await getMyOrganizations(client);
@@ -600,7 +628,9 @@ describe('support', () => {
     expect(thread.action?.kind).toBe('PAYMENT');
     if (thread.action?.kind === 'PAYMENT') {
       expect(thread.action.status).toBe('PAID');
-      expect(thread.action.lines).toEqual([{ zoneName: 'VIP', quantity: 2, unitPriceVnd: 1_800_000 }]);
+      expect(thread.action.lines).toEqual([
+        { zoneName: 'VIP', quantity: 2, unitPriceVnd: 1_800_000 },
+      ]);
     }
   });
 
@@ -646,7 +676,11 @@ describe('media — tải ảnh bìa', () => {
   it('requestPosterUpload: POST kèm contentType', async () => {
     reply = {
       status: 200,
-      body: { uploadUrl: 'http://s3.test/put', publicUrl: 'http://cdn/x', contentType: 'image/png' },
+      body: {
+        uploadUrl: 'http://s3.test/put',
+        publicUrl: 'http://cdn/x',
+        contentType: 'image/png',
+      },
     };
     await requestPosterUpload(client, 'org1', 'image/png');
     const call = only();
@@ -666,7 +700,11 @@ describe('media — tải ảnh bìa', () => {
     );
     const file = new File(['png'], 'a.png', { type: 'image/png' });
     const url = await uploadPoster(
-      { uploadUrl: 'http://s3.test/put', publicUrl: 'http://cdn/x', contentType: 'image/png' } as never,
+      {
+        uploadUrl: 'http://s3.test/put',
+        publicUrl: 'http://cdn/x',
+        contentType: 'image/png',
+      } as never,
       file,
     );
     expect(url).toBe('http://cdn/x');

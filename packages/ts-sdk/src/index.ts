@@ -64,6 +64,7 @@ export {
   setStaffAssignments,
   setStaffEvents,
   suspendOrganization,
+  type OrganizationScope,
 } from './api/identity';
 export {
   createEvent,

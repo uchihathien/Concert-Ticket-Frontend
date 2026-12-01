@@ -28,6 +28,7 @@ import {
   sendMemberPasswordReset,
   setStaffEvents,
   suspendOrganization,
+  type OrganizationScope,
 } from '../api/identity';
 import { useApiClient } from '../query/provider';
 import { queryKeys, staleTime } from '../query/keys';
@@ -52,21 +53,27 @@ export function useMyOrganizations() {
   });
 }
 
-export function useOrganization(organizationId: string | null | undefined) {
+export function useOrganization(
+  organizationId: string | null | undefined,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   return useQuery({
     queryKey: queryKeys.identity.organization(organizationId ?? ''),
-    queryFn: () => getOrganization(client, organizationId as string),
+    queryFn: () => getOrganization(client, organizationId as string, scope),
     enabled: Boolean(organizationId),
     staleTime: staleTime.ADMIN_TABLE,
   });
 }
 
-export function useOrganizationMembers(organizationId: string | null | undefined) {
+export function useOrganizationMembers(
+  organizationId: string | null | undefined,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   return useQuery({
     queryKey: queryKeys.identity.members(organizationId ?? ''),
-    queryFn: () => getMembers(client, organizationId as string),
+    queryFn: () => getMembers(client, organizationId as string, scope),
     enabled: Boolean(organizationId),
     staleTime: staleTime.ADMIN_TABLE,
   });
@@ -140,12 +147,15 @@ export function useCreateOrganization() {
  * superadmin, ở ô chọn tổ chức của `web-admin` và ở tiêu đề màn chi tiết. Bỏ sót một chỗ thì màn
  * hình còn lại hiện tên cũ và người dùng tưởng lệnh đổi tên đã trượt.
  */
-export function useRenameOrganization(organizationId: string) {
+export function useRenameOrganization(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (name: string) => renameOrganization(client, organizationId, name),
+    mutationFn: (name: string) => renameOrganization(client, organizationId, name, scope),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.identity.organization(organizationId),
@@ -214,13 +224,16 @@ export function useHasPermission(
   return (data.organizations[organizationId] ?? []).includes(permission);
 }
 
-export function useChangeMemberRole(organizationId: string) {
+export function useChangeMemberRole(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: { userId: string; role: OrganizationRole }) =>
-      changeMemberRole(client, organizationId, input.userId, input.role),
+      changeMemberRole(client, organizationId, input.userId, input.role, scope),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.identity.members(organizationId) });
       // Quyền trên màn hình có thể đổi theo: backend chặn việc tự đổi vai trò của mình, nhưng
@@ -230,12 +243,15 @@ export function useChangeMemberRole(organizationId: string) {
   });
 }
 
-export function useRemoveMember(organizationId: string) {
+export function useRemoveMember(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (userId: string) => removeMember(client, organizationId, userId),
+    mutationFn: (userId: string) => removeMember(client, organizationId, userId, scope),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.identity.members(organizationId) });
     },
@@ -249,38 +265,50 @@ export function useRemoveMember(organizationId: string) {
  * đó vẫn là thành viên, vẫn giữ nguyên vai trò. Thứ đổi là phiên đăng nhập của họ, và bảng thành
  * viên không hiển thị phiên.
  */
-export function useRevokeMemberSessions(organizationId: string) {
+export function useRevokeMemberSessions(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   return useMutation({
     mutationFn: (input: { userId: string; reason?: string }) =>
-      revokeMemberSessions(client, organizationId, input.userId, input.reason),
+      revokeMemberSessions(client, organizationId, input.userId, input.reason, scope),
   });
 }
 
 /** Nhờ Keycloak gửi thư đặt lại mật khẩu. Không trả về liên kết — nó đi thẳng tới hộp thư. */
-export function useSendMemberPasswordReset(organizationId: string) {
+export function useSendMemberPasswordReset(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   return useMutation({
-    mutationFn: (userId: string) => sendMemberPasswordReset(client, organizationId, userId),
+    mutationFn: (userId: string) => sendMemberPasswordReset(client, organizationId, userId, scope),
   });
 }
 
-export function usePendingInvitations(organizationId: string | null | undefined) {
+export function usePendingInvitations(
+  organizationId: string | null | undefined,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   return useQuery({
     queryKey: queryKeys.identity.invitations(organizationId ?? ''),
-    queryFn: () => getPendingInvitations(client, organizationId as string),
+    queryFn: () => getPendingInvitations(client, organizationId as string, scope),
     enabled: Boolean(organizationId),
     staleTime: staleTime.ADMIN_TABLE,
   });
 }
 
-export function useRevokeInvitation(organizationId: string) {
+export function useRevokeInvitation(
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (invitationId: string) => revokeInvitation(client, organizationId, invitationId),
+    mutationFn: (invitationId: string) => revokeInvitation(client, organizationId, invitationId, scope),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.identity.invitations(organizationId),
@@ -292,6 +320,7 @@ export function useRevokeInvitation(organizationId: string) {
 export function useAuditLogs(
   organizationId: string | null | undefined,
   params: AuditLogParams = {},
+  scope: OrganizationScope = 'organization',
 ) {
   const client = useApiClient();
   const normalized = {
@@ -304,7 +333,7 @@ export function useAuditLogs(
 
   return useQuery({
     queryKey: queryKeys.identity.auditLogs(organizationId ?? '', normalized),
-    queryFn: () => getAuditLogs(client, organizationId as string, normalized),
+    queryFn: () => getAuditLogs(client, organizationId as string, normalized, scope),
     enabled: Boolean(organizationId),
     staleTime: staleTime.ADMIN_TABLE,
   });
