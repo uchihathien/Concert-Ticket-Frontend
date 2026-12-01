@@ -29,6 +29,20 @@ import type {
  * `/internal/**` cố ý không có route ở gateway — frontend không gọi được và không nên gọi.
  */
 
+/**
+ * Ai đang thao tác lên tổ chức.
+ *
+ * `organization` (mặc định) là thành viên của chính tổ chức. `platform` là superadmin: họ không phải
+ * thành viên, nên `/v1/organizations/{id}` cố ý trả 404 và phải đi qua `/v1/platform/organizations/{id}`.
+ */
+export type OrganizationScope = 'organization' | 'platform';
+
+function organizationPath(organizationId: string, scope: OrganizationScope): string {
+  return scope === 'platform'
+    ? `/v1/platform/organizations/${organizationId}`
+    : `/v1/organizations/${organizationId}`;
+}
+
 export async function getMyOrganizations(client: ApiClient): Promise<OrganizationSummary[]> {
   const response = await client.get<OrganizationSummary[]>('/v1/me/organizations');
   return response.data;
@@ -54,13 +68,18 @@ export async function acceptMyInvitation(
 export async function getOrganization(
   client: ApiClient,
   organizationId: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<OrganizationSummary> {
-  const response = await client.get<OrganizationSummary>(`/v1/organizations/${organizationId}`);
+  const response = await client.get<OrganizationSummary>(organizationPath(organizationId, scope));
   return response.data;
 }
 
-export async function getMembers(client: ApiClient, organizationId: string): Promise<Member[]> {
-  const response = await client.get<Member[]>(`/v1/organizations/${organizationId}/members`);
+export async function getMembers(
+  client: ApiClient,
+  organizationId: string,
+  scope: OrganizationScope = 'organization',
+): Promise<Member[]> {
+  const response = await client.get<Member[]>(`${organizationPath(organizationId, scope)}/members`);
   return response.data;
 }
 
@@ -141,8 +160,9 @@ export async function renameOrganization(
   client: ApiClient,
   organizationId: string,
   name: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<OrganizationSummary> {
-  const response = await client.patch<OrganizationSummary>(`/v1/organizations/${organizationId}`, {
+  const response = await client.patch<OrganizationSummary>(organizationPath(organizationId, scope), {
     name,
   });
   return response.data;
@@ -153,9 +173,10 @@ export async function changeMemberRole(
   organizationId: string,
   userId: string,
   role: OrganizationRole,
+  scope: OrganizationScope = 'organization',
 ): Promise<Member[]> {
   const response = await client.patch<Member[]>(
-    `/v1/organizations/${organizationId}/members/${userId}`,
+    `${organizationPath(organizationId, scope)}/members/${userId}`,
     { role },
   );
   return response.data;
@@ -165,9 +186,10 @@ export async function removeMember(
   client: ApiClient,
   organizationId: string,
   userId: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<Member[]> {
   const response = await client.delete<Member[]>(
-    `/v1/organizations/${organizationId}/members/${userId}`,
+    `${organizationPath(organizationId, scope)}/members/${userId}`,
   );
   return response.data;
 }
@@ -183,10 +205,11 @@ export async function revokeMemberSessions(
   organizationId: string,
   userId: string,
   reason?: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<void> {
   const query = reason ? `?reason=${encodeURIComponent(reason)}` : '';
   await client.delete<void>(
-    `/v1/organizations/${organizationId}/members/${userId}/sessions${query}`,
+    `${organizationPath(organizationId, scope)}/members/${userId}/sessions${query}`,
   );
 }
 
@@ -204,16 +227,18 @@ export async function sendMemberPasswordReset(
   client: ApiClient,
   organizationId: string,
   userId: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<void> {
-  await client.post<void>(`/v1/organizations/${organizationId}/members/${userId}/password-reset`);
+  await client.post<void>(`${organizationPath(organizationId, scope)}/members/${userId}/password-reset`);
 }
 
 export async function getPendingInvitations(
   client: ApiClient,
   organizationId: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<PendingInvitation[]> {
   const response = await client.get<PendingInvitation[]>(
-    `/v1/organizations/${organizationId}/invitations`,
+    `${organizationPath(organizationId, scope)}/invitations`,
   );
   return response.data;
 }
@@ -222,17 +247,19 @@ export async function revokeInvitation(
   client: ApiClient,
   organizationId: string,
   invitationId: string,
+  scope: OrganizationScope = 'organization',
 ): Promise<void> {
-  await client.delete<void>(`/v1/organizations/${organizationId}/invitations/${invitationId}`);
+  await client.delete<void>(`${organizationPath(organizationId, scope)}/invitations/${invitationId}`);
 }
 
 export async function getAuditLogs(
   client: ApiClient,
   organizationId: string,
   params: AuditLogParams = {},
+  scope: OrganizationScope = 'organization',
 ): Promise<AuditEntry[]> {
   const response = await client.get<AuditEntry[]>(
-    `/v1/organizations/${organizationId}/audit-logs?${auditQuery(params)}`,
+    `${organizationPath(organizationId, scope)}/audit-logs?${auditQuery(params)}`,
   );
   return response.data;
 }

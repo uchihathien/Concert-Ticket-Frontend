@@ -76,12 +76,11 @@ import { UserAccountDialog } from '@/components/UserAccountDialog';
  * Khoá tổ chức, cấp thẳng một quản trị viên, đọc vết thao tác — cả ba đã có endpoint và có hook
  * trong SDK từ lâu, nhưng không màn nào gọi tới, nên cách duy nhất để dùng là curl.
  *
- * <h3>Vì sao superadmin đọc được dữ liệu của tổ chức mà không phải thành viên</h3>
+ * <h3>Vì sao mọi hook ở đây mang phạm vi `platform`</h3>
  *
- * `TenantContext.requireMember` và `requirePermission` đều cho superadmin đi qua, đúng một chỗ ở
- * backend. Nên các hook `useOrganizationMembers` / `usePendingInvitations` / `useAuditLogs` ở đây là
- * cùng những hook mà `web-admin` dùng — không có đường đọc riêng cho nền tảng, và cũng không nên có
- * bản sao thứ hai của cùng một truy vấn.
+ * Superadmin không phải thành viên của tổ chức, và backend cố ý trả 404 cho họ ở
+ * `/v1/organizations/{id}/**`. Cùng những hook mà `web-admin` dùng, nhưng phạm vi `platform` đưa
+ * chúng sang `/v1/platform/organizations/{id}/**`, nơi kiểm quyền nền tảng (ADR-1010).
  *
  * <h3>Bộ lọc của màn này nằm trong state, không trên URL</h3>
  *
@@ -90,7 +89,7 @@ import { UserAccountDialog } from '@/components/UserAccountDialog';
  */
 export default function OrganizationDetailPage() {
   const params = useParams<{ organizationId: string }>();
-  const organization = useOrganization(params.organizationId);
+  const organization = useOrganization(params.organizationId, 'platform');
 
   if (organization.isError) {
     return (
@@ -160,25 +159,29 @@ function OrganizationDetail({ organization }: { organization: OrganizationSummar
   const canManage = useHasPermission('PLATFORM_ORG_MANAGE', null);
   const canManageUsers = useHasPermission('PLATFORM_USER_MANAGE', null);
 
-  const members = useOrganizationMembers(organizationId);
-  const invitations = usePendingInvitations(organizationId);
+  const members = useOrganizationMembers(organizationId, 'platform');
+  const invitations = usePendingInvitations(organizationId, 'platform');
 
   const [auditAction, setAuditAction] = useState('');
   const [auditPage, setAuditPage] = useState(0);
-  const audit = useAuditLogs(organizationId, {
-    action: auditAction || null,
-    limit: AUDIT_PAGE_SIZE,
-    offset: auditPage * AUDIT_PAGE_SIZE,
-  });
+  const audit = useAuditLogs(
+    organizationId,
+    {
+      action: auditAction || null,
+      limit: AUDIT_PAGE_SIZE,
+      offset: auditPage * AUDIT_PAGE_SIZE,
+    },
+    'platform',
+  );
 
-  const rename = useRenameOrganization(organizationId);
+  const rename = useRenameOrganization(organizationId, 'platform');
   const lifecycle = useOrganizationLifecycle();
   const grantMember = useGrantMember(organizationId);
-  const changeRole = useChangeMemberRole(organizationId);
-  const removeMember = useRemoveMember(organizationId);
-  const revokeSessions = useRevokeMemberSessions(organizationId);
-  const sendPasswordReset = useSendMemberPasswordReset(organizationId);
-  const revokeInvitation = useRevokeInvitation(organizationId);
+  const changeRole = useChangeMemberRole(organizationId, 'platform');
+  const removeMember = useRemoveMember(organizationId, 'platform');
+  const revokeSessions = useRevokeMemberSessions(organizationId, 'platform');
+  const sendPasswordReset = useSendMemberPasswordReset(organizationId, 'platform');
+  const revokeInvitation = useRevokeInvitation(organizationId, 'platform');
 
   const [renaming, setRenaming] = useState(false);
   const [granting, setGranting] = useState(false);
