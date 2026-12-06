@@ -290,10 +290,10 @@
   padding: var(--nt-space-3) var(--nt-space-4);
   text-align: center;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--nt-primary-ink);
   background: var(--nt-primary);
-  border-radius: var(--nt-radius);
+  border-radius: 100px;
   text-decoration: none;
 }
 
@@ -322,9 +322,9 @@
  */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--nt-border);
-  border-radius: var(--nt-radius);
-  overflow: hidden;
+  padding: 4px;
+  background: var(--nt-surface);
+  border-radius: 100px;
 }
 
 .segment {
@@ -332,15 +332,12 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--nt-text-muted);
-  background: var(--nt-surface);
+  background: transparent;
   border: none;
+  border-radius: 100px;
   padding: var(--nt-space-2) var(--nt-space-4);
   cursor: pointer;
   white-space: nowrap;
-}
-
-.segment + .segment {
-  border-left: 1px solid var(--nt-border);
 }
 
 .segment:hover {

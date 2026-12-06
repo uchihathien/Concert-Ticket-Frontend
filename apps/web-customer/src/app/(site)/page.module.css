@@ -1,61 +1,656 @@
-/* Chỉ còn phần bố cục của riêng trang chủ. Header/footer nằm ở `components/site.module.css`,
-   còn thẻ sự kiện, chip và dải cuộn nằm ở `@nexaticket/ui` để trang danh sách dùng lại y hệt. */
+/*
+ * Trang chủ — tông Framer (design-md/framer/DESIGN.md).
+ *
+ * File này chỉ lo bố cục của riêng trang chủ. Token màu ở `app/framer-theme.css`; header/footer ở
+ * `components/site.module.css`; thẻ sự kiện, chip và dải cuộn ở `@nexaticket/ui` để trang danh
+ * sách dùng lại y hệt.
+ */
 
-.hero,
-.chips,
-.section,
-.row {
+.page {
+  --gutter: var(--nt-space-6);
+  padding-bottom: var(--fx-section);
+}
+
+.container {
   max-width: 1280px;
-  margin: 0 auto;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-.hero {
-  padding: var(--nt-space-6);
+/* Nút viên thuốc ---------------------------------------------------------------
+   Framer chỉ có hai kiểu nút chữ: trắng (chính) và than chì (phụ). Không có nút viền rỗng. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nt-space-2);
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 100px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--nt-motion-ui),
+    transform var(--nt-motion-ui);
 }
 
-.chips {
-  padding: 0 var(--nt-space-6) var(--nt-space-6);
+/* Framer nhấn nút bằng cách co nhẹ, không tối màu nền. */
+.pill:active {
+  transform: scale(0.97);
+}
+
+/* reset.css đặt `border-radius` cho mọi `:focus-visible` — giữ nguyên dáng viên thuốc khi focus. */
+.pill:focus-visible {
+  border-radius: 100px;
+}
+
+.pillPrimary {
+  background: var(--nt-primary);
+  color: var(--nt-primary-ink);
+}
+
+.pillPrimary:hover {
+  background: var(--nt-primary-hover);
+}
+
+.pillSecondary {
+  background: var(--nt-surface);
+  color: var(--nt-text);
+}
+
+.pillSecondary:hover {
+  background: var(--nt-elevated);
+}
+
+/* Mở đầu ---------------------------------------------------------------------- */
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--nt-space-6) 56px;
+  padding-block: clamp(32px, 4.5vw, 64px) clamp(24px, 3vw, 40px);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  margin: 0 0 20px;
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--nt-text);
+}
+
+/*
+ * Tiêu đề cỡ áp phích. Giãn chữ âm ~5% cỡ chữ là chữ ký của Framer — thu nhỏ CỠ khi cần, đừng
+ * nới khoảng cách chữ.
+ *
+ * `line-height` 0.98 thay vì 0.85 của bản gốc: tiếng Việt có dấu thanh chồng lên chữ (ố, ễ…), chừa
+ * 0.85 thì dấu của dòng dưới chạm chân chữ của dòng trên.
+ */
+.display {
+  margin: 0;
+  font-size: clamp(52px, 7.6vw, 104px);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
+.displayMuted {
+  display: block;
+  color: var(--nt-text-muted);
+}
+
+.introAside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-6);
+  padding-bottom: 6px;
+}
+
+.lead {
+  margin: 0;
+  max-width: 38ch;
+  color: var(--nt-text-muted);
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Băng rôn ------------------------------------------------------------------------- */
+
+.showcase {
+  position: relative;
+}
+
+/* Danh mục -------------------------------------------------------------------------
+   Lưới "bento" 4 cột: thể loại đầu tiên chiếm ô lớn 2×2, bốn thể loại còn lại xếp 2×2 bên phải.
+   Thẻ là bề mặt than chì (không gradient): Framer để gradient cho đúng hai thẻ spotlight bên dưới,
+   thêm năm thẻ màu nữa thì cả trang thành moodboard. Con số là thứ có giá trị — nó nói "thể loại
+   này đang có gì", nên là chữ lớn nhất trong thẻ. */
+
+.categories {
+  margin-top: var(--fx-section);
+}
+
+.categoryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(150px, auto);
+  gap: var(--nt-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categoryGrid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.categoryLead {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.categoryCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--nt-space-6);
+  flex: 1;
+  padding: 22px;
+  border-radius: var(--fx-radius-xl);
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  text-decoration: none;
+  overflow: hidden;
+  transition: background-color var(--nt-motion-ui);
+}
+
+.categoryCard:hover {
+  background: var(--nt-elevated);
+}
+
+.categoryCard:focus-visible {
+  border-radius: var(--fx-radius-xl);
+}
+
+/* Con số + nhãn "sự kiện" trong một viên thuốc nhỏ ở góc trên. */
+.categoryCount {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 100px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.categoryBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Chừa chỗ cho mũi tên ở góc dưới-phải. */
+  padding-right: 52px;
+}
+
+.categoryName {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.categoryBlurb {
+  color: var(--nt-text-muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.categoryArrow {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--nt-bg);
+  font-size: 18px;
+  transition:
+    background-color var(--nt-motion-ui),
+    color var(--nt-motion-ui);
+}
+
+.categoryCard:hover .categoryArrow {
+  background: var(--nt-primary);
+  color: var(--nt-primary-ink);
+}
+
+/* Thẻ lớn: tên cỡ áp phích, số liệu và mô tả to hơn — đây là thể loại đầu tiên người ta thấy. */
+.categoryLead .categoryCard {
+  padding: 32px;
+}
+
+.categoryLead .categoryName {
+  font-size: clamp(34px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.categoryLead .categoryBlurb {
+  font-size: 16px;
+}
+
+.categoryLead .categoryArrow {
+  right: 26px;
+  bottom: 26px;
+  width: 48px;
+  height: 48px;
+}
+
+/* Khối có tiêu đề lớn ------------------------------------------------------------- */
+
+.section {
+  margin-top: var(--fx-section);
 }
 
 .row {
-  padding: 0 var(--nt-space-6) var(--nt-space-8);
-}
-
-/* Khối lưới: dùng cho phần đầu trang, nơi người dùng nên thấy nhiều lựa chọn cùng lúc.
-   Các khối theo thể loại bên dưới thì cuộn ngang — cuộn ngang hợp với việc lướt qua, lưới hợp
-   với việc so sánh. */
-.section {
-  padding: 0 var(--nt-space-6) var(--nt-space-8);
+  margin-top: 72px;
 }
 
 .sectionHead {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-end;
   gap: var(--nt-space-4);
-  margin-bottom: var(--nt-space-4);
+  margin-bottom: 28px;
 }
 
 .sectionTitle {
   margin: 0;
-  font-size: 20px;
-}
-
-.sectionLink {
-  color: var(--nt-primary-text);
+  font-size: clamp(32px, 3.6vw, 48px);
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
 }
 
+.sectionLead {
+  margin: 10px 0 0;
+  color: var(--nt-text-muted);
+  font-size: 15px;
+}
+
+/* "Xem tất cả" — viên thuốc than chì nhỏ, cùng dáng với link của `CarouselRow`. */
+.seeAll {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 100px;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--nt-motion-ui);
+}
+
+.seeAll::after {
+  content: '\2002→';
+  content: '\2002→' / '';
+}
+
+.seeAll:hover {
+  background: var(--nt-elevated);
+}
+
+.seeAll:focus-visible {
+  border-radius: 100px;
+}
+
+/* Lưới cho khối đầu trang, nơi người dùng nên thấy nhiều lựa chọn cùng lúc. Các khối theo thể
+   loại bên dưới thì cuộn ngang — cuộn ngang hợp với lướt qua, lưới hợp với so sánh. */
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--nt-space-6) var(--nt-space-4);
+  gap: var(--nt-space-4);
 }
+
+/* Thẻ gradient ----------------------------------------------------------------------
+   Thẻ "spotlight" — thiết bị không khí duy nhất của Framer. Là THẺ trong lưới, không phải nền cả
+   dải. Chữ luôn nằm ở góc trên-trái, nơi gradient tối nhất: chữ trắng 15px trên magenta hay cam
+   thuần chỉ đạt 2.6–3.4:1, nên màu rực được đẩy về góc dưới-phải, phía sau phần minh hoạ. */
+
+.spotlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--nt-space-4);
+  margin-top: var(--fx-section);
+}
+
+.spotlight {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: 440px;
+  padding: 36px;
+  border-radius: var(--fx-radius-xxl);
+  overflow: hidden;
+  color: #ffffff;
+  isolation: isolate;
+}
+
+/* Hạt nhiễu rất nhẹ phủ lên gradient: bỏ đi thì dải màu lớn bị "sọc" trên màn 8-bit. */
+.spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 3px 3px;
+  pointer-events: none;
+}
+
+.spotlightViolet {
+  background:
+    radial-gradient(85% 75% at 100% 100%, var(--fx-magenta) 0%, transparent 62%),
+    radial-gradient(60% 60% at 0% 100%, rgb(255 85 119 / 35%) 0%, transparent 70%),
+    linear-gradient(155deg, #2e2183 0%, var(--fx-violet) 58%, #8b4ff2 100%);
+}
+
+.spotlightSunset {
+  background:
+    radial-gradient(
+      95% 85% at 100% 110%,
+      var(--fx-orange) 0%,
+      var(--fx-coral) 34%,
+      transparent 70%
+    ),
+    radial-gradient(50% 50% at 15% 115%, rgb(212 77 240 / 30%) 0%, transparent 70%),
+    linear-gradient(165deg, #1c0a07 0%, #3d1208 55%, #6e200e 100%);
+}
+
+.spotlightEyebrow {
+  margin: 0;
+  color: rgb(255 255 255 / 82%);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.spotlightTitle {
+  margin: 14px 0 0;
+  max-width: 17ch;
+  font-size: clamp(28px, 2.9vw, 38px);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+
+.spotlightBody {
+  margin: 14px 0 0;
+  max-width: 36ch;
+  color: rgb(255 255 255 / 86%);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.spotlightFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nt-space-6);
+}
+
+/* Minh hoạ: khung chat thu nhỏ */
+.chatMock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(300px, 62%);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.bubbleMe,
+.bubbleBot {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+
+.bubbleMe {
+  border-bottom-right-radius: 6px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.bubbleBot {
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+  background: rgb(0 0 0 / 32%);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+}
+
+.mockChips {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mockChips span {
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 100px;
+  font-weight: 500;
+}
+
+/* Minh hoạ: sơ đồ ghế thu nhỏ */
+.seatMock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(260px, 58%);
+}
+
+.stage {
+  width: 72%;
+  padding: 5px 0;
+  border-radius: 100px;
+  background: rgb(255 255 255 / 16%);
+  color: rgb(255 255 255 / 86%);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.seats {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.seats span {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 16%);
+}
+
+.seats span[data-state='sold'] {
+  background: #ffffff;
+}
+
+.seats span[data-state='held'] {
+  background: rgb(255 255 255 / 55%);
+}
+
+/* Thẻ hẹp thì bỏ minh hoạ: chen nó cạnh nút ở 320px chỉ làm cả hai cùng bé. */
+@container (max-width: 520px) {
+  .chatMock,
+  .seatMock {
+    display: none;
+  }
+}
+
+/* Lịch diễn ------------------------------------------------------------------------ */
+
+.agenda {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--fx-hairline-soft);
+}
+
+.agenda li {
+  border-bottom: 1px solid var(--fx-hairline-soft);
+}
+
+.agendaLink {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: var(--nt-space-6);
+  padding: 22px 16px;
+  border-radius: var(--nt-radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--nt-motion-ui);
+}
+
+.agendaLink:hover {
+  background: var(--nt-surface);
+}
+
+.agendaLink:focus-visible {
+  border-radius: var(--nt-radius-lg);
+}
+
+.agendaDate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agendaDay {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.agendaMonth {
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.agendaBody {
+  min-width: 0;
+}
+
+.agendaTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.agendaMeta {
+  margin: 6px 0 0;
+  color: var(--nt-text-muted);
+  font-size: 14px;
+}
+
+/* "Thứ bảy" viết hoa đầu câu — Intl trả chữ thường. */
+.agendaMeta::first-letter {
+  text-transform: uppercase;
+}
+
+.agendaPrice {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.agendaArrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--nt-surface);
+  font-size: 18px;
+  transition:
+    background-color var(--nt-motion-ui),
+    color var(--nt-motion-ui);
+}
+
+.agendaLink:hover .agendaArrow {
+  background: var(--nt-primary);
+  color: var(--nt-primary-ink);
+}
+
+/* Trạng thái lỗi */
+.failed {
+  padding-block: var(--fx-section);
+}
+
+/* Responsive ------------------------------------------------------------------------ */
 
 @media (max-width: 1080px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .introAside {
+    padding-bottom: 0;
   }
 }
 
@@ -63,53 +658,123 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* Danh mục: hai cột, thẻ lớn chiếm trọn hàng đầu. */
+  .categoryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(140px, auto);
+  }
+
+  .categoryLead {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    min-height: 220px;
+  }
+
+  .spotlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spotlight {
+    min-height: 0;
+  }
 }
 
 @media (max-width: 720px) {
   /* Lề 16px thay vì 24px — màn hẹp cần chỗ cho nội dung hơn là cho lề. */
-  .hero,
-  .chips,
-  .section,
-  .row {
-    padding-left: var(--nt-space-4);
-    padding-right: var(--nt-space-4);
+  .page {
+    --gutter: var(--nt-space-4);
+  }
+
+  /* Thẻ ngang trên mobile: rộng khoảng 80vw, lộ một phần thẻ kế tiếp để gợi ý cuộn. Chữ dài như
+     "Sân khấu & Nghệ thuật" được giữ trên tối đa hai dòng thay vì bị bóp vào nửa màn hình. */
+  .categoryGrid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(260px, 80vw);
+    grid-auto-rows: minmax(200px, auto);
+    grid-template-columns: none;
+    gap: var(--nt-space-3);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--nt-border) transparent;
+    padding-bottom: var(--nt-space-3);
+  }
+
+  .categoryGrid > li {
+    scroll-snap-align: start;
+  }
+
+  .categoryLead {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .categoryLead .categoryCard {
+    padding: 22px;
+  }
+
+  .categoryLead .categoryName {
+    font-size: 32px;
+    line-height: 1.05;
+  }
+
+  .categoryLead .categoryBlurb {
+    font-size: 14px;
+  }
+
+  .categoryLead .categoryArrow {
+    right: 18px;
+    bottom: 18px;
+    width: 40px;
+    height: 40px;
   }
 
   .grid {
-    gap: var(--nt-space-4) var(--nt-space-3);
+    gap: var(--nt-space-3);
   }
-}
 
-/*
- * Link "Xem tất cả".
- *
- * `.sectionLink` được dùng trong page.tsx nhưng trước đây chưa từng được định nghĩa, nên nó hiện
- * dáng link mặc định (đỏ, gạch chân) — lệch với tiêu đề mục bên cạnh. Các dải cuộn ngang do
- * `CarouselRow` (packages/ui) vẽ link riêng; nhắm đúng link đó qua `href` từ lớp bọc `.row` của
- * trang — chỉ khớp `/events` và `/events?…`, không khớp link thẻ sự kiện (`/events/<slug>`).
- */
-.sectionLink,
-.row a[href='/events'],
-.row a[href^='/events?'] {
-  color: var(--nt-text-muted);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color var(--nt-motion-ui);
-}
+  .row {
+    margin-top: 56px;
+  }
 
-.sectionLink:hover,
-.sectionLink:focus-visible,
-.row a[href='/events']:hover,
-.row a[href^='/events?']:hover,
-.row a[href='/events']:focus-visible,
-.row a[href^='/events?']:focus-visible {
-  color: var(--nt-primary-text);
-}
+  .lead {
+    font-size: 16px;
+  }
 
-.sectionLink::after,
-.row a[href='/events']::after,
-.row a[href^='/events?']::after {
-  content: ' →';
+  .spotlight {
+    padding: 28px 24px;
+    border-radius: var(--fx-radius-xl);
+  }
+
+  /* Lịch diễn: giá xuống dưới tên, bỏ mũi tên — cả dòng vẫn là một link. */
+  .agendaLink {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--nt-space-1) var(--nt-space-4);
+    padding: 18px 8px;
+  }
+
+  .agendaDate {
+    grid-row: span 2;
+    align-self: start;
+  }
+
+  .agendaDay {
+    font-size: 34px;
+  }
+
+  .agendaPrice {
+    grid-column: 2;
+    font-size: 14px;
+  }
+
+  .agendaArrow {
+    display: none;
+  }
+
+  .sectionHead {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

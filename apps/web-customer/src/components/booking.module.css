@@ -40,8 +40,8 @@
 .planFigure {
   margin: 0;
   padding: var(--nt-space-4);
-  background: var(--nt-bg-subtle);
-  border: 1px solid var(--nt-border);
+  background: var(--nt-surface);
+  border: 0;
   border-radius: var(--nt-radius-lg);
 }
 
@@ -70,8 +70,8 @@
 
 .seatedBlock {
   padding: var(--nt-space-6);
-  background: var(--nt-bg-subtle);
-  border: 1px solid var(--nt-border);
+  background: var(--nt-surface);
+  border: 0;
   border-radius: var(--nt-radius-lg);
 }
 
@@ -483,7 +483,7 @@
   gap: var(--nt-space-4);
   padding: var(--nt-space-5);
   background: var(--nt-surface);
-  border: 1px solid var(--nt-border);
+  border: 0;
   border-radius: var(--nt-radius-lg);
 }
 

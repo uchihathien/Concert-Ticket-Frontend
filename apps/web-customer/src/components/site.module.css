@@ -1,14 +1,25 @@
+/*
+ * Khung site: header, ngăn kéo menu, footer, bottom nav — tông Framer (design-md/framer).
+ *
+ * Mọi khối ở đây mang `data-theme="framer"` nên các biến `--nt-*` đã là bảng màu Framer và các
+ * biến `--fx-*` luôn có (xem app/framer-theme.css). Vẫn đọc qua biến chứ không gõ thẳng mã màu:
+ * đổi tông là đổi một file.
+ */
+
 /* Header ------------------------------------------------------------------- */
 
 /* Hai tầng: tầng trên là thương hiệu + tìm kiếm + tài khoản, tầng dưới là danh mục.
    Cả khối dính trên đỉnh vì tìm kiếm và danh mục là hai thứ người dùng quay lại nhiều nhất
-   khi đang lướt giữa chừng một trang dài. */
+   khi đang lướt giữa chừng một trang dài.
+   Nền trong mờ + làm nhoè phía sau: nội dung cuộn qua dưới header vẫn lờ mờ thấy được, như thanh
+   điều hướng của Framer — header đọc như một lớp nổi chứ không như một dải cắt ngang trang. */
 .header {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--nt-bg);
-  border-bottom: 1px solid var(--nt-border);
+  background: color-mix(in srgb, var(--nt-bg) 82%, transparent);
+  backdrop-filter: saturate(150%) blur(16px);
+  border-bottom: 1px solid var(--fx-hairline-soft);
 }
 
 .headerMain {
@@ -16,6 +27,7 @@
   align-items: center;
   gap: var(--nt-space-4);
   max-width: 1280px;
+  min-height: 68px;
   margin: 0 auto;
   padding: var(--nt-space-3) var(--nt-space-6);
 }
@@ -33,7 +45,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  max-width: 560px;
+  max-width: 520px;
 }
 
 /* Kính lúp nằm trong ô chứ không phải nút bấm: bấm vào nó chỉ nên đưa con trỏ vào ô nhập,
@@ -41,7 +53,7 @@
 .searchIcon {
   position: absolute;
   inset-block: 0;
-  inset-inline-start: var(--nt-space-3);
+  inset-inline-start: 14px;
   display: flex;
   align-items: center;
   pointer-events: none;
@@ -50,42 +62,58 @@
   line-height: 1;
 }
 
+/* Ô nhập của Framer: nền surface-1, không viền — ranh giới đến từ độ sáng bề mặt. */
 .searchInput {
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   padding: 10px var(--nt-space-4) 10px 40px;
-  border: 1px solid var(--nt-border);
-  border-radius: 999px;
-  background: var(--nt-bg-subtle);
+  border: 1px solid transparent;
+  border-radius: 100px;
+  background: var(--nt-surface);
   color: var(--nt-text);
+  font-size: 14px;
+  transition:
+    background-color var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
 }
 
 .searchInput::placeholder {
   color: var(--nt-text-muted);
 }
 
-.searchInput:focus-visible {
-  outline: none;
-  border-color: var(--nt-primary);
-  box-shadow: var(--nt-focus);
+.searchInput:hover {
+  background: var(--nt-elevated);
 }
 
-/* Chọn thành phố: cùng bo tròn với ô tìm kiếm để hai thứ đọc như một cụm. */
+.searchInput:focus-visible {
+  outline: none;
+  border-color: var(--nt-border);
+  background: var(--nt-elevated);
+  box-shadow: var(--nt-focus);
+  border-radius: 100px;
+}
+
+/* Chọn thành phố: viên thuốc than chì, cùng bo tròn với ô tìm kiếm để hai thứ đọc như một cụm. */
 .city {
   display: inline-flex;
   align-items: center;
   gap: var(--nt-space-1);
   flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 var(--nt-space-3);
-  border: 1px solid var(--nt-border);
-  border-radius: 999px;
-  background: var(--nt-bg-subtle);
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 100px;
+  background: var(--nt-surface);
   color: var(--nt-text-muted);
+  transition: background-color var(--nt-motion-ui);
+}
+
+.city:hover {
+  background: var(--nt-elevated);
 }
 
 .city:focus-within {
-  border-color: var(--nt-primary);
+  border-color: var(--nt-border);
 }
 
 /* Vòng focus vẽ ở khung bo tròn bao ngoài, không ở <select> trần nằm lọt bên trong: chỉ đổi màu
@@ -105,9 +133,16 @@
   background: transparent;
   color: var(--nt-text);
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   max-width: 140px;
   padding: 0;
+}
+
+/* Danh sách xổ xuống là UI gốc của hệ điều hành: phải tự đặt nền, nếu không nó trắng chữ trắng. */
+.citySelect option {
+  background: var(--nt-elevated);
+  color: var(--nt-text);
 }
 
 .citySelect:focus-visible {
@@ -117,36 +152,55 @@
 
 .nav {
   display: flex;
-  gap: var(--nt-space-4);
+  gap: var(--nt-space-2);
   align-items: center;
   margin-left: auto;
   flex-shrink: 0;
 }
 
+/* Link chữ: ink-muted, sáng lên ink khi rê chuột — Framer không tô màu link điều hướng. */
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 100px;
   text-decoration: none;
-  color: var(--nt-text);
-  font-size: 15px;
+  color: var(--nt-text-muted);
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
+  transition: color var(--nt-motion-ui);
 }
 
 .nav a:hover {
-  color: var(--nt-primary-text);
+  color: var(--nt-text);
 }
 
+.nav a:focus-visible {
+  border-radius: 100px;
+}
+
+/* Đã đăng nhập: viên thuốc than chì (nút phụ của Framer). */
 .account {
-  padding: 10px var(--nt-space-4);
-  border: 1px solid var(--nt-border);
-  border-radius: var(--nt-radius);
-  font-weight: 600;
+  margin-left: var(--nt-space-1);
+  padding: 0 var(--nt-space-4) !important;
+  background: var(--nt-surface);
+  color: var(--nt-text) !important;
+  transition: background-color var(--nt-motion-ui);
 }
 
+.account:hover {
+  background: var(--nt-elevated);
+}
+
+/* Chưa đăng nhập: viên thuốc trắng chữ đen — nút chính duy nhất trên header. */
 .login {
-  padding: 10px var(--nt-space-4);
+  margin-left: var(--nt-space-1);
+  padding: 0 18px !important;
   background: var(--nt-primary);
   color: var(--nt-primary-ink) !important;
-  border-radius: var(--nt-radius);
-  font-weight: 600;
+  transition: background-color var(--nt-motion-ui);
 }
 
 .login:hover {
@@ -160,7 +214,7 @@
   gap: var(--nt-space-6);
   max-width: 1280px;
   margin: 0 auto;
-  padding: 0 var(--nt-space-6) var(--nt-space-2);
+  padding: 0 var(--nt-space-6);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -170,18 +224,23 @@
 }
 
 .categoryBar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   text-decoration: none;
   color: var(--nt-text-muted);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
-  padding-bottom: 6px;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
+  transition:
+    color var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
 }
 
 .categoryBar a:hover {
   color: var(--nt-text);
-  border-bottom-color: var(--nt-primary);
+  border-bottom-color: var(--nt-text);
 }
 
 /* Hamburger: ẩn trên desktop, hiện dưới 900px. */
@@ -192,22 +251,26 @@
   gap: 5px;
   width: 44px;
   height: 44px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--nt-radius);
-  background: transparent;
+  border-radius: 999px;
+  background: var(--nt-surface);
   cursor: pointer;
 }
 
 .burger span {
   display: block;
-  height: 2px;
+  height: 1.5px;
   border-radius: 2px;
   background: var(--nt-text);
 }
 
 .burger:hover {
-  background: var(--nt-hover);
+  background: var(--nt-elevated);
+}
+
+.burger:focus-visible {
+  border-radius: 999px;
 }
 
 /* Ngăn kéo menu ------------------------------------------------------------ */
@@ -215,21 +278,22 @@
 /* dialog thật nên trình duyệt lo bẫy focus và phím Esc; ở đây chỉ cần đặt nó thành cột
    sát mép trái, cao hết màn. */
 .drawer {
-  width: min(320px, 86vw);
+  width: min(340px, 88vw);
   max-width: none;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0 auto 0 0;
-  padding: var(--nt-space-4);
+  padding: var(--nt-space-4) var(--nt-space-6);
   border: 0;
-  border-inline-end: 1px solid var(--nt-border);
-  background: var(--nt-surface);
+  border-inline-end: 1px solid var(--fx-hairline-soft);
+  background: var(--nt-bg);
   color: var(--nt-text);
   overflow-y: auto;
 }
 
 .drawer::backdrop {
-  background: var(--nt-scrim);
+  background: rgb(0 0 0 / 70%);
+  backdrop-filter: blur(4px);
 }
 
 .drawerHead {
@@ -240,11 +304,9 @@
 }
 
 .drawerTitle {
-  margin: var(--nt-space-4) 0 var(--nt-space-2);
+  margin: var(--nt-space-6) 0 var(--nt-space-2);
   font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
   color: var(--nt-text-muted);
 }
 
@@ -256,16 +318,20 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: var(--nt-radius);
-  background: transparent;
+  border-radius: 999px;
+  background: var(--nt-surface);
   color: var(--nt-text);
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1;
   cursor: pointer;
 }
 
 .drawerClose:hover {
-  background: var(--nt-hover);
+  background: var(--nt-elevated);
+}
+
+.drawerClose:focus-visible {
+  border-radius: 999px;
 }
 
 .drawerNav {
@@ -273,18 +339,22 @@
   flex-direction: column;
 }
 
+/* Mục menu chữ lớn, giãn âm — đọc như danh mục của một tờ áp phích hơn là danh sách link. */
 .drawerNav a {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   text-decoration: none;
   color: var(--nt-text);
-  font-size: 15px;
-  border-bottom: 1px solid var(--nt-border);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--fx-hairline-soft);
+  transition: color var(--nt-motion-ui);
 }
 
 .drawerNav a:hover {
-  color: var(--nt-primary-text);
+  color: var(--nt-text-muted);
 }
 
 .content {
@@ -294,10 +364,12 @@
 
 /* Footer ------------------------------------------------------------------- */
 
+/* Footer của Framer: lưới link dày, chữ cỡ caption màu ink-muted, nằm thẳng trên canvas — không
+   có dải nền khác màu, chỉ một đường kẻ mảnh tách khỏi nội dung. */
 .footer {
-  border-top: 1px solid var(--nt-border);
-  background: var(--nt-bg-subtle);
-  padding: var(--nt-space-12) var(--nt-space-6) var(--nt-space-6);
+  border-top: 1px solid var(--fx-hairline-soft);
+  background: var(--nt-bg);
+  padding: 64px var(--nt-space-6) var(--nt-space-8);
   color: var(--nt-text-muted);
   font-size: 14px;
 }
@@ -314,46 +386,46 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--nt-space-3);
+  gap: var(--nt-space-4);
 }
 
 .footerText {
   margin: 0;
-  max-width: 40ch;
+  max-width: 38ch;
+  line-height: 1.5;
 }
 
 .footerCol {
   display: flex;
   flex-direction: column;
-  gap: var(--nt-space-2);
+  gap: 2px;
 }
 
 .footerHeading {
-  margin: 0 0 var(--nt-space-1);
-  font-size: 14px;
-  font-weight: 700;
+  margin: 0 0 var(--nt-space-2);
+  font-size: 13px;
+  font-weight: 500;
   color: var(--nt-text);
 }
 
 .footer a {
   color: inherit;
-  /* Không gạch chân sẵn: một cột tám link gạch chân đọc thành một khối sọc. Gạch chân trở lại khi
-     rê chuột/focus để vẫn nhận ra đây là link. */
+  /* Không gạch chân sẵn: một cột tám link gạch chân đọc thành một khối sọc. Link sáng lên ink khi
+     rê chuột/focus — cùng cách với link điều hướng ở header. */
   text-decoration: none;
   /* Vùng chạm rộng cho link footer trên mobile — chúng đứng sát nhau nên dễ bấm nhầm nhất. */
   display: inline-flex;
   align-items: center;
   min-height: 32px;
+  transition: color var(--nt-motion-ui);
 }
 
 .footer a:hover,
 .footer a:focus-visible {
-  color: var(--nt-primary-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--nt-text);
 }
 
-/* Mạng xã hội: ô tròn có viền, đủ lớn để bấm bằng ngón cái. */
+/* Mạng xã hội: nút tròn than chì 40px (button-icon-circular của Framer). */
 .socials {
   display: flex;
   gap: var(--nt-space-2);
@@ -367,27 +439,33 @@
   width: 40px;
   height: 40px;
   min-height: 40px;
-  border: 1px solid var(--nt-border);
   border-radius: 999px;
   background: var(--nt-surface);
+  color: var(--nt-text) !important;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  transition: background-color var(--nt-motion-ui);
 }
 
 .social:hover {
-  border-color: var(--nt-primary);
+  background: var(--nt-elevated);
+}
+
+.social:focus-visible {
+  border-radius: 999px;
 }
 
 .footerBottom {
   max-width: 1280px;
-  margin: var(--nt-space-8) auto 0;
-  padding-top: var(--nt-space-4);
-  border-top: 1px solid var(--nt-border);
+  margin: 56px auto 0;
+  padding-top: var(--nt-space-6);
+  border-top: 1px solid var(--fx-hairline-soft);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--nt-space-4);
+  font-size: 13px;
 }
 
 .footerBottom p {
@@ -452,7 +530,7 @@
   }
 
   .footer {
-    padding: var(--nt-space-8) var(--nt-space-4) var(--nt-space-6);
+    padding: var(--nt-space-12) var(--nt-space-4) var(--nt-space-6);
   }
 
   /* Bốn cột xuống hai cột; khối giới thiệu chiếm trọn một hàng riêng. */
@@ -472,8 +550,9 @@
     inset-inline: 0;
     inset-block-end: 0;
     z-index: 20;
-    background: var(--nt-bg);
-    border-top: 1px solid var(--nt-border);
+    background: color-mix(in srgb, var(--nt-bg) 86%, transparent);
+    backdrop-filter: saturate(150%) blur(16px);
+    border-top: 1px solid var(--fx-hairline-soft);
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -484,11 +563,13 @@
     text-decoration: none;
     color: var(--nt-text-muted);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
+  /* Mục đang ở: chữ sáng lên ink + vạch trắng mảnh phía trên. Không tô màu — Framer đánh dấu
+     "đang chọn" bằng độ sáng. */
   .bottomLinkActive {
-    color: var(--nt-primary-text);
-    box-shadow: inset 0 2px 0 var(--nt-primary);
+    color: var(--nt-text);
+    box-shadow: inset 0 1.5px 0 var(--nt-text);
   }
 }

@@ -23,7 +23,8 @@ export function BottomNav() {
   if (pathname.startsWith('/booking/')) return null;
 
   return (
-    <nav className={styles.bottomNav} aria-label="Điều hướng chính">
+    // Thanh điều hướng là một phần của khung site, nên theo tông Framer như header/footer.
+    <nav className={styles.bottomNav} aria-label="Điều hướng chính" data-theme="framer">
       {ITEMS.map((item) => {
         const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
         return (

@@ -1,6 +1,6 @@
 .list {
   display: grid;
-  border: 1px solid var(--nt-border);
+  border: 0;
   border-radius: var(--nt-radius-lg);
   background: var(--nt-surface);
   overflow: hidden;
