@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cx } from '../cx';
 import styles from './poster-image.module.css';
 
@@ -49,6 +49,16 @@ export interface PosterImageProps {
  */
 export function PosterImage({ src, alt, decorative, loading = 'lazy', className }: PosterImageProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // `<img>` nằm sẵn trong HTML từ server nên trình duyệt có thể tải xong TRƯỚC khi React gắn
+  // `onLoad` (ảnh trong cache gần như luôn vậy). Khi đó `onLoad` không bao giờ chạy và ảnh kẹt ở
+  // trạng thái trong suốt mãi. Nên sau khi gắn, tự hỏi ảnh đã xong chưa.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete) return;
+    setState(img.naturalWidth > 0 ? 'ready' : 'failed');
+  }, [src]);
 
   // Không có ảnh, hoặc ảnh hỏng: không dựng gì cả. Nền bên dưới chính là phương án dự phòng.
   if (!src || state === 'failed') {
@@ -61,6 +71,7 @@ export function PosterImage({ src, alt, decorative, loading = 'lazy', className 
   // một lỗi lint thật.
   return (
     <img
+      ref={imgRef}
       className={cx(styles.image, state === 'ready' && styles.ready, className)}
       src={src}
       alt={decorative ? '' : alt}

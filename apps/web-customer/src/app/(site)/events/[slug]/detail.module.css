@@ -537,3 +537,37 @@
 .heroPosterFrame {
   position: relative;
 }
+
+/* --- Thông tin cần biết --- */
+
+.infoList {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.infoItem {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr;
+  gap: 12px;
+}
+
+.infoItem dt {
+  font-weight: 600;
+}
+
+.infoItem dd {
+  margin: 0;
+  color: var(--nt-text-muted);
+}
+
+.infoItem a {
+  color: var(--nt-accent);
+}
+
+@media (max-width: 560px) {
+  .infoItem {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

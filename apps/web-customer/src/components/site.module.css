@@ -573,3 +573,103 @@
     box-shadow: inset 0 1.5px 0 var(--nt-text);
   }
 }
+
+/* Ô giữ chỗ của nút tài khoản khi chưa biết trạng thái phiên: giữ đúng bề rộng, không hiện chữ. */
+.accountPending {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 100px;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+/* --- Gợi ý tìm kiếm --- */
+
+.suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--nt-border);
+  border-radius: 16px;
+  background: var(--nt-elevated);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+}
+
+.suggestion {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.suggestion[data-active] {
+  background: var(--nt-hover, var(--nt-surface));
+}
+
+.suggestionTitle {
+  color: var(--nt-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.suggestionMeta {
+  color: var(--nt-text-muted);
+  font-size: 12px;
+}
+
+.suggestionEmpty {
+  padding: 10px 12px;
+  color: var(--nt-text-muted);
+  font-size: 13px;
+}
+
+.suggestionAll {
+  border-top: 1px solid var(--nt-border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.suggestionAllButton {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--nt-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestionAllButton:hover {
+  background: var(--nt-surface);
+}
+
+/* Khối thông tin doanh nghiệp ở chân trang. */
+.footerCompany {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  max-width: 1280px;
+  margin: 40px auto 0;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+
+.footerCompanyName {
+  flex-basis: 100%;
+  color: var(--nt-text);
+  font-weight: 600;
+}

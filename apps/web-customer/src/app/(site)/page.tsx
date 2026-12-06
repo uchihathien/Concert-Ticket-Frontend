@@ -26,14 +26,14 @@ import styles from './page.module.css';
  *
  *   1. Mở đầu: tiêu đề cỡ áp phích + số liệu thật từ catalog + hai nút viên thuốc.
  *   2. Băng rôn xoay vòng — nằm trong màn hình đầu: nội dung vẫn đi trước thương hiệu.
- *   3. Chip thể loại → lưới "Sự kiện nổi bật" → dải "Đang hot".
+ *   3. Chip thể loại → lưới "Mới mở bán" → dải "Đang hot".
  *   4. Hai thẻ gradient: trợ lý AI và lối vào cho ban tổ chức.
  *   5. Các dải theo thể loại → "Sắp diễn ra" dạng lịch diễn (đổi chế độ hiển thị để ngắt nhịp).
  *
  * Mỗi khối là **một truy vấn thật có nghĩa**, không phải cắt một danh sách rồi đặt bốn cái tên
  * khác nhau. Cụ thể:
  *
- * - "Sự kiện nổi bật" — trang đầu của `GET /v1/events`. Backend sắp `ORDER BY published_at DESC`
+ * - "Mới mở bán" — trang đầu của `GET /v1/events`. Backend sắp `ORDER BY published_at DESC`
  *   và **không có** chỉ số phổ biến nào (không lượt xem, không vé đã bán trên catalog), nên
  *   "nổi bật" ở đây nghĩa là *sàn vừa mở bán* — đó là thứ tự do chính nền tảng quyết định, không
  *   phải con số bịa ra.
@@ -157,7 +157,19 @@ export default async function HomePage() {
   }
 
   const { latest, categories, trending } = result;
-  const availableCategories = categories.filter(({ page }) => page && page.total > 0);
+  // Số sự kiện mỗi thể loại. Lượt gọi riêng của một thể loại có thể hỏng (gateway giới hạn tần
+  // suất) — khi ấy đếm từ danh sách chính nếu nó đã chứa đủ mọi sự kiện, để thẻ không biến mất và
+  // tổng các thẻ luôn khớp con số "N sự kiện" ở đầu trang. Không đếm được thì vẫn hiện thẻ, chỉ
+  // bỏ con số — mất cả thẻ "Hội thảo" chỉ vì một request trượt là lỗi khách đã thấy.
+  const listedAll = latest.items.length >= latest.total;
+  const availableCategories = categories
+    .map((entry) => ({
+      ...entry,
+      count:
+        entry.page?.total ??
+        (listedAll ? latest.items.filter((event) => event.category === entry.value).length : null),
+    }))
+    .filter(({ count }) => count === null || count > 0);
   const featured = latest.items.slice(0, 8);
   // "Tạo sự kiện" dẫn sang app của ban tổ chức — khác app, nên là link tuyệt đối (như header).
   const organizerUrl = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
@@ -230,13 +242,13 @@ export default async function HomePage() {
             lead="Chọn một thể loại để xem toàn bộ sự kiện đang mở bán."
           />
           <ul className={styles.categoryGrid}>
-            {availableCategories.map(({ value, label, page }, index) => {
-              // `availableCategories` chỉ chứa mục có số lượng > 0; trang đã tải hụt sẽ không thành link chết.
-              if (!page) return null;
+            {availableCategories.map(({ value, label, count }, index) => {
               return (
                 <li key={value} className={index === 0 ? styles.categoryLead : undefined}>
                   <Link className={styles.categoryCard} href={`/events?category=${value}`}>
-                    <span className={styles.categoryCount}>{formatNumber(page.total)} sự kiện</span>
+                    <span className={styles.categoryCount}>
+                      {count === null ? 'Xem sự kiện' : `${formatNumber(count)} sự kiện`}
+                    </span>
                     <span className={styles.categoryBody}>
                       <span className={styles.categoryName}>{label}</span>
                       <span className={styles.categoryBlurb}>{CATEGORY_BLURBS[value]}</span>
@@ -257,14 +269,18 @@ export default async function HomePage() {
           className={`${styles.container} ${styles.section}`}
           aria-labelledby="featured-title"
         >
-          <SectionHead id="featured-title" title="Sự kiện nổi bật" lead="Mới lên sàn NexaTicket." />
+          <SectionHead
+            id="featured-title"
+            title="Mới mở bán"
+            lead="Những sự kiện vừa lên sàn NexaTicket."
+          />
           <div className={styles.grid}>{featured.map(toCard)}</div>
         </section>
       ) : null}
 
       {/*
         Đặt trên các hàng thể loại vì nó là hàng có nhiều khả năng dẫn tới một lượt mua nhất — và
-        đặt DƯỚI "Sự kiện nổi bật" vì hàng kia luôn có nội dung, còn hàng này rỗng khi chưa ai mua
+        đặt DƯỚI "Mới mở bán" vì hàng kia luôn có nội dung, còn hàng này rỗng khi chưa ai mua
         vé. Một hàng rỗng ở ngay đầu trang làm trang chủ trông như hỏng.
       */}
       {trending.length > 0 ? (

@@ -109,6 +109,18 @@ describe('SeatPicker', () => {
     expect(screen.getByText(/Bạn còn mua được 3 vé cho suất này \(đã mua 1\)/)).toBeInTheDocument();
   });
 
+  it('số vé còn mua được trừ dần theo lựa chọn hiện tại', async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findByRole('heading', { name: 'Vé đứng', level: 3 });
+
+    await user.click(plus('Vé đứng'));
+    await user.click(plus('Vé đứng'));
+    expect(
+      screen.getByText(/Sau lựa chọn này, bạn còn mua thêm được 1 vé cho suất này \(đã mua 1\)/),
+    ).toBeInTheDocument();
+  });
+
   it('nút "+" khoá khi đã chọn hết số chỗ còn trống của khu', async () => {
     const user = userEvent.setup();
     mount();
@@ -127,7 +139,9 @@ describe('SeatPicker', () => {
     await user.click(screen.getByRole('checkbox'));
     for (let i = 0; i < 4; i++) await user.click(plus('Vé đứng'));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Vượt quá số vé được mua cho suất này.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Vượt quá số vé được mua cho suất này — bạn chỉ còn mua được 3 vé.',
+    );
     expect(submitButton()).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Bớt một vé Vé đứng' }));
