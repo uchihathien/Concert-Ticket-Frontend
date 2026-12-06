@@ -7,12 +7,9 @@
  *
  * PHẠM VI
  * -------
- * Không ghi đè `:root`. Chỉ có hiệu lực ở:
- *   - phần tử mang `data-theme='framer'` (header, footer, bottom nav, `<main>` trang chủ);
- *   - cả `<body>` khi trang đang hiện có `<main data-theme='framer'>` — tức là trang chủ: nút chat
- *     nổi, hộp thoại và phần nền quanh `<main>` cũng đổi theo, không lộ một dải xanh lá nào.
- * Các trang khác (đặt chỗ, thanh toán, tài khoản…) giữ tông xanh chanh của customer-theme.css.
- * Muốn cả site theo Framer: gắn `data-theme='framer'` lên `<body>` ở app/layout.tsx là xong.
+ * Không ghi đè `:root`. Có hiệu lực ở mọi phần tử mang `data-theme='framer'` — `<body>` mang nó nên
+ * cả web khách hàng (kể cả /login và các hộp thoại) theo Framer. Muốn một vùng quay về tông cũ:
+ * đặt lại các biến `--nt-*` tại vùng đó.
  *
  * Bọc trong `:where()` để độ ưu tiên bằng 0: CSS Module của từng thành phần (vd. `.footer` tự đặt
  * `color`) luôn thắng, file này chỉ cấp giá trị mặc định cho cả cụm.
@@ -21,8 +18,7 @@
  *   chữ chính #ffffff 19.8:1 · chữ phụ #999999 7.0:1 (6.0:1 trên surface-2) ·
  *   xanh link/focus #0099ff 6.6:1 · chữ đen trên nút trắng 21:1.
  */
-:where([data-theme='framer']),
-:where(body:has(main[data-theme='framer'])) {
+:where([data-theme='framer']) {
   /* Bề mặt — canvas < surface-1 < surface-2, sáng dần thay cho bóng đổ */
   --nt-bg: #090909;
   --nt-bg-subtle: #050505;
@@ -46,8 +42,25 @@
 
   /* Focus: vòng xanh — nơi DUY NHẤT màu xanh được xuất hiện ngoài link. */
   --nt-focus: 0 0 0 2px var(--nt-bg), 0 0 0 4px #0099ff;
+
+  /* Sơ đồ ghế: ghế BẠN chọn trắng (kèm dấu ✓), còn trống xanh trạng thái, đã bán chìm xuống nền. */
+  --nt-seat-available: #2fae6d;
+  --nt-seat-mine: #ffffff;
+  --nt-seat-held-other: #5a5a5a;
+  --nt-seat-reserved: #d99a00;
+  --nt-seat-sold: #222222;
+  --nt-seat-blocked: #141414;
+  --nt-zone-standing-bg: rgb(255 255 255 / 8%);
+  --nt-zone-standing-border: #ffffff;
+  --nt-success-text: #4ade80;
+  --nt-warn-text: #fbbf24;
+  --nt-danger-text: #ff8a80;
   /* Mức 2 của DESIGN.md: mép sáng 0.5px phía trên + bóng rơi mềm, cho lớp nổi (nút chat). */
   --nt-shadow-card: inset 0 0.5px 0 rgb(255 255 255 / 10%), 0 10px 30px rgb(0 0 0 / 45%);
+
+  /* Thang bo góc Framer: ô nhập/nút 12px, thẻ/panel 20px. Mọi thành phần đọc qua biến nên tự theo. */
+  --nt-radius: 12px;
+  --nt-radius-lg: 20px;
 
   --nt-font: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -64,8 +77,7 @@
   --fx-section: clamp(64px, 8vw, 96px);
 }
 
-:where([data-theme='framer']),
-:where(body:has(main[data-theme='framer'])) {
+:where([data-theme='framer']) {
   color: var(--nt-text);
   font-family: var(--nt-font);
   /*

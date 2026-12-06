@@ -86,7 +86,7 @@
 }
 
 .doneTitle {
-  color: var(--nt-success);
+  color: var(--nt-success-text, var(--nt-success));
 }
 
 .doneLink {
