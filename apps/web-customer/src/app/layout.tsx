@@ -9,6 +9,7 @@ import '@nexaticket/tokens/reset.css';
 import './customer-theme.css';
 // Tông Framer (design-md/framer) cho TOÀN BỘ web khách hàng: `<body data-theme='framer'>` bên dưới.
 // customer-theme.css (xanh chanh) vẫn nạp trước làm giá trị gốc cho các token Framer không đè.
+import '@nexaticket/tokens/framer.css';
 import './framer-theme.css';
 import './tailwind.css';
 

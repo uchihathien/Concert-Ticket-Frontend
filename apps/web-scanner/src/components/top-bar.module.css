@@ -5,10 +5,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
+  flex-wrap: wrap;
   min-height: 58px;
   padding: 0 clamp(14px, 4vw, 22px);
-  border-bottom: 1px solid var(--scan-line);
+  border-bottom: 1px solid var(--nt-border);
   background: var(--nt-bg);
 }
 
@@ -17,7 +18,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 12px;
-  color: #e6eee8;
+  color: var(--nt-text);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.13em;
@@ -27,18 +28,13 @@
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: #a8b4aa;
+  padding: 4px 8px;
+  border-radius: 100px;
+  background: var(--nt-surface);
+  color: var(--nt-text-muted);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.06em;
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--nt-primary);
 }
 
 .actions {
@@ -52,12 +48,12 @@
 .signOut {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: 100px;
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
@@ -77,7 +73,7 @@
 }
 
 .signOut {
-  border: 1px solid #3b493f;
+  border: 1px solid var(--nt-border);
   background: none;
   color: var(--nt-text-muted);
 }
@@ -85,4 +81,15 @@
 .signOut:hover {
   border-color: var(--scan-rejected-border);
   color: var(--nt-danger-text);
+}
+
+@media (max-width: 420px) {
+  .status {
+    display: none;
+  }
+
+  .link,
+  .signOut {
+    padding-inline: 8px;
+  }
 }

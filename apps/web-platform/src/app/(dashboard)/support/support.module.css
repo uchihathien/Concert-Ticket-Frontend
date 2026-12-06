@@ -19,7 +19,7 @@
    * số ƯỚC LƯỢNG, không phải phép đo — tiêu đề đổi cỡ chữ thì sửa ở đây. `min-height` giữ cho khung
    * còn dùng được trên màn thấp, chấp nhận trang cuộn một ít ở trường hợp ấy.
    */
-  --desk-chrome: 9.5rem;
+  --desk-chrome: 12rem;
   height: calc(100dvh - var(--desk-chrome));
   min-height: 420px;
   align-items: stretch;

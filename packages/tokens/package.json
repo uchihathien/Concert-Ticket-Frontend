@@ -5,7 +5,8 @@
   "exports": {
     "./tokens.css": "./src/tokens.css",
     "./reset.css": "./src/reset.css",
-    "./admin.css": "./src/admin.css"
+    "./admin.css": "./src/admin.css",
+    "./framer.css": "./src/framer.css"
   },
   "files": ["src"]
 }

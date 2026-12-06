@@ -26,8 +26,8 @@ vi.mock('@/lib/api-client', () => ({
   }),
 }));
 
-// Server action kéo theo next-auth (cần runtime Next); thanh trên cùng không phải đối tượng test ở đây.
-vi.mock('@/app/actions', () => ({ signOutStaff: vi.fn() }));
+// Thanh tài khoản và logo Next.js không thuộc luồng soát vé đang được kiểm thử.
+vi.mock('../TopBar', () => ({ TopBar: () => null }));
 
 import { Scanner } from '../Scanner';
 

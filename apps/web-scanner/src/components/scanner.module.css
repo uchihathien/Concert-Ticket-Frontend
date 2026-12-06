@@ -1,4 +1,4 @@
-/* Màn soát vé — cùng số đo và màu với apps/mobile-scanner/app/scan.tsx. */
+/* Camera là vùng chính; màn thấp vẫn chừa chỗ cho nút và nhập mã. */
 
 .page {
   min-height: 100dvh;
@@ -6,7 +6,8 @@
 }
 
 .screen {
-  width: min(560px, 100%);
+  width: min(760px, 100%);
+  padding: clamp(12px, 3vw, 24px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -19,13 +20,18 @@
   gap: 8px;
   min-height: 66px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--scan-line);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-lg);
+  background: var(--nt-surface);
 }
 
 .headerButton {
   display: inline-grid;
   place-items: center;
-  width: 42px;
+  flex: none;
+  width: 44px;
+  border-radius: 50%;
+  background: var(--nt-elevated);
   height: 44px;
   color: var(--nt-text);
   font-size: 34px;
@@ -40,9 +46,9 @@
 
 .eyebrow {
   margin: 0;
-  color: #95a298;
+  color: var(--nt-text-muted);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 0.14em;
 }
 
@@ -55,33 +61,33 @@
 
 .session {
   margin: 4px 0 0;
-  color: #eaf0eb;
+  color: var(--nt-text);
   font-size: 15px;
   font-weight: 700;
 }
 
 .sessionMeta {
   margin: 3px 0 0;
-  color: #95a298;
+  color: var(--nt-text-muted);
   font-size: 12px;
 }
 
 .torchButton {
   min-width: 70px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid #3b493f;
+  border-radius: 100px;
+  border: 1px solid var(--nt-border);
   background: none;
   color: var(--nt-primary);
   font: inherit;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .offline {
-  margin: 12px 12px 0;
+  margin: 12px 0 0;
   padding: 10px 12px;
   border-radius: var(--nt-radius);
   background: var(--scan-rejected-bg);
@@ -94,10 +100,10 @@
 
 .cameraShell {
   position: relative;
-  height: 360px;
-  margin: 12px 12px 0;
+  height: clamp(236px, 47dvh, 440px);
+  margin: 12px 0 0;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--nt-radius-lg);
   background: var(--nt-surface);
 }
 
@@ -150,17 +156,20 @@
 }
 
 .reticle {
-  width: 236px;
+  width: min(236px, 60%, 32dvh);
   aspect-ratio: 1;
   border: 2px solid var(--nt-primary);
   border-radius: 22px;
 }
 
 .cameraHint {
-  margin: 22px 0 0;
-  color: var(--nt-text);
+  margin: 14px 0 0;
+  padding: 5px 12px;
+  border-radius: 100px;
+  background: rgb(0 0 0 / 80%);
+  color: #fff;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-shadow: 0 0 8px #000;
 }
@@ -171,7 +180,7 @@
   justify-content: center;
   gap: 10px;
   min-height: 52px;
-  color: #c2ccc4;
+  color: var(--nt-text-muted);
   font-size: 14px;
 }
 
@@ -191,9 +200,9 @@
 }
 
 .resultPanel {
-  margin: 12px;
-  padding: 18px;
-  border-radius: 10px;
+  margin: 12px 0 0;
+  padding: clamp(16px, 4vw, 24px);
+  border-radius: var(--nt-radius-lg);
   border: 1px solid;
 }
 
@@ -210,11 +219,11 @@
 .verdict {
   margin: 0;
   font-size: 28px;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .acceptedText {
-  color: var(--nt-primary);
+  color: var(--nt-success-text);
 }
 
 .rejectedText {
@@ -230,7 +239,7 @@
 
 .resultHint {
   margin: 7px 0 14px;
-  color: #c1cbc3;
+  color: var(--nt-text-muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -243,12 +252,12 @@
   min-height: 48px;
   padding: 0 15px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 100px;
   background: var(--nt-primary);
   color: var(--nt-primary-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-decoration: none;
   cursor: pointer;
@@ -261,7 +270,7 @@
 .manual {
   display: flex;
   gap: 8px;
-  margin: 12px 12px 0;
+  margin: 12px 0 0;
 }
 
 .manualInput {
@@ -270,7 +279,7 @@
   min-height: 48px;
   padding: 0 14px;
   border-radius: var(--nt-radius);
-  border: 1px solid #3b493f;
+  border: 1px solid #666666;
   background: var(--nt-surface);
   color: var(--nt-text);
   font: inherit;
@@ -281,20 +290,19 @@
 .manualInput:focus-visible {
   outline: none;
   border-color: var(--nt-primary);
-  /* Thay vòng focus chung của reset.css (vẽ chồng lên viền) bằng một quầng mờ cùng màu viền. */
-  box-shadow: 0 0 0 3px rgb(213 255 102 / 18%);
+  box-shadow: var(--nt-focus);
 }
 
 .manualButton {
   min-width: 84px;
   min-height: 48px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 100px;
   background: var(--nt-primary);
   color: var(--nt-primary-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -304,20 +312,20 @@
 }
 
 .footer {
-  padding: 18px 22px;
+  padding: 16px 4px;
 }
 
 .footerTitle {
   margin: 0;
   color: var(--nt-primary);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 0.1em;
 }
 
 .footerCopy {
   margin: 6px 0 0;
-  color: #89958c;
+  color: var(--nt-text-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -336,7 +344,7 @@
   margin: 0;
   color: var(--nt-text);
   font-size: 26px;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .centerCopy {
@@ -344,4 +352,10 @@
   color: var(--nt-text-muted);
   font-size: 15px;
   line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }

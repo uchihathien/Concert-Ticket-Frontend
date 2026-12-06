@@ -1,21 +1,18 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import '@nexaticket/tokens/tokens.css';
-// Nền sáng + primary indigo cho khu quản trị. Xem ghi chú ở `web-admin/src/app/layout.tsx`.
 import '@nexaticket/tokens/admin.css';
 import '@nexaticket/tokens/reset.css';
-// Tông tối xanh lá + xanh chanh, cùng web Tổ chức và các app. Phải nằm SAU admin.css để ghi đè.
-import './platform-theme.css';
+import '@nexaticket/tokens/framer.css';
 import './tailwind.css';
 
-/** Xem `web-admin/src/app/layout.tsx` để biết vì sao font phải nạp ở đây. */
-const beVietnamPro = Be_Vietnam_Pro({
+const inter = Inter({
   subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
+  axes: ['opsz'],
   display: 'swap',
-  variable: '--font-be-vietnam-pro',
+  variable: '--font-inter',
 });
 
 export const metadata: Metadata = {
@@ -25,8 +22,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi" data-app="platform" className={beVietnamPro.variable}>
-      <body>
+    <html lang="vi" data-app="platform" className={inter.variable}>
+      <body data-theme="framer">
         <Providers>{children}</Providers>
       </body>
     </html>

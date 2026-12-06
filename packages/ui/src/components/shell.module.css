@@ -332,3 +332,97 @@
     padding: var(--nt-space-4);
   }
 }
+
+/* Framer cho không gian vận hành: sidebar yên tĩnh, nội dung thoáng nhưng bảng vẫn gọn. */
+:global([data-theme='framer']) .shell {
+  background: var(--nt-bg);
+}
+
+:global([data-theme='framer']) .sidebar {
+  background: var(--nt-bg-subtle);
+}
+
+:global([data-theme='framer']) .brandSuffix {
+  background: var(--nt-elevated);
+  color: var(--nt-text-muted);
+}
+
+:global([data-theme='framer']) .navItemActive,
+:global([data-theme='framer']) .navItemActive:hover {
+  background: var(--nt-elevated);
+}
+
+:global([data-theme='framer']) .navItemActive::before {
+  inset-inline-start: 0;
+  background: var(--nt-focus-blue);
+}
+
+:global([data-theme='framer']) .avatar {
+  background: var(--nt-elevated);
+  color: var(--nt-text);
+}
+
+:global([data-theme='framer']) .pageHead {
+  padding-block: var(--nt-space-2) var(--nt-space-4);
+  border-bottom: 1px solid var(--nt-border);
+}
+
+:global([data-theme='framer']) .pageTitle {
+  font-size: clamp(28px, 3.5vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+:global([data-theme='framer']) .pageDescription {
+  margin-top: var(--nt-space-2);
+}
+
+@media (max-width: 900px) {
+  :global([data-theme='framer']) .shell {
+    grid-template-rows: auto 1fr;
+  }
+
+  :global([data-theme='framer']) .sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  :global([data-theme='framer']) .brand {
+    flex-wrap: wrap;
+  }
+
+  :global([data-theme='framer']) .nav {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+
+  :global([data-theme='framer']) .navItem {
+    flex: none;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  :global([data-theme='framer']) .sidebarFoot {
+    grid-column: 1 / -1;
+    margin-inline: 0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  :global([data-theme='framer']) .accountText {
+    display: flex;
+  }
+}
+
+@media (pointer: coarse) {
+  :global([data-theme='framer']) .navItem {
+    min-height: 44px;
+  }
+}

@@ -1,48 +1,5 @@
-/*
- * Tông Framer — theo `design-md/framer/DESIGN.md`.
- *
- * Nền gần đen, chữ trắng, nút chính là viên thuốc TRẮNG chữ đen, nút phụ là viên thuốc than chì.
- * Phân cấp bằng độ sáng bề mặt (canvas → surface-1 → surface-2), không bằng màu. Màu duy nhất là
- * xanh `#0099ff`, và chỉ dành cho vòng focus / link — không bao giờ làm nền nút.
- *
- * PHẠM VI
- * -------
- * Không ghi đè `:root`. Có hiệu lực ở mọi phần tử mang `data-theme='framer'` — `<body>` mang nó nên
- * cả web khách hàng (kể cả /login và các hộp thoại) theo Framer. Muốn một vùng quay về tông cũ:
- * đặt lại các biến `--nt-*` tại vùng đó.
- *
- * Bọc trong `:where()` để độ ưu tiên bằng 0: CSS Module của từng thành phần (vd. `.footer` tự đặt
- * `color`) luôn thắng, file này chỉ cấp giá trị mặc định cho cả cụm.
- *
- * TƯƠNG PHẢN (WCAG, đo trên canvas #090909)
- *   chữ chính #ffffff 19.8:1 · chữ phụ #999999 7.0:1 (6.0:1 trên surface-2) ·
- *   xanh link/focus #0099ff 6.6:1 · chữ đen trên nút trắng 21:1.
- */
+/* Token riêng của web khách: sơ đồ chỗ và các thẻ spotlight. */
 :where([data-theme='framer']) {
-  /* Bề mặt — canvas < surface-1 < surface-2, sáng dần thay cho bóng đổ */
-  --nt-bg: #090909;
-  --nt-bg-subtle: #050505;
-  --nt-surface: #141414;
-  --nt-elevated: #1c1c1c;
-  --nt-hover: #1c1c1c;
-  --nt-border: #262626;
-
-  /* Chữ: chỉ hai bậc, ink hoặc ink-muted. Không có xám trung gian. */
-  --nt-text: #ffffff;
-  --nt-text-muted: #999999;
-
-  /* Nút chính trắng / chữ đen. Giá vé, link nhấn cũng về trắng — đơn sắc là chủ đích. */
-  --nt-primary: #ffffff;
-  --nt-primary-hover: #e5e5e5;
-  --nt-primary-ink: #000000;
-  --nt-primary-text: #ffffff;
-  --nt-accent: #ffffff;
-  --nt-accent-ink: #000000;
-  --nt-accent-text: #ffffff;
-
-  /* Focus: vòng xanh — nơi DUY NHẤT màu xanh được xuất hiện ngoài link. */
-  --nt-focus: 0 0 0 2px var(--nt-bg), 0 0 0 4px #0099ff;
-
   /* Sơ đồ ghế: ghế BẠN chọn trắng (kèm dấu ✓), còn trống xanh trạng thái, đã bán chìm xuống nền. */
   --nt-seat-available: #2fae6d;
   --nt-seat-mine: #ffffff;
@@ -52,18 +9,6 @@
   --nt-seat-blocked: #141414;
   --nt-zone-standing-bg: rgb(255 255 255 / 8%);
   --nt-zone-standing-border: #ffffff;
-  --nt-success-text: #4ade80;
-  --nt-warn-text: #fbbf24;
-  --nt-danger-text: #ff8a80;
-  /* Mức 2 của DESIGN.md: mép sáng 0.5px phía trên + bóng rơi mềm, cho lớp nổi (nút chat). */
-  --nt-shadow-card: inset 0 0.5px 0 rgb(255 255 255 / 10%), 0 10px 30px rgb(0 0 0 / 45%);
-
-  /* Thang bo góc Framer: ô nhập/nút 12px, thẻ/panel 20px. Mọi thành phần đọc qua biến nên tự theo. */
-  --nt-radius: 12px;
-  --nt-radius-lg: 20px;
-
-  --nt-font: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
-
   /* Token riêng của tông Framer (không có trong @nexaticket/tokens) */
   --fx-hairline-soft: #1a1a1a;
   --fx-link: #0099ff;
@@ -75,19 +20,4 @@
   --fx-coral: #ff5577;
   /* Nhịp giữa các khối lớn: 96px ở desktop như Framer, co dần trên màn hẹp. */
   --fx-section: clamp(64px, 8vw, 96px);
-}
-
-:where([data-theme='framer']) {
-  color: var(--nt-text);
-  font-family: var(--nt-font);
-  /*
-   * Bộ biến thể chữ của Inter mà Framer bật — "giọng" riêng của thương hiệu: số 1 không đế (cv01),
-   * l có đuôi (cv05), 3 đầu phẳng (cv09), a một tầng (cv11), dấu nháy tròn (ss03).
-   *
-   * LƯU Ý: bản Inter mà `next/font/google` tải về (bản của Google Fonts) KHÔNG mang các biến thể
-   * này — đã chụp màn hình kiểm: chữ "a" vẫn hai tầng. Khai báo ở đây hiện là vô hại, không đổi gì;
-   * nó chỉ có tác dụng khi chuyển sang tự host bản Inter đầy đủ từ rsms.me/inter.
-   */
-  font-feature-settings: 'cv01', 'cv05', 'cv09', 'cv11', 'ss03';
-  letter-spacing: -0.01em;
 }

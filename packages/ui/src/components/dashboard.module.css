@@ -185,3 +185,21 @@
   --nt-control-height: 32px;
   --nt-control-font: 13px;
 }
+
+:global([data-theme='framer']) .filterFoot {
+  flex-wrap: wrap;
+  border-top-style: solid;
+}
+
+:global([data-theme='framer']) .sectionTitle {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+@media (pointer: coarse) {
+  :global([data-theme='framer']) .filterActions,
+  :global([data-theme='framer']) .rowActions {
+    --nt-control-height: 44px;
+  }
+}

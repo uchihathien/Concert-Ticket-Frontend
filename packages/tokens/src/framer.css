@@ -1,0 +1,38 @@
+/* Nền tảng Framer dùng chung cho các app web; chỉ áp dụng trong vùng chọn theme. */
+:where([data-theme='framer']) {
+  /* Bề mặt — canvas < surface-1 < surface-2, sáng dần thay cho bóng đổ */
+  --nt-bg: #090909;
+  --nt-bg-subtle: #050505;
+  --nt-surface: #141414;
+  --nt-elevated: #1c1c1c;
+  --nt-hover: #1c1c1c;
+  --nt-border: #262626;
+
+  /* Chữ: chỉ hai bậc, ink hoặc ink-muted. Không có xám trung gian. */
+  --nt-text: #ffffff;
+  --nt-text-muted: #999999;
+
+  /* Nút chính trắng / chữ đen. Giá vé, link nhấn cũng về trắng — đơn sắc là chủ đích. */
+  --nt-primary: #ffffff;
+  --nt-primary-hover: #e5e5e5;
+  --nt-primary-ink: #000000;
+  --nt-primary-text: #ffffff;
+  --nt-accent: #ffffff;
+  --nt-accent-ink: #000000;
+  --nt-accent-text: #ffffff;
+
+  /* Focus: vòng xanh — nơi DUY NHẤT màu xanh được xuất hiện ngoài link. */
+  --nt-focus-blue: #0099ff;
+  --nt-focus: 0 0 0 2px var(--nt-bg), 0 0 0 4px var(--nt-focus-blue);
+
+  --nt-success-text: #4ade80;
+  --nt-warn-text: #fbbf24;
+  --nt-danger-text: #ff8a80;
+  --nt-shadow-card: inset 0 0.5px 0 rgb(255 255 255 / 10%), 0 10px 30px rgb(0 0 0 / 45%);
+  --nt-radius: 12px;
+  --nt-radius-lg: 20px;
+  --nt-font: var(--font-inter, Inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--nt-text);
+  font-family: var(--nt-font);
+  letter-spacing: -0.01em;
+}

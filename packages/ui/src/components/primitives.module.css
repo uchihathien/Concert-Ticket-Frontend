@@ -32,7 +32,7 @@
 /* Vùng chạm ≥ 44px trên mobile (ui-direction.md §6.6). Chiều cao hiển thị nhỏ hơn vẫn được,
    nhưng vùng bấm thì không. */
 .md {
-  /* Biến mật độ do `admin.css` khai; không khai thì giữ 44px/15px như cũ. */
+  /* Biến mật độ do token ứng dụng khai; nếu không thì giữ 44px/15px như cũ. */
   min-height: var(--nt-control-height, 44px);
   font-size: var(--nt-control-font, 15px);
 }
@@ -363,4 +363,20 @@
 :global([data-theme='framer']) .moneyStrong {
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+:global([data-app='admin'] [data-theme='framer']) .secondary,
+:global([data-app='platform'] [data-theme='framer']) .secondary {
+  border-color: var(--nt-border);
+  background: var(--nt-elevated);
+  box-shadow: none;
+}
+
+:global([data-app='admin'] [data-theme='framer']) .control:not([aria-invalid='true']),
+:global([data-app='platform'] [data-theme='framer']) .control:not([aria-invalid='true']) {
+  border-color: #666666;
+}
+
+:global([data-theme='framer']) .control:disabled {
+  background: var(--nt-bg-subtle);
 }
