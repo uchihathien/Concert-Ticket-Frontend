@@ -14,14 +14,25 @@ import styles from './site.module.css';
  * đang là HTML tĩnh (prerender). Gọi `auth()` trong layout sẽ biến tất cả thành render theo từng
  * request và mất luôn ngân sách LCP của C-HOME, chỉ để đổi một chữ trên header.
  *
- * Trong lúc chưa biết trạng thái thì hiện nút đăng nhập: khách vãng lai là số đông, nên đoán về
- * phía đó là ít nhấp nháy nhất.
+ * Trong lúc CHƯA BIẾT trạng thái thì hiện một ô giữ chỗ cùng kích thước, không chữ. Bản trước đoán
+ * "Đăng nhập" rồi đổi sang "Tài khoản" khi kiểm tra xong — người đã đăng nhập thấy nút nhảy chữ ở
+ * mỗi lần tải trang và tưởng mình bị đăng xuất.
  */
+export function AccountNavPlaceholder() {
+  return (
+    <span className={`${styles.login} ${styles.accountPending}`} aria-hidden="true">
+      Tài khoản
+    </span>
+  );
+}
+
 export function AccountNav({ googleEnabled = false }: { googleEnabled?: boolean }) {
   const { state, refresh } = useSessionState();
   const [dialogOpen, setDialogOpen] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  if (state === 'unknown') return <AccountNavPlaceholder />;
 
   if (state === 'authenticated') {
     return (

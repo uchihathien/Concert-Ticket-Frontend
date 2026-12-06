@@ -2,6 +2,8 @@
 
 import { Button, ErrorState } from '@nexaticket/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { startTransition } from 'react';
 
 /**
  * Lỗi không bắt được ở bất kỳ trang nào của khu khách hàng.
@@ -17,6 +19,10 @@ import Link from 'next/link';
  *
  * `reset()` dựng lại nhánh hỏng chứ không tải lại cả trang, nên phiên đăng nhập và cache truy vấn
  * còn nguyên — khách không bị đá về đầu luồng đặt vé.
+ *
+ * Nhưng `reset()` một mình **không** gọi lại server: lỗi sinh ra lúc dựng Server Component (ví dụ
+ * gateway tạm trả 429) vẫn nằm nguyên trong payload cũ, nên bấm "Thử lại" bao nhiêu lần cũng lỗi y
+ * hệt. `router.refresh()` xin payload mới từ server, rồi `reset()` mới dựng lại nhánh với nó.
  */
 export default function SiteError({
   error,
@@ -25,12 +31,19 @@ export default function SiteError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const retry = () =>
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+
   return (
     <main style={{ padding: 'var(--nt-space-8) var(--nt-space-4)' }}>
       <ErrorState
         error={null}
         correlationId={error.digest ?? null}
-        onRetry={reset}
+        onRetry={retry}
         action={
           <Link href="/events">
             <Button variant="ghost">Xem sự kiện khác</Button>

@@ -2,6 +2,7 @@ import { formatDateLong, formatTime } from '@nexaticket/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookingSteps } from '@/components/BookingSteps';
+import { ScrollToTop } from '@/components/ScrollToTop';
 import { SeatPicker } from '@/components/SeatPicker';
 import { getPublicEvent } from '@nexaticket/ts-sdk';
 import { loadSessionIndex } from '@/lib/session-index';
@@ -40,6 +41,7 @@ export default async function BookingPage({ params }: { params: Promise<{ sessio
 
   return (
     <main className={styles.page}>
+      <ScrollToTop />
       {/*
         Breadcrumb dừng ở tên sự kiện, KHÔNG lặp lại bước hiện tại.
 

@@ -18,9 +18,11 @@ import {
   formatVnd,
 } from '@nexaticket/ui';
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverApi } from '@/lib/server-api';
+import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/site';
 import { EventSeatMapPreview } from '@/components/EventSeatMapPreview';
 import styles from './detail.module.css';
 import { SaveEventButton } from '@/components/SaveEventButton';
@@ -49,7 +51,9 @@ const TICKETS_ANCHOR = 'thong-tin-ve';
  * có nhiều suất, và chọn hộ khách một suất là đoán sai một nửa số lần. Từ đó mỗi suất có nút
  * "Chọn chỗ" riêng dẫn sang `/booking/{sessionId}`.
  */
-async function loadEvent(slug: string): Promise<PublicEventDetail | null> {
+// `cache` gộp hai lần gọi trong cùng một lượt dựng trang (generateMetadata và trang) thành một
+// request — bớt một nửa số lần chạm hạn mức của gateway cho mỗi trang sự kiện.
+const loadEvent = cache(async (slug: string): Promise<PublicEventDetail | null> => {
   try {
     return await getPublicEvent(serverApi, slug);
   } catch (error) {
@@ -59,7 +63,7 @@ async function loadEvent(slug: string): Promise<PublicEventDetail | null> {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -70,11 +74,86 @@ export async function generateMetadata({
   const event = await loadEvent(slug);
   if (!event) return { title: 'Không tìm thấy sự kiện — NexaTicket' };
 
+  const description = describeEvent(event);
+  const images = event.posterUrl
+    ? [{ url: event.posterUrl, alt: `Áp phích ${event.title}` }]
+    : [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: 'NexaTicket' }];
+
   return {
     title: `${event.title} — NexaTicket`,
-    description: event.summary ?? undefined,
-    openGraph: event.posterUrl ? { images: [event.posterUrl] } : undefined,
+    description,
+    alternates: { canonical: `/events/${event.slug}` },
+    openGraph: { type: 'website', title: event.title, description, images },
+    twitter: { card: 'summary_large_image', title: event.title, description },
   };
+}
+
+/**
+ * Mô tả ngắn cho thẻ meta: `summary` nếu ban tổ chức có viết, không thì tự ghép từ ngày diễn và
+ * địa điểm — trang không có mô tả thì Google tự cắt một đoạn bất kỳ, thường là chữ của menu.
+ */
+function describeEvent(event: PublicEventDetail): string {
+  if (event.summary?.trim()) return event.summary.trim();
+  const first = event.sessions[0];
+  const when = first ? `${formatDateLong(first.startsAt)} lúc ${formatTime(first.startsAt)}` : null;
+  const where = [event.venueName, event.city].filter(Boolean).join(', ');
+  return [`Mua vé ${event.title}`, when ? `diễn ra ${when}` : null, where ? `tại ${where}` : null]
+    .filter(Boolean)
+    .join(' ')
+    .concat('. Thanh toán qua mã QR, nhận vé điện tử ngay trên NexaTicket.');
+}
+
+/**
+ * Dữ liệu có cấu trúc schema.org/Event — để Google hiện thẻ sự kiện (ngày, địa điểm, giá) ngay
+ * trong kết quả tìm kiếm. Mỗi suất diễn là một `Event` riêng, đúng hướng dẫn của Google cho sự
+ * kiện nhiều buổi. Chỉ khai những gì có thật trong dữ liệu.
+ */
+function eventJsonLd(event: PublicEventDetail) {
+  const url = `${SITE_URL}/events/${event.slug}`;
+  const description = describeEvent(event);
+  const location = {
+    '@type': 'Place',
+    name: event.venueName ?? event.city ?? 'Đang cập nhật',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: event.venueAddress ?? undefined,
+      addressLocality: event.city ?? undefined,
+      addressCountry: 'VN',
+    },
+  };
+
+  return event.sessions.map((session) => {
+    const prices = session.tiers.map((tier) => tier.priceVnd);
+    const offers =
+      prices.length > 0
+        ? {
+            '@type': 'AggregateOffer',
+            url,
+            priceCurrency: 'VND',
+            lowPrice: Math.min(...prices),
+            highPrice: Math.max(...prices),
+            availability:
+              salesCloseOf(session) > Date.now()
+                ? 'https://schema.org/InStock'
+                : 'https://schema.org/SoldOut',
+            validFrom: session.salesOpenAt ?? undefined,
+          }
+        : undefined;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: event.title,
+      description,
+      url,
+      image: event.posterUrl ? [event.posterUrl] : undefined,
+      startDate: session.startsAt,
+      endDate: session.endsAt ?? undefined,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location,
+      offers,
+    };
+  });
 }
 
 export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -99,8 +178,23 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   const venueLine = [event.venueName, event.city].filter(Boolean).join(', ');
   const mapQuery = [event.venueName, event.venueAddress, event.city].filter(Boolean).join(', ');
 
+  const jsonLd = eventJsonLd(event);
+
   return (
     <main>
+      {jsonLd.length > 0 ? (
+        <script
+          type="application/ld+json"
+          // `<` thoát thành \u003c để chuỗi trong dữ liệu (tên sự kiện do ban tổ chức nhập) không đóng
+          // được thẻ script.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd.length === 1 ? jsonLd[0] : jsonLd).replace(
+              /</g,
+              '\\u003c',
+            ),
+          }}
+        />
+      ) : null}
       <section className={styles.hero}>
         {/* Poster làm nền, thổi to và làm mờ. Sự kiện chưa có poster thì rơi về dải màu của
             chính nó — cùng dải màu với thẻ ở trang chủ, nên khách nhận ra mình vừa bấm vào đâu. */}
@@ -245,7 +339,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
           */}
           {sellable.length > 0 ? (
             <p className={styles.note}>
-              Chọn chỗ rồi thanh toán bằng chuyển khoản. Chỗ được giữ trong ít phút để bạn hoàn tất.
+              Chọn khu và số lượng vé, hệ thống tự xếp ghế tốt nhất còn trống. Chỗ được giữ 15 phút
+              để bạn thanh toán bằng chuyển khoản.
             </p>
           ) : null}
           {event.sessions.length === 0 ? (
@@ -269,7 +364,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
           <section className={styles.panel}>
             <h2 className={styles.panelTitle}>Sơ đồ chỗ và giá vé</h2>
             <p className={styles.note}>
-              Giá theo từng khu, gộp qua mọi suất diễn. Chọn ghế cụ thể ở bước tiếp theo.
+              Giá theo từng khu, gộp qua mọi suất diễn. Ở bước tiếp theo bạn chọn khu và số lượng —
+              số ghế in trên vé.
             </p>
             <EventSeatMapPreview
               eventSlug={event.slug}
@@ -278,6 +374,42 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             />
           </section>
         ) : null}
+
+        {/*
+          Chỉ ghi những điều nền tảng BẢO ĐẢM cho mọi sự kiện. Giới hạn tuổi, giờ mở cửa và tên ban
+          tổ chức chưa có trường trong dữ liệu sự kiện — bịa ra một con số thì khách đi sai giờ, nên
+          để trống chứ không đoán.
+        */}
+        <section className={styles.panel}>
+          <h2 className={styles.panelTitle}>Thông tin cần biết</h2>
+          <dl className={styles.infoList}>
+            <div className={styles.infoItem}>
+              <dt>Nhận vé</dt>
+              <dd>
+                Vé điện tử, phát ngay khi thanh toán thành công. Xem trong mục{' '}
+                <Link href="/me/tickets">Vé của tôi</Link>.
+              </dd>
+            </div>
+            <div className={styles.infoItem}>
+              <dt>Vào cửa</dt>
+              <dd>
+                Xuất trình mã QR trên vé tại cửa soát vé. Mỗi mã dùng một lần, ảnh chụp màn hình
+                không được chấp nhận.
+              </dd>
+            </div>
+            <div className={styles.infoItem}>
+              <dt>Thời gian giữ chỗ</dt>
+              <dd>15 phút để thanh toán sau khi bấm “Giữ chỗ và thanh toán”.</dd>
+            </div>
+            <div className={styles.infoItem}>
+              <dt>Đổi, hoàn vé</dt>
+              <dd>
+                Theo chính sách của ban tổ chức — xem <Link href="/terms">Điều khoản</Link> mục 4
+                hoặc liên hệ <Link href="/support">Hỗ trợ</Link>.
+              </dd>
+            </div>
+          </dl>
+        </section>
 
         {venueLine ? (
           <section className={styles.panel}>

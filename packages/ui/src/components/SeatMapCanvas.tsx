@@ -37,6 +37,10 @@ export interface SeatMapCanvasProps {
   onToggleSeat?: (seatCode: string, mark: SeatMark | undefined) => void;
   /** Số chỗ còn trống theo khu, để nhãn khu nói được "còn 120/500" khi chưa phóng to. */
   availableByZone?: Map<string, number>;
+  /** Khu người mua đã chọn vé — tô màu nổi để nhìn sơ đồ là biết mình đang lấy chỗ ở đâu. */
+  highlightedZones?: ReadonlySet<string>;
+  /** Dòng gợi ý dưới sơ đồ khi chưa mở khu nào. Mặc định nói về việc chọn ghế. */
+  hint?: string;
   className?: string;
   /** Nhãn cho trình đọc màn hình; bản đồ là hình, nên nó phải tự mô tả được. */
   label?: string;
@@ -82,6 +86,8 @@ export function SeatMapCanvas({
   selectedSeatCodes,
   onToggleSeat,
   availableByZone,
+  highlightedZones,
+  hint = 'Chọn một khu để xem từng ghế',
   className,
   label,
 }: SeatMapCanvasProps) {
@@ -100,7 +106,16 @@ export function SeatMapCanvas({
   const [cursor, setCursor] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const fullView = useMemo(() => floorPlanRect(floorPlan.bounds), [floorPlan]);
+  /**
+   * Khung toàn cảnh: hợp của `bounds` khai báo với đường bao THẬT của mọi khu và sân khấu.
+   *
+   * Chỉ tin `bounds` thì một khu vẽ lấn ra ngoài (dữ liệu mặt bằng nhập tay, hay lệch) bị cắt mất
+   * một mảng ở mép sơ đồ — đúng lỗi khách đã gặp.
+   */
+  const fullView = useMemo(() => contentRect(floorPlan), [floorPlan]);
+
+  /** Cỡ chữ nhãn khu theo kích thước khán phòng, để sân 200m và phòng trà 20m đều đọc được. */
+  const labelSize = useMemo(() => Math.max(1.2, fullView.width / 34), [fullView]);
   const current = view ?? fullView;
 
   const zonesByCode = useMemo(
@@ -385,6 +400,8 @@ export function SeatMapCanvas({
             dimmed={focusedZone !== null && zone.zoneCode !== focusedZone}
             available={availableByZone?.get(zone.zoneCode)}
             showLabel={!zoomed || zone.zoneCode === focusedZone}
+            highlighted={highlightedZones?.has(zone.zoneCode) ?? false}
+            labelSize={labelSize}
             cursored={!focusedZone && zone.zoneCode === cursor}
           />
         ))}
@@ -434,7 +451,7 @@ export function SeatMapCanvas({
             Xem toàn cảnh
           </button>
         ) : (
-          <p className={styles.hint}>Chọn một khu để xem từng ghế</p>
+          <p className={styles.hint}>{hint}</p>
         )}
 
         {/*
@@ -520,6 +537,8 @@ function Zone({
   dimmed,
   available,
   showLabel,
+  highlighted,
+  labelSize,
   cursored,
 }: {
   zone: FloorPlanZone;
@@ -527,10 +546,21 @@ function Zone({
   dimmed: boolean;
   available: number | undefined;
   showLabel: boolean;
+  highlighted: boolean;
+  /** Cỡ chữ tối đa, đơn vị mặt bằng; khu hẹp tự thu nhỏ để tên không tràn ra ngoài. */
+  labelSize: number;
   /** Con trỏ bàn phím đang đứng ở khu này — vẽ vòng đánh dấu, KHÔNG đổi màu nền khu. */
   cursored: boolean;
 }) {
-  const centre = useMemo(() => centreOf(zone.outline), [zone.outline]);
+  const box = useMemo(() => boundsOf(zone.outline), [zone.outline]);
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  // Chữ rộng chừng 0,6 cỡ chữ; chừa 10% mỗi bên. Không nhỏ hơn nửa cỡ chuẩn — nhỏ nữa là không đọc
+  // được, thà tràn nhẹ ra mép khu còn hơn.
+  const longest = Math.max(zone.name.length, available !== undefined ? 8 : 0, 4);
+  const size = Math.max(
+    labelSize * 0.5,
+    Math.min(labelSize, (box.width * 0.8) / (longest * 0.6), box.height / 2.6),
+  );
 
   return (
     <g className={cx(styles.zone, dimmed && styles.zoneDimmed)}>
@@ -540,6 +570,7 @@ function Zone({
         className={cx(
           styles.zoneShape,
           zone.kind === 'STANDING' && styles.zoneStanding,
+          highlighted && !focused && styles.zoneHighlighted,
           focused && styles.zoneFocused,
           cursored && styles.zoneCursor,
         )}
@@ -547,11 +578,23 @@ function Zone({
         <title>{zoneTitle(zone, available)}</title>
       </path>
 
+      {/*
+        Tên khu luôn hiện ở toàn cảnh, hai dòng: tên, rồi số chỗ còn. Trước đây cả hai nằm chung một
+        dòng cỡ cố định, và ở khu hẹp dòng ấy tràn ra ngoài hoặc nhỏ tới mức không đọc nổi.
+      */}
       {showLabel ? (
-        <text x={centre.x} y={centre.y} className={styles.zoneLabel} pointerEvents="none">
+        <text
+          x={centre.x}
+          y={available !== undefined ? centre.y - size * 0.55 : centre.y}
+          className={cx(styles.zoneLabel, highlighted && styles.zoneLabelHighlighted)}
+          style={{ fontSize: size }}
+          pointerEvents="none"
+        >
           {zone.name}
           {available !== undefined ? (
-            <tspan className={styles.zoneCount}> · còn {available}</tspan>
+            <tspan x={centre.x} dy={size * 1.15} className={styles.zoneCount}>
+              còn {available}
+            </tspan>
           ) : null}
         </text>
       ) : null}
@@ -576,6 +619,25 @@ function boundsOf(outline: Array<{ x: number; y: number }>): Rect {
 function centreOf(outline: Array<{ x: number; y: number }>) {
   const box = boundsOf(outline);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Hợp của `bounds` khai báo, sân khấu và đường bao mọi khu, nới thêm một lề. */
+function contentRect(floorPlan: FloorPlan): Rect {
+  const declared = floorPlanRect(floorPlan.bounds);
+  const { stage } = floorPlan;
+  const points = [
+    ...floorPlan.zones.flatMap((zone) => zone.outline),
+    { x: stage.x - stage.width / 2, y: stage.y - stage.height / 2 },
+    { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 },
+  ];
+  if (points.length === 0) return declared;
+
+  const drawn = padded(boundsOf(points));
+  const minX = Math.min(declared.x, drawn.x);
+  const minY = Math.min(declared.y, drawn.y);
+  const maxX = Math.max(declared.x + declared.width, drawn.x + drawn.width);
+  const maxY = Math.max(declared.y + declared.height, drawn.y + drawn.height);
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 /** Nới quanh một khu để nó không dính sát mép khung nhìn. */

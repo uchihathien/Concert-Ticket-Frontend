@@ -48,7 +48,7 @@ const FAQ = [
   {
     question: 'Mua vé gồm những bước nào?',
     answer:
-      'Chọn sự kiện → chọn suất diễn → chọn khu và số lượng vé → đồng ý điều khoản → bấm “Giữ chỗ và thanh toán”. Chỗ được giữ trong ít phút; bạn quét mã QR thanh toán và chuyển khoản trong thời gian đó. Vé được phát ngay khi hệ thống nhận tiền.',
+      'Chọn sự kiện → chọn suất diễn → chọn khu và số lượng vé → đồng ý điều khoản → bấm “Giữ chỗ và thanh toán”. Hệ thống tự xếp ghế tốt nhất còn trống trong khu bạn chọn và giữ chỗ 15 phút (có đồng hồ đếm ngược); bạn quét mã QR thanh toán và chuyển khoản trong thời gian đó. Vé được phát ngay khi hệ thống nhận tiền.',
   },
   {
     question: 'Tôi xem vé và mã vào cửa ở đâu?',
