@@ -60,12 +60,12 @@ export function SupportLauncher() {
     setEventContext(null);
   }, [pathname]);
 
-  // Nút "Hỏi trợ lý về sự kiện này" ở trang sự kiện (xem lib/ask-support).
+  // Nút "Hỏi trợ lý về sự kiện này" ở trang sự kiện, và thẻ "Trợ lý AI" ở trang chủ — thẻ đó gửi
+  // `detail: null` nghĩa là mở khung chat không kèm sự kiện nào (xem lib/ask-support).
   useEffect(() => {
     function onAsk(event: Event) {
-      const detail = (event as CustomEvent<AskSupportContext>).detail;
-      if (!detail) return;
-      setEventContext(detail);
+      const detail = (event as CustomEvent<AskSupportContext | null>).detail;
+      setEventContext(detail ?? null);
       setOpen(true);
     }
     window.addEventListener(ASK_SUPPORT_EVENT, onAsk);

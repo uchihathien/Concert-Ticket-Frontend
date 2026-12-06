@@ -1,44 +1,49 @@
+/*
+ * Thẻ sự kiện, chip thể loại, dải cuộn ngang — dáng "template card" của Framer
+ * (design-md/framer/DESIGN.md): thẻ là một ô than chì bo 16px có đệm trong, ảnh nằm lọt bên trong
+ * với góc bo nhỏ hơn. Nổi lên bằng ĐỘ SÁNG bề mặt (surface → elevated), không bằng bóng đổ hay
+ * nhấc thẻ.
+ *
+ * Chỉ đọc màu qua biến `--nt-*`, nên cùng một thẻ đúng tông ở mọi nơi: tông Framer ở trang chủ,
+ * tông xanh chanh ở /events. Các số đo hình khối (bo góc, đệm) thì gõ thẳng — thẻ ở trang chủ và
+ * thẻ ở trang danh sách phải cùng dáng tuyệt đối, người dùng thấy chúng nối tiếp nhau.
+ */
+
 /* EventCard --------------------------------------------------------------- */
 
 .card {
   display: block;
-  text-decoration: none;
+  height: 100%;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--nt-surface);
   color: inherit;
-  border-radius: var(--nt-radius);
+  text-decoration: none;
+  transition: background-color var(--nt-motion-ui, 200ms ease);
 }
 
-.card:hover .title {
-  color: var(--nt-primary-text);
+.card:hover {
+  background: var(--nt-elevated);
 }
 
-/* Nhấc nhẹ khi rê chuột — đủ để biết thẻ bấm được, không đủ để thành hiệu ứng. */
-.card:hover .media {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 55%);
+/* reset.css đặt `border-radius` cho mọi `:focus-visible` — giữ đúng góc của thẻ khi focus. */
+.card:focus-visible {
+  border-radius: 16px;
 }
 
 /* Poster phóng nhẹ bên trong khung đã cắt. Khung giữ nguyên kích thước nên cả hàng thẻ không
    xô nhau — phóng chính cái thẻ thì lưới sẽ nhảy. */
 .card:hover .media img {
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 
 .media {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: var(--nt-radius);
+  border-radius: 10px;
   background: linear-gradient(120deg, var(--nt-bg-subtle), var(--nt-elevated));
   overflow: hidden;
-  margin-bottom: var(--nt-space-2);
-  transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .media {
-    transition: none;
-  }
+  margin-bottom: 12px;
 }
 
 /* Lớp phủ chéo rất nhạt: bìa sinh sẵn có chút chiều sâu thay vì là một mảng màu phẳng. */
@@ -46,39 +51,45 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(200deg, rgb(255 255 255 / 14%), transparent 45%, rgb(0 0 0 / 18%));
+  background: linear-gradient(200deg, rgb(255 255 255 / 12%), transparent 45%, rgb(0 0 0 / 22%));
 }
 
+/* Giữ cả `opacity` của PosterImage (hiện dần khi tải xong): khai `transition` ở đây ghi đè trọn
+   thuộc tính của `.image`, nên phải liệt kê lại cả hai. */
 .media img {
   position: relative;
   z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 220ms ease-out;
+  transition:
+    opacity 260ms ease-out,
+    transform 320ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .card,
   .media img {
     transition: none;
   }
 }
 
 /* Nhãn danh mục, góc trên bên trái. Nền tối bán trong suốt thay vì màu đặc: poster nào cũng có
-   nhãn này, nên nó không được giành sự chú ý với huy hiệu ở góc đối diện. */
+   nhãn này, nên nó không được giành sự chú ý với huy hiệu ở góc đối diện. Bo 6px — "inline tag"
+   của Framer, không phải viên thuốc: viên thuốc dành cho thứ bấm được. */
 .tag {
   z-index: 2;
   position: absolute;
   inset-block-start: var(--nt-space-2);
   inset-inline-start: var(--nt-space-2);
-  padding: 3px var(--nt-space-2);
-  border-radius: 999px;
-  background: rgb(0 0 0 / 62%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 58%);
   color: #fff;
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
-  backdrop-filter: blur(4px);
+  font-weight: 500;
+  line-height: 1.4;
+  backdrop-filter: blur(8px);
 }
 
 /* Huy hiệu sang góc phải để không đè nhãn danh mục. Trên lớp phủ, nếu không nó bị làm mờ đi. */
@@ -96,9 +107,10 @@
 .title {
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.35;
-  margin: 0 0 4px;
-  min-height: calc(2 * 1.35em);
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  margin: 0 4px 4px;
+  min-height: calc(2 * 1.32em);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -106,16 +118,22 @@
   overflow: hidden;
 }
 
+/* `overflow-wrap: anywhere`: tên địa điểm là chữ tự do của ban tổ chức — một chuỗi dài không có
+   khoảng trắng sẽ tràn ra ngoài thẻ thay vì xuống dòng. */
 .meta {
-  margin: 0;
+  margin: 0 4px;
   font-size: 13px;
   color: var(--nt-text-muted);
+  overflow-wrap: anywhere;
 }
 
+/* Giá: chữ chính, đậm — phân cấp bằng sáng/tối như phần còn lại của thẻ, không tô màu nhấn. */
 .price {
-  margin: 4px 0 0;
-  font-weight: 700;
-  color: var(--nt-primary-text);
+  margin: 10px 4px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* CategoryChips ------------------------------------------------------------ */
@@ -132,31 +150,43 @@
 }
 
 /* Chip là <a> chứ không phải <button>: bộ lọc sống trên URL, nên nó phải mở được ở tab mới,
-   chia sẻ được, và chạy được khi JS chưa tải xong. */
+   chia sẻ được, và chạy được khi JS chưa tải xong.
+   Dáng "pricing tab" của Framer: viên thuốc than chì không viền, chữ ink-muted; rê chuột thì
+   nâng một bậc bề mặt và sáng chữ lên. */
 .chip {
-  padding: 10px var(--nt-space-4);
-  border: 1px solid var(--nt-border);
-  border-radius: 999px;
-  background: var(--nt-bg);
-  color: var(--nt-text);
+  padding: 0 var(--nt-space-4);
+  border: 0;
+  border-radius: 100px;
+  background: var(--nt-surface);
+  color: var(--nt-text-muted);
   text-decoration: none;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1;
   display: inline-flex;
   align-items: center;
   min-height: 40px;
+  transition:
+    background-color var(--nt-motion-ui, 200ms ease),
+    color var(--nt-motion-ui, 200ms ease);
 }
 
 .chip:hover {
-  background: var(--nt-hover);
+  background: var(--nt-elevated);
+  color: var(--nt-text);
 }
 
+.chip:focus-visible {
+  border-radius: 100px;
+}
+
+/* Đang chọn: nền nút chính (trắng ở tông Framer, xanh chanh ở tông cũ) — bộ lọc đang bật phải
+   nhận ra được ngay cả khi liếc qua, nên ở đây dùng hẳn nút chính chứ không chỉ nâng bề mặt. */
 .chipActive,
 .chipActive:hover {
   background: var(--nt-primary);
   color: var(--nt-primary-ink);
-  border-color: var(--nt-primary-text);
 }
 
 /* CarouselRow -------------------------------------------------------------- */
@@ -168,30 +198,64 @@
 .rowHead {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-end;
   gap: var(--nt-space-4);
-  margin-bottom: var(--nt-space-4);
+  margin-bottom: 20px;
 }
 
+/* Tiêu đề dải: chữ hiển thị giãn âm (display-md của Framer, 32px / -1px). */
 .rowTitle {
-  font-size: 20px;
   margin: 0;
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 }
 
+/* "Xem tất cả" — viên thuốc than chì nhỏ (button-secondary của Framer). */
 .rowLink {
-  color: var(--nt-primary-text);
-  font-weight: 600;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 100px;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
+  transition: background-color var(--nt-motion-ui, 200ms ease);
+}
+
+/* Mũi tên chỉ để nhìn: `/ ''` gỡ nó khỏi tên đọc lên của link. Dòng đầu là bản dự phòng cho
+   trình duyệt chưa hiểu cú pháp alt-text của `content`. */
+.rowLink::after {
+  content: '\2002→';
+  content: '\2002→' / '';
+}
+
+.rowLink:hover {
+  background: var(--nt-elevated);
+}
+
+.rowLink:focus-visible {
+  border-radius: 100px;
 }
 
 .track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(200px, 240px);
-  gap: var(--nt-space-4);
+  grid-auto-columns: minmax(220px, 268px);
+  gap: var(--nt-space-3);
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  padding-bottom: var(--nt-space-2);
+  /* Thanh cuộn mảnh nhưng KHÔNG ẩn: dải này không có nút mũi tên, nên với chuột không có bàn rê
+     thì thanh cuộn là lối duy nhất để thấy phần còn lại. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--nt-border) transparent;
+  padding-bottom: var(--nt-space-3);
 }
 
 .track > * {
@@ -201,6 +265,6 @@
 @media (max-width: 720px) {
   /* Thẻ hẹp hơn để lộ một phần thẻ kế tiếp — gợi ý rằng dải này cuộn được. */
   .track {
-    grid-auto-columns: minmax(150px, 62vw);
+    grid-auto-columns: minmax(160px, 64vw);
   }
 }

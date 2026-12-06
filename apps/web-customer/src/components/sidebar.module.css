@@ -4,9 +4,9 @@
   position: sticky;
   top: 120px;
   padding: var(--nt-space-4);
-  border: 1px solid var(--nt-border);
+  border: 0;
   border-radius: var(--nt-radius-lg);
-  background: var(--nt-bg-subtle);
+  background: var(--nt-surface);
 }
 
 .head {

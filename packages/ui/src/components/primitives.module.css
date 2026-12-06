@@ -310,3 +310,57 @@
 :global(:root[data-app='platform']) .secondary {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
+
+/* Tông Framer ---------------------------------------------------------------
+   Nút là viên thuốc, nút phụ là than chì KHÔNG viền, huy hiệu bo 6px. Giới hạn trong
+   `[data-theme='framer']` nên web quản trị/soát vé/nền tảng giữ nguyên dáng cũ. */
+:global([data-theme='framer']) .button {
+  border-radius: 100px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+:global([data-theme='framer']) .button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:global([data-theme='framer']) .button:focus-visible {
+  border-radius: 100px;
+}
+
+:global([data-theme='framer']) .secondary {
+  border-color: transparent;
+  background: var(--nt-surface);
+}
+
+:global([data-theme='framer']) .secondary:hover:not(:disabled) {
+  background: var(--nt-elevated);
+}
+
+:global([data-theme='framer']) .control {
+  border-color: transparent;
+  background: var(--nt-surface);
+}
+
+:global([data-theme='framer']) .control[aria-invalid='true'] {
+  border-color: var(--nt-danger-text);
+}
+
+:global([data-theme='framer']) .control:hover:not(:disabled):not(:focus):not([aria-invalid='true']) {
+  background: var(--nt-elevated);
+  border-color: transparent;
+}
+
+:global([data-theme='framer']) .control:focus-visible {
+  border-color: var(--nt-border);
+}
+
+:global([data-theme='framer']) .badge {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+:global([data-theme='framer']) .moneyStrong {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}

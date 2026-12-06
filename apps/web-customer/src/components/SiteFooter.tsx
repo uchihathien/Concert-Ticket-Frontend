@@ -32,7 +32,8 @@ export function SiteFooter() {
   const hotline = process.env.NEXT_PUBLIC_SUPPORT_HOTLINE;
 
   return (
-    <footer className={styles.footer}>
+    // Tông Framer ở mọi trang, cùng header (xem app/framer-theme.css).
+    <footer className={styles.footer} data-theme="framer">
       <div className={styles.footerGrid}>
         <div className={styles.footerAbout}>
           <BrandLogo height={34} />
