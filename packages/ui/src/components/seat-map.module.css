@@ -77,6 +77,16 @@
   pointer-events: none;
 }
 
+.zoneHighlighted {
+  fill: color-mix(in srgb, var(--nt-accent) 28%, var(--nt-surface));
+  stroke: var(--nt-accent);
+  stroke-width: 0.22;
+}
+
+.zoneLabelHighlighted {
+  font-weight: 700;
+}
+
 .zoneLabel {
   fill: var(--nt-text);
   font-size: 2px;

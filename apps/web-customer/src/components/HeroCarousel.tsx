@@ -68,7 +68,8 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
               aria-hidden={!active}
             >
               {slide.imageUrl ? (
-                // `alt` rỗng: tiêu đề nằm ngay bên dưới, đọc hai lần là ồn.
+                // Alt mô tả: slide ẩn đã `aria-hidden`, nên trình đọc màn hình chỉ đọc slide đang
+                // hiện; còn công cụ tìm kiếm thì cần alt để hiểu ảnh.
                 // Chỉ slide đầu tải sớm — ba tấm 1200px cùng lúc là phí băng thông trên 4G.
                 // Dùng `<img>` chứ không `next/image`: poster đến từ database nên tên miền không
                 // biết trước lúc build, không khai được `images.remotePatterns`.
@@ -76,7 +77,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                 <img
                   className={styles.slideImage}
                   src={slide.imageUrl}
-                  alt=""
+                  alt={`Áp phích ${slide.title}`}
                   loading={i === 0 ? 'eager' : 'lazy'}
                   fetchPriority={i === 0 ? 'high' : 'low'}
                 />

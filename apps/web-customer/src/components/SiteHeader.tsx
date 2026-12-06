@@ -2,7 +2,7 @@ import { BrandLogo } from '@nexaticket/ui';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { googleSignInEnabled } from '@/lib/auth-providers';
-import { AccountNav } from './AccountNav';
+import { AccountNav, AccountNavPlaceholder } from './AccountNav';
 import { CategoryBar } from './CategoryBar';
 import { CityPicker } from './CityPicker';
 import { MobileMenu } from './MobileMenu';
@@ -55,13 +55,7 @@ export function SiteHeader({ cities }: SiteHeaderProps) {
         <nav className={styles.nav}>
           <a href={organizerUrl}>Tạo sự kiện</a>
           <Link href="/me/tickets">Vé của tôi</Link>
-          <Suspense
-            fallback={
-              <Link className={styles.login} href="/login">
-                Đăng nhập
-              </Link>
-            }
-          >
+          <Suspense fallback={<AccountNavPlaceholder />}>
             {/* Cờ này PHẢI truyền xuống. `AccountNav` mặc định `false`, nên quên nó thì nút
                 "Tiếp tục với Google" biến mất khỏi modal trong khi vẫn hiện ở trang `/login` —
                 hai đường vào cùng một luồng lại khác nhau, và không có lỗi nào báo. */}
