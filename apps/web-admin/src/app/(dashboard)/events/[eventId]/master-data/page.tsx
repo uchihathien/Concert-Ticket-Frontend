@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { EventMasterPanel } from '@/components/EventMasterPanel';
 import { OrganizationGate } from '@/components/OrganizationGate';
+import { SellOutForecastPanel } from '@/components/SellOutForecastPanel';
 
 /**
  * A-MASTER — toàn bộ số liệu của MỘT sự kiện.
@@ -95,6 +96,7 @@ function Content({
         }
       />
       <EventMasterPanel data={query.data} organization={org} />
+      <SellOutForecastPanel event={query.data.event} />
     </>
   );
 }
