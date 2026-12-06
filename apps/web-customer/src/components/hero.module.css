@@ -1,12 +1,18 @@
+/*
+ * Băng rôn trang chủ — "showcase tile" của Framer: một ô lớn bo 20px nằm trên nền đen, ảnh chiếm
+ * trọn ô, chữ cỡ áp phích ở góc dưới-trái, nút viên thuốc trắng.
+ */
+
 .hero {
   position: relative;
 }
 
 .viewport {
   position: relative;
-  aspect-ratio: 21 / 6;
-  border-radius: var(--nt-radius-lg);
+  aspect-ratio: 21 / 8;
+  border-radius: var(--fx-radius-xl, var(--nt-radius-lg));
   overflow: hidden;
+  background: var(--nt-surface);
 }
 
 .slide {
@@ -15,10 +21,10 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: var(--nt-space-8);
+  padding: clamp(24px, 3.4vw, 44px);
   color: #fff;
   opacity: 0;
-  transition: opacity 400ms ease;
+  transition: opacity 500ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -37,27 +43,42 @@
   pointer-events: none;
 }
 
-/* Poster nằm dưới chữ, phủ một lớp tối dần từ đáy lên: tiêu đề trắng phải đọc được trên
-   mọi tấm ảnh, kể cả ảnh sáng. Không có lớp phủ này thì chữ biến mất trên nền trời. */
+/* Poster nằm dưới chữ. Ảnh của slide đang hiện phóng rất chậm (Ken Burns nhẹ) — đủ để ô trông
+   "sống" như các ô showcase của Framer, không đủ để thành hiệu ứng. Tắt khi giảm chuyển động. */
 .slideImage {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: scale(1.02);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .slideActive .slideImage {
+    animation: drift 9s ease-out both;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+
+/* Lớp phủ tối dần về góc dưới-trái, nơi đặt chữ: tiêu đề trắng phải đọc được trên mọi tấm ảnh,
+   kể cả ảnh sáng. Không có lớp phủ này thì chữ biến mất trên nền trời. */
 .slide::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.78) 0%,
-    rgba(0, 0, 0, 0.2) 55%,
-    transparent 100%
-  );
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 82%) 0%, rgb(0 0 0 / 28%) 48%, transparent 78%),
+    linear-gradient(to right, rgb(0 0 0 / 45%) 0%, transparent 60%);
 }
 
 /* Chữ và nút phải nằm trên cả ảnh lẫn lớp phủ.
@@ -69,45 +90,52 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--nt-space-2);
-  max-width: 62ch;
+  gap: 12px;
+  max-width: min(68ch, 100%);
 }
 
+/* Thành phố — nhãn trong mờ, không phải chữ in hoa giãn rộng: Framer không dùng kiểu nhãn đó. */
 .slideKicker {
+  padding: 5px 12px;
+  border-radius: 100px;
+  background: rgb(255 255 255 / 14%);
+  backdrop-filter: blur(10px);
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.9;
+  font-weight: 500;
 }
 
 .slideTitle {
   margin: 0;
-  font-size: clamp(22px, 3.2vw, 38px);
-  line-height: 1.15;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+  max-width: 18ch;
+  font-size: clamp(28px, 4.6vw, 64px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
 .slideMeta {
   margin: 0;
+  color: rgb(255 255 255 / 82%);
   font-size: 15px;
-  opacity: 0.95;
 }
 
-/* Nút CTA. `::before` phủ kín slide nên bấm chỗ nào trên băng rôn cũng vào được sự kiện, trong
-   khi bàn phím chỉ có đúng một điểm dừng là chính cái nút này.
+/* Nút CTA — viên thuốc trắng. `::before` phủ kín slide nên bấm chỗ nào trên băng rôn cũng vào
+   được sự kiện, trong khi bàn phím chỉ có đúng một điểm dừng là chính cái nút này.
    Nút KHÔNG được `position: relative`: `::before` phải neo vào `.slide`, không phải vào nút. */
 .slideCta {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: var(--nt-space-2);
-  padding: 0 var(--nt-space-6);
-  border-radius: 999px;
-  background: var(--nt-primary);
-  color: var(--nt-primary-ink);
-  font-weight: 700;
+  margin-top: 8px;
+  padding: 0 22px;
+  border-radius: 100px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color var(--nt-motion-ui);
 }
 
 .slideCta::before {
@@ -117,16 +145,40 @@
 }
 
 .slideCta:hover {
-  background: var(--nt-primary-hover);
+  background: #e5e5e5;
+}
+
+.slideCta:focus-visible {
+  border-radius: 100px;
+}
+
+/* Điều khiển: số thứ tự bên trái, chấm bên phải — cùng hàng, ngay dưới ô. */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nt-space-4);
+  margin-top: var(--nt-space-2);
+}
+
+.counter {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.counterCurrent {
+  color: var(--nt-text);
 }
 
 .dots {
   display: flex;
-  justify-content: center;
-  gap: var(--nt-space-2);
-  margin-top: var(--nt-space-3);
+  gap: 2px;
 }
 
+/* Vùng bấm 44px, phần nhìn thấy là một vạch nhỏ. */
 .dot {
   width: 44px;
   height: 44px;
@@ -144,19 +196,27 @@
   height: 8px;
   border-radius: 999px;
   background: var(--nt-border);
+  transition:
+    width var(--nt-motion-ui),
+    background-color var(--nt-motion-ui);
 }
 
-.dotActive::after {
-  background: var(--nt-primary);
-  width: 24px;
+.dot:hover::after {
+  background: var(--nt-text-muted);
+}
+
+.dotActive::after,
+.dotActive:hover::after {
+  width: 28px;
+  background: var(--nt-text);
 }
 
 @media (max-width: 720px) {
   .viewport {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 4 / 3.4;
   }
 
-  .slide {
-    padding: var(--nt-space-4);
+  .slideMeta {
+    font-size: 14px;
   }
 }

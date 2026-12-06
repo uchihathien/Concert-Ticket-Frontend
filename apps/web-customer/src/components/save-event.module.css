@@ -5,10 +5,12 @@
   min-width: 0;
 }
 
+/* 18px = 10px đệm của thẻ (catalog.module.css) + 8px lề trong ảnh: nút nằm gọn trong góc poster,
+   không cưỡi lên viền thẻ. */
 .button {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 18px;
+  right: 18px;
   z-index: 2;
   display: inline-grid;
   place-items: center;

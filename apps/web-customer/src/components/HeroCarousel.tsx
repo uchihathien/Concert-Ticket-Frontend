@@ -98,18 +98,27 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
         })}
       </div>
 
-      <div className={styles.dots}>
-        {slides.map((slide, i) => (
-          <button
-            key={slide.href}
-            type="button"
-            className={i === index ? `${styles.dot} ${styles.dotActive}` : styles.dot}
-            aria-label={`Xem băng rôn ${i + 1}: ${slide.title}`}
-            aria-current={i === index ? 'true' : undefined}
-            onClick={() => setIndex(i)}
-          />
-        ))}
-      </div>
+      {slides.length > 1 ? (
+        <div className={styles.controls}>
+          {/* Số thứ tự chỉ để nhìn; trình đọc màn hình đã có `aria-current` trên nút chấm. */}
+          <p className={styles.counter} aria-hidden="true">
+            <span className={styles.counterCurrent}>{String(index + 1).padStart(2, '0')}</span>
+            {` / ${String(slides.length).padStart(2, '0')}`}
+          </p>
+          <div className={styles.dots}>
+            {slides.map((slide, i) => (
+              <button
+                key={slide.href}
+                type="button"
+                className={i === index ? `${styles.dot} ${styles.dotActive}` : styles.dot}
+                aria-label={`Xem băng rôn ${i + 1}: ${slide.title}`}
+                aria-current={i === index ? 'true' : undefined}
+                onClick={() => setIndex(i)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
