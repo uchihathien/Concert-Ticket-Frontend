@@ -7,8 +7,8 @@ import '@nexaticket/tokens/reset.css';
 // Sau reset: tiện ích của Tailwind phải thắng được nền của reset khi hai bên cùng nhắm một thứ.
 // Tông xanh lá + xanh chanh, đồng nhất với các trang còn lại. Phải nằm SAU tokens.css.
 import './customer-theme.css';
-// Tông Framer (design-md/framer) — chỉ có hiệu lực trong `[data-theme='framer']`: header, footer,
-// bottom nav và cả trang chủ. Các trang còn lại vẫn theo customer-theme ở trên.
+// Tông Framer (design-md/framer) cho TOÀN BỘ web khách hàng: `<body data-theme='framer'>` bên dưới.
+// customer-theme.css (xanh chanh) vẫn nạp trước làm giá trị gốc cho các token Framer không đè.
 import './framer-theme.css';
 import './tailwind.css';
 
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi" className={inter.variable}>
-      <body>
+      <body data-theme="framer">
         <Providers>{children}</Providers>
       </body>
     </html>
