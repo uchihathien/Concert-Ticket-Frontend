@@ -25,13 +25,16 @@ export interface SiteHeaderProps {
  *
  * Ba khối đọc URL (`SearchBox`, `CityPicker`, `AccountNav`) đều bọc `Suspense`: thiếu ranh giới
  * đó thì Next từ chối prerender **mọi** trang dùng layout này, kể cả trang chủ.
+ *
+ * `data-theme="framer"`: header theo tông Framer ở MỌI trang (xem app/framer-theme.css). Ngăn kéo
+ * menu và hộp thoại đăng nhập là con của header trong DOM nên tự theo cùng tông.
  */
 export function SiteHeader({ cities }: SiteHeaderProps) {
   // "Tạo sự kiện" dẫn sang app của ban tổ chức — khác app, nên là link tuyệt đối.
   const organizerUrl = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-theme="framer">
       <div className={styles.headerMain}>
         <MobileMenu cities={cities} organizerUrl={organizerUrl} />
 

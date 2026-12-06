@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import '@nexaticket/tokens/tokens.css';
@@ -6,7 +7,28 @@ import '@nexaticket/tokens/reset.css';
 // Sau reset: tiện ích của Tailwind phải thắng được nền của reset khi hai bên cùng nhắm một thứ.
 // Tông xanh lá + xanh chanh, đồng nhất với các trang còn lại. Phải nằm SAU tokens.css.
 import './customer-theme.css';
+// Tông Framer (design-md/framer) — chỉ có hiệu lực trong `[data-theme='framer']`: header, footer,
+// bottom nav và cả trang chủ. Các trang còn lại vẫn theo customer-theme ở trên.
+import './framer-theme.css';
 import './tailwind.css';
+
+/**
+ * Inter cho tông Framer: thiết kế gốc dùng GT Walsheim (độc quyền) cho tiêu đề và Inter cho chữ
+ * thường; DESIGN.md chấp nhận Inter nét đậm + giãn chữ âm làm bản thay cho tiêu đề.
+ *
+ * Bản variable kèm trục `opsz`: ở cỡ lớn trình duyệt tự chuyển sang dáng Display (khít hơn, nét
+ * mảnh hơn), nên tiêu đề 100px+ không cần một font thứ hai. Có subset `vietnamese` — thiếu nó thì
+ * dấu thanh rơi về font hệ thống, chữ "Đêm nay" lẫn hai kiểu chữ trong một từ.
+ *
+ * Chỉ khai biến `--font-inter` trên `<html>`, KHÔNG gán cho `body`: phạm vi Framer tự chọn font
+ * qua `--nt-font`, các trang chưa đổi tông giữ nguyên như cũ.
+ */
+const inter = Inter({
+  subsets: ['latin', 'vietnamese'],
+  axes: ['opsz'],
+  display: 'swap',
+  variable: '--font-inter',
+});
 
 export const metadata: Metadata = {
   title: 'NexaTicket — Vé sự kiện',
@@ -15,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={inter.variable}>
       <body>
         <Providers>{children}</Providers>
       </body>
