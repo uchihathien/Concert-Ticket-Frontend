@@ -1,9 +1,7 @@
 import { BrandLogo } from '@nexaticket/ui';
 import Link from 'next/link';
+import { businessInfo } from '@/lib/site';
 import styles from './site.module.css';
-
-/** Link xác nhận "Đã thông báo Bộ Công Thương" do Bộ cấp. `null` khi chưa hoàn tất đăng ký. */
-const MOIT_NOTICE_URL: string | null = null;
 
 /**
  * Footer bốn cột theo quy ước của site bán vé: giới thiệu, cho khách, cho ban tổ chức, pháp lý.
@@ -28,8 +26,9 @@ const SOCIALS = [
 
 export function SiteFooter() {
   const organizerUrl = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
-  const hotline = process.env.NEXT_PUBLIC_SUPPORT_HOTLINE;
+  const business = businessInfo();
+  const supportEmail = business.email;
+  const hotline = business.hotline;
 
   return (
     // Tông Framer ở mọi trang, cùng header (xem app/framer-theme.css).
@@ -83,19 +82,41 @@ export function SiteFooter() {
         </nav>
       </div>
 
+      {/*
+        Thông tin doanh nghiệp bắt buộc với website thương mại điện tử (Nghị định 52/2013, điều 29).
+        Đọc từ biến môi trường NEXT_PUBLIC_COMPANY_* — dòng nào chưa khai thì không hiện, KHÔNG
+        điền thông tin giả.
+      */}
+      {business.companyName || business.taxCode || business.address ? (
+        <address className={styles.footerCompany}>
+          {business.companyName ? (
+            <span className={styles.footerCompanyName}>{business.companyName}</span>
+          ) : null}
+          {business.taxCode ? <span>Mã số doanh nghiệp: {business.taxCode}</span> : null}
+          {business.address ? <span>Địa chỉ: {business.address}</span> : null}
+          {hotline ? <span>Hotline: {hotline}</span> : null}
+          {supportEmail ? <span>Email: {supportEmail}</span> : null}
+        </address>
+      ) : null}
+
       <div className={styles.footerBottom}>
         <p>© {new Date().getFullYear()} NexaTicket</p>
 
         {/*
           Dấu "đã thông báo Bộ Công Thương" là ô trống có chú thích, không phải logo.
           Dán logo Bộ khi chưa nộp hồ sơ thật là hành vi bị xử phạt (Nghị định 98/2020, điều 62).
-          Khi có mã đăng ký thật thì điền link do Bộ cấp vào `MOIT_NOTICE_URL`.
+          Khi có mã đăng ký thật thì khai link do Bộ cấp ở NEXT_PUBLIC_MOIT_NOTICE_URL.
 
           Trước đây ô trống kèm chú thích "Chỗ đặt dấu…" hiện thẳng cho khách: với người mua vé nó
           đọc như một lỗi dựng hình, và ghi chú dành cho đội phát triển không nên nằm trên giao diện.
         */}
-        {MOIT_NOTICE_URL ? (
-          <a className={styles.legalBadge} href={MOIT_NOTICE_URL} target="_blank" rel="noreferrer">
+        {business.moitNoticeUrl ? (
+          <a
+            className={styles.legalBadge}
+            href={business.moitNoticeUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
             Đã thông báo Bộ Công Thương
           </a>
         ) : null}

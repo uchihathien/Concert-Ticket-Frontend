@@ -11,7 +11,21 @@ export default createAuthMiddleware(nexaAuthEdge, {
   // '/auth' phải công khai: popup hạ cánh xuống '/auth/popup-done', và nếu người dùng huỷ
   // giữa chừng thì middleware sẽ đá popup sang '/login' — một trang đăng nhập lồng trong
   // popup đăng nhập.
-  publicPaths: ['/', '/events', '/login', '/auth', '/terms', '/privacy', '/support', '/me/saved'],
+  // sitemap/robots/ảnh chia sẻ là cho máy thu thập — chúng không bao giờ đăng nhập, nên chặn ở đây
+  // là trả trang đăng nhập cho Google thay vì sitemap.
+  publicPaths: [
+    '/',
+    '/events',
+    '/login',
+    '/auth',
+    '/terms',
+    '/privacy',
+    '/support',
+    '/me/saved',
+    '/sitemap.xml',
+    '/robots.txt',
+    '/opengraph-image',
+  ],
   signInPath: '/login',
 });
 

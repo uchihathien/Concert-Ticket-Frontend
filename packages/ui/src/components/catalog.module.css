@@ -244,6 +244,49 @@
   border-radius: 100px;
 }
 
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-2, 8px);
+  flex-shrink: 0;
+}
+
+.rowArrows {
+  display: flex;
+  gap: 6px;
+}
+
+.rowArrow {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 100px;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--nt-motion-ui, 200ms ease);
+}
+
+.rowArrow:hover:not(:disabled) {
+  background: var(--nt-elevated);
+}
+
+.rowArrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Màn cảm ứng: vuốt là đủ, mũi tên chỉ chiếm chỗ. */
+@media (hover: none) {
+  .rowArrows {
+    display: none;
+  }
+}
+
 .track {
   display: grid;
   grid-auto-flow: column;
@@ -251,8 +294,7 @@
   gap: var(--nt-space-3);
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  /* Thanh cuộn mảnh nhưng KHÔNG ẩn: dải này không có nút mũi tên, nên với chuột không có bàn rê
-     thì thanh cuộn là lối duy nhất để thấy phần còn lại. */
+  /* Thanh cuộn mảnh nhưng KHÔNG ẩn: thêm một lối cho người không thấy nút mũi tên (màn cảm ứng). */
   scrollbar-width: thin;
   scrollbar-color: var(--nt-border) transparent;
   padding-bottom: var(--nt-space-3);

@@ -64,7 +64,8 @@ export function EventCard({
           ảnh không tải được, và dải màu của chính sự kiện lộ ra.
         */}
         <div className={styles.media} style={{ background: coverGradient(coverSeed ?? title) }}>
-          <PosterImage src={imageUrl} alt="" decorative />
+          {/* Alt mô tả chứ không rỗng: ảnh được công cụ tìm kiếm ảnh lập chỉ mục theo alt. */}
+          <PosterImage src={imageUrl} alt={`Áp phích ${title}`} />
           {tag ? <span className={styles.tag}>{tag}</span> : null}
           {badge ? (
             <span className={styles.badge}>

@@ -145,6 +145,10 @@ export function SeatPicker({
   // suất diễn → tổ chức → nền tảng, và còn trừ đi số vé người này đã mua ở những lần trước.
   const allowance = map?.purchaseAllowance ?? null;
   const overAllowance = allowance !== null && unitCount > allowance.remaining;
+  /** Còn mua được bao nhiêu SAU lựa chọn đang có — con số khách cần, không phải con số lúc mở trang. */
+  const remainingAfterPick = allowance !== null ? Math.max(0, allowance.remaining - unitCount) : 0;
+
+  const pickedZones = useMemo(() => new Set(picked.map((line) => line.offer.zoneCode)), [picked]);
 
   function setQuantity(zoneCode: string, quantity: number) {
     setFailure(null);
@@ -236,10 +240,13 @@ export function SeatPicker({
               floorPlan={floorPlan}
               seatPositions={seatPositions}
               availableByZone={availableByZone}
+              highlightedZones={pickedZones}
+              hint="Bấm vào một khu để phóng to. Khu bạn đã chọn vé được tô màu."
               label={`Sơ đồ khán phòng ${floorPlan.venueName}`}
             />
             <figcaption className={styles.planCaption}>
-              Sơ đồ chỉ để xem vị trí các khu. Chọn khu ở danh sách bên dưới.
+              Sơ đồ giúp bạn xem vị trí các khu. Chọn khu và số lượng ở danh sách bên dưới — hệ
+              thống tự xếp ghế tốt nhất còn trống.
             </figcaption>
           </figure>
         ) : null}
@@ -346,14 +353,16 @@ export function SeatPicker({
 
         {allowance !== null ? (
           <p className={styles.allowance}>
-            Bạn còn mua được {allowance.remaining} vé cho suất này
+            {unitCount > 0
+              ? `Sau lựa chọn này, bạn còn mua thêm được ${remainingAfterPick} vé cho suất này`
+              : `Bạn còn mua được ${allowance.remaining} vé cho suất này`}
             {allowance.used > 0 ? ` (đã mua ${allowance.used})` : ''}.
           </p>
         ) : null}
 
         {overAllowance ? (
           <p className={styles.failure} role="alert">
-            Vượt quá số vé được mua cho suất này.
+            Vượt quá số vé được mua cho suất này — bạn chỉ còn mua được {allowance?.remaining} vé.
           </p>
         ) : null}
 
@@ -396,8 +405,8 @@ export function SeatPicker({
         </div>
 
         <p className={styles.note}>
-          Chỗ được giữ trong ít phút để bạn hoàn tất thanh toán. Hết thời gian, chỗ sẽ mở lại cho
-          người khác.
+          Sau khi bấm, chỗ được giữ cho bạn trong 15 phút — trang thanh toán có đồng hồ đếm ngược.
+          Hết thời gian mà chưa thanh toán, chỗ sẽ mở lại cho người khác.
         </p>
       </aside>
     </div>
