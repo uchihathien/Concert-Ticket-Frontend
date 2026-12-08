@@ -1,0 +1,97 @@
+/*
+ * BẢN XEM TRƯỚC — bố cục trải hết bề ngang cho trang Sự kiện. Xem ghi chú đầu `page.tsx`.
+ *
+ * Chỉ có bề rộng, cột lọc và lưới ở đây. Tiêu đề, chip, phân trang dùng thẳng `events.module.css`
+ * của trang thật, nên hai bản chỉ khác nhau đúng ở thứ đang được thử.
+ */
+
+/*
+ * Lề hai bên theo bốn nấc 16 / 24 / 40 / 48px (tương đương px-4 sm:px-6 lg:px-10 xl:px-12). Cùng
+ * một biến cho thân trang và cho header (khối "BẢN XEM TRƯỚC FULL-BLEED" trong `site.module.css`),
+ * nên logo, thanh danh mục, tiêu đề và cột lọc thẳng một mép trái.
+ */
+.page {
+  --fb-gutter: 16px;
+
+  padding: clamp(24px, 4vw, 56px) var(--fb-gutter) var(--fx-section, 80px);
+}
+
+@media (min-width: 640px) {
+  .page {
+    --fb-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    --fb-gutter: 40px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .page {
+    --fb-gutter: 48px;
+  }
+}
+
+/* Cột lọc 240px, lên 260px ở màn rất rộng. `minmax(0, 1fr)`: tiêu đề dài không kéo giãn cột kết
+   quả (cùng lý do với trang thật). */
+.layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--nt-space-6) clamp(24px, 2.5vw, 40px);
+  align-items: start;
+}
+
+@media (min-width: 1536px) {
+  .layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
+
+/*
+ * Số cột theo bề ngang màn hình: 1 → 2 → 3 → 4 → 5.
+ *
+ * Nấc 3 cột bắt đầu ở 1100px chứ không 900px: cột lọc chiếm 240px, nên ở 900–1100px cột kết quả
+ * chỉ còn ~600px — chia ba thì mỗi thẻ hẹp hơn 190px và tiêu đề hai dòng bị cắt. Hai cột ở khoảng
+ * đó cho thẻ cỡ ngang bản điện thoại, tức là cỡ thẻ đã được thiết kế.
+ */
+.grid {
+  --cols: 1;
+
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: var(--nt-space-6) var(--nt-space-4);
+}
+
+@media (min-width: 640px) {
+  .grid {
+    --cols: 2;
+  }
+}
+
+@media (min-width: 1100px) {
+  .grid {
+    --cols: 3;
+  }
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    --cols: 4;
+  }
+}
+
+@media (min-width: 1536px) {
+  .grid {
+    --cols: 5;
+    gap: var(--nt-space-8) var(--nt-space-6);
+  }
+}
+
+/* Dưới 900px cột lọc lên trên lưới, thành hàng chip cuộn ngang (xem `sidebar.module.css`). */
+@media (max-width: 899px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

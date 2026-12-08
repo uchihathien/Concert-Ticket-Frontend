@@ -673,3 +673,44 @@
   color: var(--nt-text);
   font-weight: 600;
 }
+
+/* ===== BẢN XEM TRƯỚC FULL-BLEED — BẮT ĐẦU =====================================================
+ *
+ * Header trải hết bề ngang, CHỈ trên trang có `data-layout="full-bleed"` (hiện chỉ có
+ * `/events/full-bleed-demo`). Mọi trang khác không có thuộc tính đó, nên khối này không chạm tới
+ * chúng.
+ *
+ * `body:has(...)` vì header nằm ở layout chung, ngoài trang: trang không truyền được gì lên cho nó.
+ * Lề lấy cùng bốn nấc với thân trang (`full-bleed.module.css`) để logo và tiêu đề thẳng mép.
+ *
+ * Hoàn tác: xoá nguyên khối này, tới dòng KẾT THÚC.
+ */
+:global(body:has([data-layout='full-bleed'])) .header {
+  --fb-gutter: 16px;
+}
+
+@media (min-width: 640px) {
+  :global(body:has([data-layout='full-bleed'])) .header {
+    --fb-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global(body:has([data-layout='full-bleed'])) .header {
+    --fb-gutter: 40px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :global(body:has([data-layout='full-bleed'])) .header {
+    --fb-gutter: 48px;
+  }
+}
+
+:global(body:has([data-layout='full-bleed'])) .headerMain,
+:global(body:has([data-layout='full-bleed'])) .categoryBar {
+  max-width: none;
+  padding-inline: var(--fb-gutter);
+}
+
+/* ===== BẢN XEM TRƯỚC FULL-BLEED — KẾT THÚC ==================================================== */
