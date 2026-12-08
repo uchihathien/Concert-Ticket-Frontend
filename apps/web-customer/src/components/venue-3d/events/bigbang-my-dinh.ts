@@ -15,8 +15,7 @@ const rect = (x0: number, x1: number, z0: number, z1: number): Point2[] => [
   [x0, z1],
 ];
 
-const mirror = (polygon: Point2[]): Point2[] =>
-  polygon.map(([x, z]): Point2 => [-x, z]).reverse();
+const mirror = (polygon: Point2[]): Point2[] => polygon.map(([x, z]): Point2 => [-x, z]).reverse();
 
 /** Hai mút cạnh tây của chữ V: từ góc sân khấu chính tới mũi catwalk. */
 const V_START: Point2 = [-24, -62];
@@ -238,6 +237,7 @@ const zones: VenueZone[] = [
 ];
 
 export const bigbangMyDinh: VenueEvent3D = {
+  // Trùng slug của sự kiện trong catalog: trang sự kiện và màn chọn vé tìm mô hình theo slug.
   id: 'bigbang-my-dinh',
   title: 'BIGBANG 2026–2027 WORLD TOUR · XX : COSMOS',
   subtitle: 'Hà Nội · 24–25/10/2026 · 19:30',
@@ -282,36 +282,95 @@ export const bigbangMyDinh: VenueEvent3D = {
 
   obstructions: [
     { id: 'foh', name: 'Tháp FOH', center: [0, 21], size: [13, 11], height: 7.5 },
-    { id: 'delay-w', name: 'Tháp loa trễ phía tây', center: [-41, 3], size: [3.5, 3.5], height: 15 },
-    { id: 'delay-e', name: 'Tháp loa trễ phía đông', center: [41, 3], size: [3.5, 3.5], height: 15 },
+    {
+      id: 'delay-w',
+      name: 'Tháp loa trễ phía tây',
+      center: [-41, 3],
+      size: [3.5, 3.5],
+      height: 15,
+    },
+    {
+      id: 'delay-e',
+      name: 'Tháp loa trễ phía đông',
+      center: [41, 3],
+      size: [3.5, 3.5],
+      height: 15,
+    },
     { id: 'delay-s', name: 'Tháp loa trễ phía sau', center: [0, 42], size: [3.5, 3.5], height: 15 },
   ],
 
+  // `zoneCode` là mã khu của địa điểm "my-dinh-concert" trong dữ liệu mẫu của catalog-service
+  // (DemoData.java). Đổi mã ở một bên thì phải đổi cả bên kia — lệch là hạng vé đó chuyển xám.
   categories: [
     {
       id: 'ultimate',
+      zoneCode: 'ULTIMATE',
       name: 'Ultimate VIP',
       color: '#f2e53a',
       priceVnd: 10_500_000,
       kind: 'STANDING',
       note: 'Đứng trong lòng catwalk chữ V, sát sân khấu chính.',
     },
-    { id: 'diamond', name: 'Diamond VIP', color: '#3fb54a', priceVnd: 9_800_000, kind: 'SEATED' },
-    { id: 'gold', name: 'Gold VIP', color: '#b48a2c', priceVnd: 8_500_000, kind: 'SEATED' },
-    { id: 'premium', name: 'Premium', color: '#3fc1c9', priceVnd: 7_500_000, kind: 'SEATED' },
-    { id: 'cat1', name: 'CAT 1', color: '#f58220', priceVnd: 6_500_000, kind: 'SEATED' },
-    { id: 'cat2', name: 'CAT 2', color: '#a6d96a', priceVnd: 5_500_000, kind: 'SEATED' },
+    {
+      id: 'diamond',
+      zoneCode: 'DIAMOND',
+      name: 'Diamond VIP',
+      color: '#3fb54a',
+      priceVnd: 9_800_000,
+      kind: 'SEATED',
+    },
+    {
+      id: 'gold',
+      zoneCode: 'GOLD',
+      name: 'Gold VIP',
+      color: '#b48a2c',
+      priceVnd: 8_500_000,
+      kind: 'SEATED',
+    },
+    {
+      id: 'premium',
+      zoneCode: 'PREMIUM',
+      name: 'Premium',
+      color: '#3fc1c9',
+      priceVnd: 7_500_000,
+      kind: 'SEATED',
+    },
+    {
+      id: 'cat1',
+      zoneCode: 'CAT1',
+      name: 'CAT 1',
+      color: '#f58220',
+      priceVnd: 6_500_000,
+      kind: 'SEATED',
+    },
+    {
+      id: 'cat2',
+      zoneCode: 'CAT2',
+      name: 'CAT 2',
+      color: '#a6d96a',
+      priceVnd: 5_500_000,
+      kind: 'SEATED',
+    },
     {
       id: 'standing',
+      zoneCode: 'STANDING',
       name: 'Standing Zone',
       color: '#2f55b5',
       priceVnd: 4_500_000,
       kind: 'STANDING',
       note: 'Khu đứng cuối sân, không đánh số — đến sớm thì đứng gần hơn.',
     },
-    { id: 'cat3', name: 'CAT 3', color: '#ec1e8c', priceVnd: 3_500_000, kind: 'SEATED' },
+    {
+      id: 'cat3',
+      zoneCode: 'CAT3',
+      name: 'CAT 3',
+      color: '#ec1e8c',
+      priceVnd: 3_500_000,
+      kind: 'SEATED',
+    },
     {
       id: 'cat4',
+      zoneCode: 'CAT4',
       name: 'CAT 4',
       color: '#a98bc9',
       priceVnd: 2_000_000,
@@ -320,6 +379,7 @@ export const bigbangMyDinh: VenueEvent3D = {
     },
     {
       id: 'cat5',
+      zoneCode: 'CAT5',
       name: 'CAT 5 · Restricted View',
       color: '#e31b23',
       priceVnd: 1_000_000,

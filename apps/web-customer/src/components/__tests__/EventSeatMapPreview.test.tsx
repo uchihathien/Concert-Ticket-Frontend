@@ -163,4 +163,48 @@ describe('EventSeatMapPreview', () => {
     expect(screen.getByRole('img', { name: 'Sơ đồ khu vực ghế' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Góc nhìn 3D' })).not.toBeInTheDocument();
   });
+
+  it('sự kiện có mô hình dựng tay: sơ đồ tĩnh vẽ từ mô hình, và hạng vé nối sang một block của nó', async () => {
+    const user = userEvent.setup();
+    const tier = (zoneCode: string, zoneName: string, priceVnd: number) => ({
+      id: `t-${zoneCode}`,
+      name: zoneName,
+      priceVnd,
+      zoneCode,
+      zoneName,
+      capacity: 100,
+    });
+    renderWithApi(
+      <EventSeatMapPreview
+        // Trùng `id` của mô hình sân Mỹ Đình trong `venue-3d/events/`.
+        eventSlug="bigbang-my-dinh"
+        sessions={[
+          {
+            ...SESSIONS[0]!,
+            tiers: [tier('CAT1', 'CAT 1', 6_500_000), tier('STANDING', 'Standing Zone', 4_500_000)],
+          },
+        ]}
+      />,
+      withFloorPlan({
+        ...FLOOR_PLAN,
+        zones: [zone('STANDING', 'STANDING', -3, 40), zone('CAT1', 'SEATED', 41, 60)],
+      }),
+    );
+
+    // Sơ đồ tĩnh là hình vẽ từ mô hình (lấy tên sân của mô hình), không phải mặt bằng của backend.
+    expect(
+      await screen.findByRole('img', { name: /Sơ đồ chỗ Sân vận động Quốc gia Mỹ Đình/ }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Góc nhìn 3D' }));
+    const row = screen.getByRole('button', { name: /CAT 1/ });
+    await user.click(row);
+
+    // Khung 3D nhận mã BLOCK của mô hình chứ không phải mã khu tồn kho, còn dòng giá vẫn sáng
+    // theo mã khu tồn kho — lớp nối ở giữa lo phần dịch.
+    const shown = screen.getByTestId('viewer-3d').textContent;
+    expect(shown).not.toBe('toan-canh');
+    expect(shown).not.toBe('CAT1');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+  });
 });

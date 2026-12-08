@@ -1,10 +1,11 @@
 'use client';
 
 import type { FloorPlan } from '@nexaticket/ts-sdk';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { bindFloorPlanVenue, bindHandBuiltVenue, type Venue3DBinding } from './binding';
+import { getVenueEvent3D } from './events';
 import { venueFromFloorPlan, type ZonePricing } from './fromFloorPlan';
 import { describeView } from './geometry';
-import type { VenueEvent3D } from './types';
 import { Venue3DViewer } from './Venue3DViewer';
 import styles from './venue-3d.module.css';
 
@@ -48,9 +49,9 @@ export function Venue3DPanel({
   selectedZone,
   onSelectZone,
 }: Venue3DPanelProps) {
-  const venue = useFloorPlanVenue(floorPlan, zones, eventId, title);
+  const binding = useEventVenue3D(eventId, title, floorPlan, zones);
 
-  if (!venue) return null;
+  if (!binding) return null;
 
   return (
     <section id={VENUE_3D_PANEL_ID} className={styles.panel} aria-label="Góc nhìn 3D từ chỗ ngồi">
@@ -72,14 +73,27 @@ export function Venue3DPanel({
       </div>
 
       {open ? (
-        <Venue3DSeatView venue={venue} selectedZone={selectedZone} onSelectZone={onSelectZone} />
+        <Venue3DSeatView
+          binding={binding}
+          selectedZone={selectedZone}
+          onSelectZone={onSelectZone}
+        />
       ) : null}
     </section>
   );
 }
 
 /**
- * Mô hình 3D của một mặt bằng, dựng một lần rồi giữ nguyên.
+ * Mô hình 3D của một sự kiện, dựng một lần rồi giữ nguyên.
+ *
+ * <h3>Hai nguồn mô hình</h3>
+ *
+ * Sự kiện có mô hình dựng tay trong `events/` (tìm theo slug) thì dùng nó: nó có lòng chảo, mái
+ * che, tháp âm thanh — những thứ mặt bằng không biết. Mọi sự kiện còn lại dùng mô hình dựng tự
+ * động từ mặt bằng. Cả hai đi ra dưới cùng một hình dạng (`Venue3DBinding`), nên nơi gọi chỉ làm
+ * việc với `zoneCode` và không cần biết mình đang cầm loại nào.
+ *
+ * <h3>Không dựng lại khi tồn kho đổi</h3>
  *
  * Mô hình chỉ phụ thuộc mặt bằng, giá và loại vé — KHÔNG phụ thuộc số chỗ còn. Sơ đồ tồn kho được
  * tải lại mỗi khi có người giữ chỗ, và dựng lại 3D theo nó là dựng lại cả khán phòng cùng vài
@@ -88,12 +102,12 @@ export function Venue3DPanel({
  *
  * Nhận `floorPlan` rỗng để nơi gọi không phải bọc hook trong điều kiện khi mặt bằng còn đang tải.
  */
-export function useFloorPlanVenue(
+export function useEventVenue3D(
+  eventSlug: string,
+  title: string,
   floorPlan: FloorPlan | null | undefined,
   zones: ZonePricing[],
-  eventId: string,
-  title: string,
-): VenueEvent3D | null {
+): Venue3DBinding | null {
   const pricingKey = JSON.stringify(
     zones.map(({ zoneCode, priceVnd, kind }) => [zoneCode, priceVnd, kind]),
   );
@@ -102,29 +116,59 @@ export function useFloorPlanVenue(
     const pricing = (JSON.parse(pricingKey) as Array<[string, number, ZonePricing['kind']]>).map(
       ([zoneCode, priceVnd, kind]) => ({ zoneCode, priceVnd, kind }),
     );
-    return venueFromFloorPlan(floorPlan, pricing, { id: eventId, title });
-  }, [floorPlan, pricingKey, eventId, title]);
+
+    const handBuilt = getVenueEvent3D(eventSlug);
+    const bound = handBuilt ? bindHandBuiltVenue(handBuilt, pricing) : null;
+    if (bound) return bound;
+
+    const venue = venueFromFloorPlan(floorPlan, pricing, { id: eventSlug, title });
+    return venue ? bindFloorPlanVenue(venue) : null;
+  }, [floorPlan, pricingKey, eventSlug, title]);
 }
 
 /**
  * Khung 3D kèm dòng mô tả góc nhìn của khu đang ngồi thử. Dùng chung cho màn chọn vé và khối sơ
  * đồ ở trang sự kiện, để hai nơi nói cùng một câu về cùng một khu.
+ *
+ * Nơi gọi nói bằng `zoneCode`. Trạng thái duy nhất giữ ở đây là BLOCK khách vừa bấm trên mô hình:
+ * với mô hình dựng tay một hạng vé có nhiều block, và bấm vào block ở góc sân thì phải ngồi đúng
+ * block đó chứ không bị kéo về block đại diện của hạng vé. Nơi gọi không cần — và không nên —
+ * biết tới mã block.
  */
 export function Venue3DSeatView({
-  venue,
+  binding,
   selectedZone,
   onSelectZone,
 }: {
-  venue: VenueEvent3D;
+  binding: Venue3DBinding;
+  /** `zoneCode` đang ngồi thử; `null` là nhìn toàn cảnh. */
   selectedZone: string | null;
   onSelectZone: (zoneCode: string | null) => void;
 }) {
-  const zone = venue.zones.find((candidate) => candidate.id === selectedZone) ?? null;
+  const { venue } = binding;
+  const [clickedId, setClickedId] = useState<string | null>(null);
+
+  // Block vừa bấm chỉ còn hiệu lực khi nó vẫn thuộc hạng vé đang chọn. Khách bấm một dòng khác
+  // trong bảng giá thì lựa chọn cũ trên mô hình hết nghĩa, và camera về block đại diện.
+  const zoneId =
+    selectedZone === null
+      ? null
+      : clickedId !== null && binding.zoneCodeOf(clickedId) === selectedZone
+        ? clickedId
+        : binding.zoneIdFor(selectedZone);
+  const zone = venue.zones.find((candidate) => candidate.id === zoneId) ?? null;
   const view = zone ? describeView(venue, zone) : null;
 
   return (
     <>
-      <Venue3DViewer venue={venue} selectedZone={selectedZone} onSelectZone={onSelectZone} />
+      <Venue3DViewer
+        venue={venue}
+        selectedZone={zoneId}
+        onSelectZone={(id) => {
+          setClickedId(id);
+          onSelectZone(binding.zoneCodeOf(id));
+        }}
+      />
       <p className={styles.panelCaption} aria-live="polite">
         {zone && view ? (
           <>
@@ -132,7 +176,9 @@ export function Venue3DSeatView({
             {view.summary}{' '}
           </>
         ) : null}
-        Mô hình dựng từ mặt bằng khán phòng: khoảng cách là ước lượng, độ dốc khán đài là giả định.
+        {binding.source === 'hand-built'
+          ? 'Mô hình dựng theo sơ đồ chỗ của chương trình: khoảng cách và tầm nhìn là ước lượng.'
+          : 'Mô hình dựng từ mặt bằng khán phòng: khoảng cách là ước lượng, độ dốc khán đài là giả định.'}
       </p>
     </>
   );

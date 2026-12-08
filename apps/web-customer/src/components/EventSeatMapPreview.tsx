@@ -5,7 +5,8 @@ import { MoneyText, SeatMapCanvas, Skeleton } from '@nexaticket/ui';
 import { useMemo, useState, type ReactNode } from 'react';
 import styles from './seat-map-preview.module.css';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
-import { Venue3DSeatView, useFloorPlanVenue } from './venue-3d/Venue3DPanel';
+import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
+import { VenueMap2D } from './venue-3d/VenueMap2D';
 
 export interface EventSeatMapPreviewProps {
   eventSlug: string;
@@ -49,6 +50,10 @@ export interface EventSeatMapPreviewProps {
  * Sự kiện nào có mặt bằng vẽ được thì có thêm nút chuyển sang mô hình 3D dựng từ chính mặt bằng
  * ấy, và bảng giá bên cạnh thành danh sách bấm được để ngồi thử từng khu. Mặc định vẫn là sơ đồ
  * tĩnh: thư viện 3D chỉ tải khi khách bấm sang, nên người chỉ lướt qua trang không phải trả giá.
+ *
+ * Sự kiện có mô hình dựng tay (sân Mỹ Đình) thì sơ đồ tĩnh cũng vẽ từ chính mô hình đó, không từ
+ * mặt bằng: mặt bằng của nó chỉ có mười dải hạng vé xếp chồng, còn mô hình mới có hình sân thật.
+ * Ảnh do ban tổ chức tải lên vẫn được ưu tiên hơn cả hai.
  *
  * <h3>Mặt bằng hỏng thì khối này biến mất</h3>
  *
@@ -95,15 +100,15 @@ export function EventSeatMapPreview({
       }),
     [floorPlan, priceByZone],
   );
-  const venue = useFloorPlanVenue(floorPlan, pricing, eventSlug, floorPlan?.venueName ?? '');
+  const binding = useEventVenue3D(eventSlug, floorPlan?.venueName ?? '', floorPlan, pricing);
 
   const [mode, setMode] = useState<'static' | '3d'>('static');
   const [zone3d, setZone3d] = useState<string | null>(null);
-  const show3d = mode === '3d' && venue !== null;
+  const show3d = mode === '3d' && binding !== null;
 
   let figure: ReactNode;
   if (show3d) {
-    figure = <Venue3DSeatView venue={venue} selectedZone={zone3d} onSelectZone={setZone3d} />;
+    figure = <Venue3DSeatView binding={binding} selectedZone={zone3d} onSelectZone={setZone3d} />;
   } else if (seatMapImageUrl) {
     // Có ảnh của ban tổ chức thì không cần chờ mặt bằng: ảnh đã là câu trả lời, và chờ một lời
     // gọi mạng nữa chỉ để rồi bỏ kết quả đi là làm khối này hiện muộn hơn cần thiết.
@@ -114,6 +119,8 @@ export function EventSeatMapPreview({
         <img className={styles.image} src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" />
       </figure>
     );
+  } else if (binding?.source === 'hand-built') {
+    figure = <VenueMap2D venue={binding.venue} />;
   } else if (isPending) {
     return <Skeleton lines={6} />;
   } else if (isError || !floorPlan || floorPlan.zones.length === 0) {
@@ -129,12 +136,12 @@ export function EventSeatMapPreview({
   }
 
   const pickable = show3d
-    ? new Set(venue.zones.filter((zone) => zone.categoryId !== null).map((zone) => zone.id))
+    ? new Set(zones.map(([zoneCode]) => zoneCode).filter((code) => binding.zoneIdFor(code)))
     : null;
 
   return (
     <div className={styles.block}>
-      {venue ? (
+      {binding ? (
         <div className={styles.modes} role="group" aria-label="Cách xem sơ đồ">
           <button
             type="button"
