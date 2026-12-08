@@ -4,6 +4,7 @@ import type { FloorPlan } from '@nexaticket/ts-sdk';
 import { useMemo } from 'react';
 import { venueFromFloorPlan, type ZonePricing } from './fromFloorPlan';
 import { describeView } from './geometry';
+import type { VenueEvent3D } from './types';
 import { Venue3DViewer } from './Venue3DViewer';
 import styles from './venue-3d.module.css';
 
@@ -47,24 +48,9 @@ export function Venue3DPanel({
   selectedZone,
   onSelectZone,
 }: Venue3DPanelProps) {
-  // Mô hình chỉ phụ thuộc mặt bằng, giá và loại vé — KHÔNG phụ thuộc số chỗ còn. Sơ đồ tồn kho
-  // được tải lại mỗi khi có người giữ chỗ, và dựng lại 3D theo nó là dựng lại cả khán phòng cùng
-  // vài nghìn khán giả chỉ vì một con số không hề xuất hiện trong cảnh. Khoá chuỗi bên dưới giữ
-  // cho `useMemo` đứng yên qua những lần tải lại đó.
-  const pricingKey = JSON.stringify(
-    zones.map(({ zoneCode, priceVnd, kind }) => [zoneCode, priceVnd, kind]),
-  );
-  const venue = useMemo(() => {
-    const pricing = (JSON.parse(pricingKey) as Array<[string, number, ZonePricing['kind']]>).map(
-      ([zoneCode, priceVnd, kind]) => ({ zoneCode, priceVnd, kind }),
-    );
-    return venueFromFloorPlan(floorPlan, pricing, { id: eventId, title });
-  }, [floorPlan, pricingKey, eventId, title]);
+  const venue = useFloorPlanVenue(floorPlan, zones, eventId, title);
 
   if (!venue) return null;
-
-  const zone = venue.zones.find((candidate) => candidate.id === selectedZone) ?? null;
-  const view = zone ? describeView(venue, zone) : null;
 
   return (
     <section id={VENUE_3D_PANEL_ID} className={styles.panel} aria-label="Góc nhìn 3D từ chỗ ngồi">
@@ -86,21 +72,69 @@ export function Venue3DPanel({
       </div>
 
       {open ? (
-        <>
-          <Venue3DViewer venue={venue} selectedZone={selectedZone} onSelectZone={onSelectZone} />
-          <p className={styles.panelCaption} aria-live="polite">
-            {zone && view ? (
-              <>
-                <strong>{zone.name}</strong> — cách sân khấu khoảng {Math.round(view.distanceM)} m.{' '}
-                {view.summary}{' '}
-              </>
-            ) : null}
-            Mô hình dựng từ mặt bằng khán phòng: khoảng cách là ước lượng, độ dốc khán đài là giả
-            định.
-          </p>
-        </>
+        <Venue3DSeatView venue={venue} selectedZone={selectedZone} onSelectZone={onSelectZone} />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Mô hình 3D của một mặt bằng, dựng một lần rồi giữ nguyên.
+ *
+ * Mô hình chỉ phụ thuộc mặt bằng, giá và loại vé — KHÔNG phụ thuộc số chỗ còn. Sơ đồ tồn kho được
+ * tải lại mỗi khi có người giữ chỗ, và dựng lại 3D theo nó là dựng lại cả khán phòng cùng vài
+ * nghìn khán giả chỉ vì một con số không hề xuất hiện trong cảnh. Khoá chuỗi bên dưới giữ cho
+ * `useMemo` đứng yên qua những lần tải lại đó.
+ *
+ * Nhận `floorPlan` rỗng để nơi gọi không phải bọc hook trong điều kiện khi mặt bằng còn đang tải.
+ */
+export function useFloorPlanVenue(
+  floorPlan: FloorPlan | null | undefined,
+  zones: ZonePricing[],
+  eventId: string,
+  title: string,
+): VenueEvent3D | null {
+  const pricingKey = JSON.stringify(
+    zones.map(({ zoneCode, priceVnd, kind }) => [zoneCode, priceVnd, kind]),
+  );
+  return useMemo(() => {
+    if (!floorPlan) return null;
+    const pricing = (JSON.parse(pricingKey) as Array<[string, number, ZonePricing['kind']]>).map(
+      ([zoneCode, priceVnd, kind]) => ({ zoneCode, priceVnd, kind }),
+    );
+    return venueFromFloorPlan(floorPlan, pricing, { id: eventId, title });
+  }, [floorPlan, pricingKey, eventId, title]);
+}
+
+/**
+ * Khung 3D kèm dòng mô tả góc nhìn của khu đang ngồi thử. Dùng chung cho màn chọn vé và khối sơ
+ * đồ ở trang sự kiện, để hai nơi nói cùng một câu về cùng một khu.
+ */
+export function Venue3DSeatView({
+  venue,
+  selectedZone,
+  onSelectZone,
+}: {
+  venue: VenueEvent3D;
+  selectedZone: string | null;
+  onSelectZone: (zoneCode: string | null) => void;
+}) {
+  const zone = venue.zones.find((candidate) => candidate.id === selectedZone) ?? null;
+  const view = zone ? describeView(venue, zone) : null;
+
+  return (
+    <>
+      <Venue3DViewer venue={venue} selectedZone={selectedZone} onSelectZone={onSelectZone} />
+      <p className={styles.panelCaption} aria-live="polite">
+        {zone && view ? (
+          <>
+            <strong>{zone.name}</strong> — cách sân khấu khoảng {Math.round(view.distanceM)} m.{' '}
+            {view.summary}{' '}
+          </>
+        ) : null}
+        Mô hình dựng từ mặt bằng khán phòng: khoảng cách là ước lượng, độ dốc khán đài là giả định.
+      </p>
+    </>
   );
 }
 
