@@ -111,13 +111,13 @@ export function Venue3DExplorer({ eventId }: { eventId: string }) {
               </dl>
 
               <p className={styles.cardNote}>{view.summary}</p>
-              {zone.note ?? category?.note ? (
+              {(zone.note ?? category?.note) ? (
                 <p className={styles.cardNote}>{zone.note ?? category?.note}</p>
               ) : null}
               {view.blockedBy.length > 0 ? (
                 <p className={styles.cardWarning}>
-                  Đường nhìn thẳng tới sân khấu bị {view.blockedBy.join(', ').toLowerCase()} che
-                  một phần.
+                  Đường nhìn thẳng tới sân khấu bị {view.blockedBy.join(', ').toLowerCase()} che một
+                  phần.
                 </p>
               ) : null}
             </>

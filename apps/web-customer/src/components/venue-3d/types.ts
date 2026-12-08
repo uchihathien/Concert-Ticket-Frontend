@@ -39,6 +39,11 @@ export interface TicketCategory {
   kind: 'SEATED' | 'STANDING';
   /** Ghi chú chung của hạng vé, ví dụ "tầm nhìn hạn chế". */
   note?: string;
+  /**
+   * Mã khu trong tồn kho bán hạng vé này — chỉ mô hình dựng tay mới cần (xem `binding.ts`). Mô
+   * hình dựng từ mặt bằng thì mã khu của mô hình đã chính là mã khu tồn kho.
+   */
+  zoneCode?: string;
 }
 
 interface ZoneBase {
