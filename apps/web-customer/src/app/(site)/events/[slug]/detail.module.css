@@ -334,46 +334,7 @@
   font-weight: 600;
 }
 
-/* Bảng hạng vé: tên | khu | giá. Grid chứ không phải flex để cột giá thẳng hàng giữa các dòng —
-   giá so le nhau thì không so sánh được, mà so sánh giá chính là việc khách đang làm ở đây. */
-.tiers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--nt-border);
-}
-
-.tier {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--nt-space-4);
-  padding: var(--nt-space-3) var(--nt-space-4);
-}
-
-.tier + .tier {
-  border-top: 1px solid var(--nt-border);
-}
-
-.tierName {
-  font-weight: 600;
-  min-width: 0;
-}
-
-.tierZone {
-  font-size: 13px;
-  color: var(--nt-text-muted);
-  white-space: nowrap;
-}
-
-.tierPrice {
-  font-weight: 700;
-  color: var(--nt-primary-text);
-  white-space: nowrap;
-  /* Cột giá rộng cố định để mọi dòng thẳng hàng phải, kể cả khi số chữ số khác nhau. */
-  min-width: 11ch;
-  text-align: end;
-}
+/* Bảng hạng vé của từng suất nằm ở components/ticket-tiers.module.css (TicketTiers). */
 
 /* Địa điểm ----------------------------------------------------------------- */
 

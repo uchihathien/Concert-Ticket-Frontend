@@ -15,7 +15,6 @@ import {
   formatDate,
   formatDateLong,
   formatTime,
-  formatVnd,
 } from '@nexaticket/ui';
 import type { Metadata } from 'next';
 import { cache } from 'react';
@@ -24,6 +23,7 @@ import { notFound } from 'next/navigation';
 import { serverApi } from '@/lib/server-api';
 import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/site';
 import { EventSeatMapPreview } from '@/components/EventSeatMapPreview';
+import { TicketTiers } from '@/components/TicketTiers';
 import styles from './detail.module.css';
 import { SaveEventButton } from '@/components/SaveEventButton';
 import { AskAssistantButton } from '@/components/AskAssistantButton';
@@ -347,8 +347,10 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             <p className={styles.note}>Sự kiện chưa có suất diễn nào đang mở bán.</p>
           ) : (
             <ul className={styles.sessions}>
-              {event.sessions.map((session) => (
-                <SessionCard key={session.id} session={session} />
+              {event.sessions.map((session, index) => (
+                // Suất đầu mở sẵn bảng hạng vé, các suất sau gập: bảng giá của chúng gần như luôn
+                // giống hệt, và thanh ngày giờ của mỗi suất vẫn hiện giá "Từ …" cùng nút "Chọn chỗ".
+                <SessionCard key={session.id} session={session} defaultOpen={index === 0} />
               ))}
             </ul>
           )}
@@ -482,7 +484,14 @@ function salesCloseOf(session: PublicSession): number {
   return Number.isNaN(closes) ? 0 : closes;
 }
 
-function SessionCard({ session }: { session: PublicSession }) {
+function SessionCard({
+  session,
+  defaultOpen,
+}: {
+  session: PublicSession;
+  /** Bảng hạng vé dài có mở sẵn không — xem `TicketTiers`. */
+  defaultOpen: boolean;
+}) {
   const price = fromPriceOf(session);
   const now = Date.now();
 
@@ -543,21 +552,7 @@ function SessionCard({ session }: { session: PublicSession }) {
         </p>
       ) : null}
 
-      {session.tiers.length > 0 ? (
-        <ul className={styles.tiers}>
-          {session.tiers.map((tier) => (
-            <li key={tier.id} className={styles.tier}>
-              <span className={styles.tierName}>{tier.name}</span>
-              {/* Nhiều sự kiện đặt tên hạng vé đúng bằng tên khu ("Khu chính" · "Khu chính"): khi đó
-                  dòng phụ chỉ lặp lại dòng chính. Chỉ hiện khi nó thêm được thông tin. */}
-              {tier.zoneName && tier.zoneName !== tier.name ? (
-                <span className={styles.tierZone}>{tier.zoneName}</span>
-              ) : null}
-              <span className={styles.tierPrice}>{formatVnd(tier.priceVnd)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <TicketTiers tiers={session.tiers} defaultOpen={defaultOpen} />
     </li>
   );
 }
