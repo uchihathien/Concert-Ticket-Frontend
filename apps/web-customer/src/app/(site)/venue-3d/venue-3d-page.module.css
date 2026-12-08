@@ -1,0 +1,34 @@
+.page {
+  /* Cùng 1280px với header và các trang còn lại — xem ghi chú ở trang chọn chỗ. */
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--nt-space-6) var(--nt-space-6) var(--nt-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-5);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nt-space-1);
+}
+
+.kicker {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nt-text-muted);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.meta {
+  margin: 0;
+  color: var(--nt-text-muted);
+}
