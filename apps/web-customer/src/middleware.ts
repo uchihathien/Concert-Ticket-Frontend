@@ -22,6 +22,7 @@ export default createAuthMiddleware(nexaAuthEdge, {
     '/privacy',
     '/support',
     '/me/saved',
+    '/venue-3d',
     '/sitemap.xml',
     '/robots.txt',
     '/opengraph-image',
