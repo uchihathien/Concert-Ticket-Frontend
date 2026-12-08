@@ -1,0 +1,178 @@
+/* Bảng hạng vé của một suất diễn — xem TicketTiers.tsx để biết vì sao có hai bố cục. */
+
+.rows,
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nt-space-4);
+  /* `min-width: 0` để tên dài xuống dòng trong ô của nó thay vì đẩy ô rộng ra khỏi lưới. */
+  min-width: 0;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.zone {
+  font-size: 13px;
+  color: var(--nt-text-muted);
+}
+
+.price {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-primary-text);
+  white-space: nowrap;
+  text-align: end;
+}
+
+/* Danh sách ngắn: bảng một cột -------------------------------------------- */
+
+.rows {
+  border-top: 1px solid var(--nt-border);
+}
+
+.rows .tier {
+  padding: var(--nt-space-3) var(--nt-space-4);
+}
+
+.rows .tier + .tier {
+  border-top: 1px solid var(--nt-border);
+}
+
+/* Bảng một cột thì tên khu nằm cùng dòng với tên hạng vé, như cột giữa của một bảng ba cột. */
+.rows .text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--nt-space-4);
+}
+
+/* Danh sách dài: lưới thẻ, gập được ---------------------------------------- */
+
+.fold {
+  border-top: 1px solid var(--nt-border);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-3);
+  /* 44px: dòng này là một nút bấm, kể cả bằng ngón tay. */
+  min-height: 44px;
+  padding: var(--nt-space-2) var(--nt-space-4);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 0 0 var(--nt-radius-lg) var(--nt-radius-lg);
+}
+
+/* Safari vẽ tam giác mặc định bằng phần tử giả riêng, `list-style` không tắt được nó. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background: var(--nt-hover);
+}
+
+.summary:focus-visible {
+  outline: none;
+  box-shadow: inset var(--nt-focus);
+}
+
+.summaryText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--nt-space-3);
+  min-width: 0;
+}
+
+/* `nowrap` cho từng mẩu: thiếu chỗ thì cả khoảng giá xuống dòng, không gãy giữa "10 hạng" và "vé". */
+.summaryCount {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.summaryRange {
+  color: var(--nt-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid var(--nt-text-muted);
+  border-bottom: 2px solid var(--nt-text-muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--nt-motion-ui);
+}
+
+.fold[open] .chevron {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.fold[open] .summary {
+  border-radius: 0;
+}
+
+/*
+ * `min(100%, 260px)`: trên màn hẹp hơn 260px cột co theo khung chứ không tràn ngang. Từ đó trở
+ * lên lưới tự thêm cột — một cột trên điện thoại, hai trên máy tính bảng, ba trên màn rộng — mà
+ * không cần điểm ngắt nào.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--nt-space-2);
+  padding: var(--nt-space-1) var(--nt-space-4) var(--nt-space-4);
+}
+
+.grid .tier {
+  padding: var(--nt-space-3);
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  /* Vạch mức giá: cùng một màu, đậm dần theo giá (`--tier-weight` từ 0,25 tới 1). */
+  border-inline-start: 3px solid
+    color-mix(in srgb, var(--nt-primary) calc(var(--tier-weight, 1) * 100%), transparent);
+  border-radius: var(--nt-radius);
+}
+/*
+ * Điện thoại: lưới đã tự về một cột, tức là một bảng "tên | giá" — dạng dễ so giá nhất trên màn
+ * hẹp. Chỉ cần bớt lề để tên hạng vé có thêm chỗ trước khi phải xuống dòng.
+ */
+@media (max-width: 480px) {
+  .summary {
+    padding-inline: var(--nt-space-3);
+  }
+
+  .grid {
+    padding-inline: var(--nt-space-3);
+  }
+
+  .grid .tier {
+    gap: var(--nt-space-3);
+    padding: 10px var(--nt-space-3);
+  }
+}
