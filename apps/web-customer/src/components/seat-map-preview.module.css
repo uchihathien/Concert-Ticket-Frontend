@@ -1,5 +1,71 @@
 /* Sơ đồ khán phòng + giá theo khu, trên trang chi tiết sự kiện. */
 
+.block {
+  display: grid;
+  gap: var(--nt-space-3);
+}
+
+/*
+ * Nút chuyển sơ đồ tĩnh / góc nhìn 3D. Hai nút `aria-pressed` chứ không phải tab: cả hai cách xem
+ * dùng chung bảng giá bên cạnh, nên không có "bảng nội dung" riêng nào để một tab trỏ tới.
+ */
+.modes {
+  display: inline-flex;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: 999px;
+}
+
+.mode {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nt-text-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  transition: background var(--nt-motion-ui);
+}
+
+.mode:hover {
+  color: var(--nt-text);
+}
+
+.mode[aria-pressed='true'] {
+  color: var(--nt-primary-ink);
+  background: var(--nt-primary);
+}
+
+.mode:focus-visible,
+.priceButton:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+}
+
+/* `min-width: 0`: không có nó thì khung 3D (một <canvas>) đẩy cột lưới rộng ra quá màn hình hẹp. */
+.figure,
+.side {
+  min-width: 0;
+}
+
+.side {
+  display: grid;
+  gap: var(--nt-space-2);
+  align-content: start;
+}
+
+.pickHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text-muted);
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
@@ -100,4 +166,31 @@
   font-size: 13px;
   color: var(--nt-text);
   white-space: nowrap;
+}
+
+/* Ở chế độ 3D mỗi dòng giá là một nút "ngồi thử khu này". */
+.priceButton {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
+}
+
+.priceButton:hover {
+  background: var(--nt-hover);
+}
+
+.priceButton[aria-pressed='true'] {
+  border-color: var(--nt-primary);
+  box-shadow: inset 0 0 0 1px var(--nt-primary);
+}
+
+/* Dòng đang chọn mà nhận focus thì giữ cả viền chọn lẫn vòng focus — hai `box-shadow` đè nhau. */
+.priceButton[aria-pressed='true']:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--nt-primary),
+    var(--nt-focus);
 }

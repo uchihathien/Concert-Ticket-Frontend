@@ -28,6 +28,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ApiErrorState } from './ApiErrorState';
 import styles from './booking.module.css';
+import { VENUE_3D_PANEL_ID, Venue3DPanel, Venue3DZoneButton } from './venue-3d/Venue3DPanel';
 
 export interface SeatPickerProps {
   eventSessionId: string;
@@ -89,6 +90,10 @@ export function SeatPicker({
   // Mặc định KHÔNG tick sẵn: một ô đã tick sẵn không phải là sự đồng ý của ai cả.
   const [agreed, setAgreed] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Khung "ngồi thử" 3D: có mở không, và đang ngồi ở khu nào. Tách khỏi `quantities` vì xem thử
+  // một khu không phải là chọn mua nó — khách thường ngó ba bốn khu rồi mới bấm dấu cộng ở một.
+  const [view3dOpen, setView3dOpen] = useState(false);
+  const [previewZone, setPreviewZone] = useState<string | null>(null);
 
   const holdKey = useIdempotencyKey([quantities]);
   const orderKey = useIdempotencyKey([quantities]);
@@ -150,9 +155,31 @@ export function SeatPicker({
 
   const pickedZones = useMemo(() => new Set(picked.map((line) => line.offer.zoneCode)), [picked]);
 
+  /** Những khu có đường bao trên mặt bằng — chỉ chúng mới có chỗ để đặt camera 3D. */
+  const zonesIn3d = useMemo(
+    () =>
+      new Set(
+        (floorPlan?.zones ?? [])
+          .filter((zone) => zone.outline.length >= 3)
+          .map((zone) => zone.zoneCode),
+      ),
+    [floorPlan],
+  );
+
   function setQuantity(zoneCode: string, quantity: number) {
     setFailure(null);
     setQuantities((current) => ({ ...current, [zoneCode]: Math.max(0, quantity) }));
+    // Khung 3D đi theo khu khách vừa thêm vé: đang mở thì bay sang đó, chưa mở thì lần mở tới
+    // bắt đầu ở đúng khu khách đang định mua.
+    if (quantity > 0 && zonesIn3d.has(zoneCode)) setPreviewZone(zoneCode);
+  }
+
+  function previewIn3d(zoneCode: string) {
+    setPreviewZone(zoneCode);
+    setView3dOpen(true);
+    document
+      .getElementById(VENUE_3D_PANEL_ID)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function clearAll() {
@@ -251,6 +278,21 @@ export function SeatPicker({
           </figure>
         ) : null}
 
+        {/* Độc lập với hai nhánh sơ đồ ở trên: mô hình 3D dựng từ đường bao khu của mặt bằng,
+            không cần toạ độ từng ghế, nên vẫn có khi sơ đồ 2D bị ẩn vì toạ độ ghế không khớp. */}
+        {floorPlan ? (
+          <Venue3DPanel
+            eventId={eventSlug}
+            title={eventTitle}
+            floorPlan={floorPlan}
+            zones={offers}
+            open={view3dOpen}
+            onOpenChange={setView3dOpen}
+            selectedZone={previewZone}
+            onSelectZone={setPreviewZone}
+          />
+        ) : null}
+
         <section className={styles.standingBlock} aria-label="Hạng vé">
           <h2 className={styles.blockTitle}>Chọn khu</h2>
           <p className={styles.blockNote}>
@@ -285,6 +327,11 @@ export function SeatPicker({
                           offer={offer}
                           quantity={quantities[offer.zoneCode] ?? 0}
                           onChange={(next) => setQuantity(offer.zoneCode, next)}
+                          onPreview={
+                            zonesIn3d.has(offer.zoneCode)
+                              ? () => previewIn3d(offer.zoneCode)
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
@@ -300,6 +347,9 @@ export function SeatPicker({
                   offer={offer}
                   quantity={quantities[offer.zoneCode] ?? 0}
                   onChange={(next) => setQuantity(offer.zoneCode, next)}
+                  onPreview={
+                    zonesIn3d.has(offer.zoneCode) ? () => previewIn3d(offer.zoneCode) : undefined
+                  }
                 />
               ))}
             </div>
@@ -489,10 +539,13 @@ function ZoneRow({
   offer,
   quantity,
   onChange,
+  onPreview,
 }: {
   offer: ZoneOffer;
   quantity: number;
   onChange: (next: number) => void;
+  /** Có thì hiện nút "Xem góc nhìn 3D"; để trống khi khu không có trên mặt bằng. */
+  onPreview?: () => void;
 }) {
   const unit = offer.kind === 'SEATED' ? 'ghế' : 'chỗ';
 
@@ -505,6 +558,7 @@ function ZoneRow({
             {offer.available > 0 ? `Còn ${formatNumber(offer.available)} ${unit}` : `Hết ${unit}`}
             {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
           </p>
+          {onPreview ? <Venue3DZoneButton zoneName={offer.name} onClick={onPreview} /> : null}
         </div>
         <span className={styles.zonePrice}>{formatVnd(offer.priceVnd)}</span>
       </header>
