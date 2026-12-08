@@ -96,8 +96,8 @@
 .control:focus-visible,
 .chip:focus-visible,
 .chipSmall:focus-visible {
-  outline: 2px solid var(--nt-focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--nt-focus);
 }
 
 /* Thanh chọn nhanh --------------------------------------------------------- */
@@ -356,8 +356,8 @@
 
 .panelToggle:focus-visible,
 .zoneButton:focus-visible {
-  outline: 2px solid var(--nt-focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--nt-focus);
 }
 
 /* Sơ đồ tĩnh vẽ từ mô hình ---------------------------------------------------- */
