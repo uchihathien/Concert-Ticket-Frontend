@@ -57,7 +57,12 @@ import styles from './support-chat.module.css';
  */
 export function SupportChat({
   eventContext = null,
-}: { eventContext?: AskSupportContext | null } = {}) {
+  inPanel = false,
+}: {
+  eventContext?: AskSupportContext | null;
+  /** Nằm trong khung nổi: lấp đầy khung, danh sách tin nhắn tự cuộn, ô nhập dính đáy. */
+  inPanel?: boolean;
+} = {}) {
   const { state } = useSessionState();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -254,7 +259,7 @@ export function SupportChat({
   sendLatest.current = () => void send();
 
   return (
-    <div className={styles.chat}>
+    <div className={cx(styles.chat, inPanel && styles.chatPanel)}>
       <ol className={styles.messages} ref={listRef}>
         {messages.length === 0 && !ask.isPending ? (
           <li className={styles.intro}>
@@ -785,7 +790,7 @@ function WithBold({ text }: { text: string }) {
   );
 }
 
-function WithTicketLinks({ text }: { text: string }) {
+export function WithTicketLinks({ text }: { text: string }) {
   const parts: Array<string | { slug: string }> = [];
   let cursor = 0;
 
@@ -796,11 +801,19 @@ function WithTicketLinks({ text }: { text: string }) {
     // gì để dẫn tới, và giữ nguyên chữ vẫn đọc được.
     if (!slug) continue;
     const at = match.index ?? 0;
-    if (at > cursor) parts.push(text.slice(cursor, at));
+    // Nút mua đứng dòng riêng, nên gạch nối "Tên sự kiện — " trước nó thành thừa: bỏ đi.
+    if (at > cursor) parts.push(text.slice(cursor, at).replace(/\s*[—–-]\s*$/u, ''));
     parts.push({ slug });
     cursor = at + match[0].length;
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
+  // Nút đã là một dòng riêng: dấu xuống dòng ngay sau nó thành một dòng trống thừa.
+  for (let i = 1; i < parts.length; i++) {
+    const part = parts[i];
+    if (typeof part === 'string' && typeof parts[i - 1] !== 'string') {
+      parts[i] = part.replace(/^\n/, '');
+    }
+  }
 
   // Không có đường dẫn nào: trả lại đúng chuỗi gốc, không bọc thêm thẻ nào. Phần lớn tin nhắn rơi
   // vào nhánh này — câu trả lời về chính sách không có sự kiện nào để dẫn tới.

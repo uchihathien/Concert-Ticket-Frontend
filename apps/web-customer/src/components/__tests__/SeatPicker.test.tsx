@@ -12,7 +12,12 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => replace.mockReset());
 
-function seat(code: string, zone: string, status: SeatMap['seats'][number]['status'], price: number) {
+function seat(
+  code: string,
+  zone: string,
+  status: SeatMap['seats'][number]['status'],
+  price: number,
+) {
   return {
     id: `id-${code}`,
     seatCode: code,
@@ -60,11 +65,17 @@ function routes(overrides: Partial<Record<string, FakeRoute>> = {}): FakeRoute {
     if (override) return override(call);
     if (key === 'GET /v1/sessions/s1/seats') return { status: 200, body: SEAT_MAP };
     // Mặt bằng hỏng không được chặn việc mua vé.
-    if (key === 'GET /v1/events/show/floor-plan') return { status: 404, body: { code: 'NOT_FOUND' } };
+    if (key === 'GET /v1/events/show/floor-plan')
+      return { status: 404, body: { code: 'NOT_FOUND' } };
     if (key === 'POST /v1/sessions/s1/holds') {
       return {
         status: 201,
-        body: { holdId: 'h1', expiresAt: '2026-11-01T12:10:00Z', seatIds: [], availabilityVersion: 2 },
+        body: {
+          holdId: 'h1',
+          expiresAt: '2026-11-01T12:10:00Z',
+          seatIds: [],
+          availabilityVersion: 2,
+        },
       };
     }
     if (key === 'POST /v1/orders') {
@@ -105,7 +116,9 @@ describe('SeatPicker', () => {
     expect(names).toEqual(['Khu A', 'Khu B', 'Vé đứng']);
     expect(within(zone('Khu A')).getByText(/Còn 2 ghế/)).toBeInTheDocument();
     expect(within(zone('Khu B')).getByText(/Còn 1 ghế/)).toBeInTheDocument();
-    expect(within(zone('Vé đứng')).getByText(/Còn 5 chỗ · khu đứng, không đánh số/)).toBeInTheDocument();
+    expect(
+      within(zone('Vé đứng')).getByText(/Còn 5 chỗ · khu đứng, không đánh số/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Bạn còn mua được 3 vé cho suất này \(đã mua 1\)/)).toBeInTheDocument();
   });
 
@@ -211,7 +224,9 @@ describe('SeatPicker', () => {
     // Không đặt đơn khi giữ chỗ hỏng.
     expect(calls.some((c) => c.path === '/v1/orders')).toBe(false);
     await waitFor(() =>
-      expect(calls.filter((c) => c.path === '/v1/sessions/s1/seats').length).toBeGreaterThanOrEqual(2),
+      expect(calls.filter((c) => c.path === '/v1/sessions/s1/seats').length).toBeGreaterThanOrEqual(
+        2,
+      ),
     );
   });
 
@@ -247,5 +262,68 @@ describe('SeatPicker', () => {
     );
     expect(await screen.findByRole('heading', { name: evil, level: 3 })).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  describe('mã khuyến mãi', () => {
+    function withPromo(check: FakeRoute, calls: FakeCall[]): FakeRoute {
+      const base = routes();
+      return (call) => {
+        calls.push(call);
+        if (
+          call.method === 'GET' &&
+          call.path.startsWith('/v1/events/sessions/s1/promotion-check')
+        ) {
+          return check(call);
+        }
+        return base(call);
+      };
+    }
+
+    it('áp mã: hiện số giảm, tổng thanh toán, và gửi mã chuẩn hoá khi đặt đơn', async () => {
+      const user = userEvent.setup();
+      const calls: FakeCall[] = [];
+      mount(
+        withPromo(() => ({ status: 200, body: { code: 'GIAM10', discountVnd: 150_000 } }), calls),
+      );
+      await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+
+      await user.click(plus('Khu A'));
+      await user.type(screen.getByRole('textbox', { name: 'Mã khuyến mãi' }), 'giam10');
+      await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+
+      expect(await screen.findByText('GIAM10')).toBeInTheDocument();
+      expect(screen.getByText(/Tổng thanh toán/)).toBeInTheDocument();
+      const check = calls.find((c) => c.path.includes('promotion-check'))!;
+      expect(check.path).toContain('code=GIAM10');
+      expect(check.path).toContain('subtotalVnd=1500000');
+
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(submitButton());
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/orders/o1/pay'));
+      const order = calls.find((c) => c.method === 'POST' && c.path === '/v1/orders')!;
+      expect(order.body).toMatchObject({ holdId: 'h1', promotionCode: 'GIAM10' });
+    });
+
+    it('mã bị từ chối: hiện đúng lý do backend gửi, không áp giảm', async () => {
+      const user = userEvent.setup();
+      const calls: FakeCall[] = [];
+      mount(
+        withPromo(
+          () => ({
+            status: 422,
+            body: { code: 'PROMOTION_INVALID', status: 422, detail: 'Mã khuyến mãi đã hết hạn' },
+          }),
+          calls,
+        ),
+      );
+      await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+
+      await user.click(plus('Khu A'));
+      await user.type(screen.getByRole('textbox', { name: 'Mã khuyến mãi' }), 'CU');
+      await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+
+      expect(await screen.findByText('Mã khuyến mãi đã hết hạn')).toBeInTheDocument();
+      expect(screen.queryByText(/Tổng thanh toán/)).toBeNull();
+    });
   });
 });

@@ -12,7 +12,7 @@ export default function SavedEventsPage() {
     <main className={styles.page}>
       <header className={styles.head}>
         <h1 className={styles.title}>Sự kiện đã lưu</h1>
-        <p className={styles.subtitle}>Lưu trên trình duyệt này — chưa đồng bộ với app điện thoại.</p>
+        <p className={styles.subtitle}>Đăng nhập là danh sách tự đồng bộ giữa web và app NexaTicket.</p>
       </header>
 
       <SavedEventsList />

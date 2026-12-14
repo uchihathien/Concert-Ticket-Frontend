@@ -74,7 +74,7 @@ export default function OrganizerHome() {
 
   // `loading` chỉ có nghĩa khi đã đăng nhập: effect tải tổ chức không chạy khi chưa đăng nhập, nên
   // chờ nó ở trạng thái đó là quay vòng mãi và không bao giờ tới màn đăng nhập.
-  if (!ready || (signedIn && loading)) return <SafeAreaView style={styles.screen}><View style={styles.center}><ActivityIndicator color="#D5FF66" /></View></SafeAreaView>;
+  if (!ready || (signedIn && loading)) return <SafeAreaView style={styles.screen}><View style={styles.center}><ActivityIndicator color="#FFFFFF" /></View></SafeAreaView>;
   if (!signedIn) return <SafeAreaView style={styles.screen}><View style={styles.login}><Text style={styles.brand}>NEXATICKET / ORGANIZER</Text><Text style={styles.title}>Quản lý sự kiện</Text><Text style={styles.muted}>Đăng nhập bằng tài khoản thành viên tổ chức.</Text><LoginButton /></View></SafeAreaView>;
 
   const organization = organizations.find((item) => item.id === organizationId) ?? null;
@@ -339,7 +339,7 @@ function TicketsScreen({ organizationId }: { organizationId: string }) {
 function EventRow({ event }: { event: AdminEventRow }) { return <View style={styles.eventRow}><View style={styles.rowText}><Text style={styles.cardTitle}>{event.title}</Text><Text style={styles.muted}>{event.venueName ?? 'Chưa có địa điểm'}</Text><Text style={styles.muted}>{event.nextSessionAt ? `Suất gần nhất: ${formatDateTime(event.nextSessionAt)}` : 'Chưa có suất sắp diễn'}</Text></View><Text style={styles.badge}>{STATUS_LABEL[event.status] ?? event.status}</Text></View>; }
 function Section({ title, children }: { title: string; children: ReactNode }) { return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>; }
 function StateCard({ title, detail }: { title: string; detail: string }) { return <View style={styles.state}><Text style={styles.cardTitle}>{title}</Text><Text style={styles.muted}>{detail}</Text></View>; }
-function LoadingState() { return <View style={styles.center}><ActivityIndicator color="#D5FF66" /></View>; }
+function LoadingState() { return <View style={styles.center}><ActivityIndicator color="#FFFFFF" /></View>; }
 function Field(props: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; keyboardType?: 'default' | 'email-address' | 'numeric'; autoCapitalize?: 'none' | 'sentences' }) { return <View style={styles.field}><Text style={styles.fieldLabel}>{props.label}</Text><TextInput {...props} placeholder={props.placeholder} placeholderTextColor="#77847A" style={styles.input} autoCapitalize={props.autoCapitalize ?? 'sentences'} /></View>; }
 function ActionButton({ label, onPress, disabled, secondary }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.actionButton, secondary && styles.actionSecondary, disabled && styles.disabled, pressed && styles.pressed]}><Text style={[styles.actionText, secondary && styles.actionTextAlt]}>{label}</Text></Pressable>; }
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
@@ -374,28 +374,28 @@ function TabButton({ label, selected, onPress }: { label: string; selected: bool
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' }, header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#28342B' },
-  brand: { color: '#D5FF66', fontSize: 11, fontWeight: '900', letterSpacing: 1.3 }, headerTitle: { color: '#F1F5F1', fontSize: 20, fontWeight: '900', marginTop: 4 }, signOut: { color: '#A6B1A8', fontSize: 13 },
-  orgList: { paddingHorizontal: 16, paddingVertical: 10, gap: 7 }, orgChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 7, borderWidth: 1, borderColor: '#3B493F' }, orgChipSelected: { backgroundColor: '#D5FF66', borderColor: '#D5FF66' }, orgChipText: { color: '#CAD3CB', fontSize: 13, fontWeight: '700' }, orgChipTextSelected: { color: '#17210D' },
+  screen: { flex: 1, backgroundColor: '#090909' }, header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#1C1C1C' },
+  brand: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 1.3 }, headerTitle: { color: '#FFFFFF', fontSize: 20, fontFamily: 'Inter_900Black', marginTop: 4 }, signOut: { color: '#999999', fontSize: 13 },
+  orgList: { paddingHorizontal: 16, paddingVertical: 10, gap: 7 }, orgChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 7, borderWidth: 1, borderColor: '#333333' }, orgChipSelected: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }, orgChipText: { color: '#CAD3CB', fontSize: 13, fontFamily: 'Inter_700Bold' }, orgChipTextSelected: { color: '#000000' },
   body: { flex: 1 }, center: { flex: 1, alignItems: 'center', justifyContent: 'center' }, login: { flex: 1, justifyContent: 'center', padding: 24, gap: 14 },
-  title: { color: '#F1F5F1', fontSize: 27, fontWeight: '900' }, stat: { width: '48%', minHeight: 82, justifyContent: 'center', padding: 13, borderRadius: 8, backgroundColor: '#1B241D', borderWidth: 1, borderColor: '#344238' }, statValue: { color: '#D5FF66', fontSize: 22, fontWeight: '900' },
-  section: { padding: 14, gap: 10, borderRadius: 8, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' }, sectionTitle: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' }, eventRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, rowText: { flex: 1 }, cardTitle: { color: '#F1F5F1', fontSize: 15, fontWeight: '800' }, badge: { color: '#D5FF66', fontSize: 10, fontWeight: '900' },
-  muted: { color: '#A6B1A8', fontSize: 13, lineHeight: 19, marginTop: 4 }, warning: { color: '#FFD36B', fontSize: 13 }, state: { margin: 18, padding: 16, backgroundColor: '#19221B', borderRadius: 8 }, error: { color: '#FF9B84' },
-  screenContent: { padding: 16, gap: 12, paddingBottom: 28 }, field: { gap: 6 }, fieldLabel: { color: '#AEB9B0', fontSize: 13, fontWeight: '700' }, input: { minHeight: 43, paddingHorizontal: 11, borderWidth: 1, borderColor: '#3B493F', borderRadius: 7, color: '#F1F5F1', backgroundColor: '#151D17', fontSize: 15 },
-  actionButton: { minHeight: 43, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, backgroundColor: '#D5FF66' }, actionSecondary: { backgroundColor: '#26342A', alignSelf: 'flex-start' }, actionText: { color: '#17210D', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }, actionTextAlt: { color: '#E6EEE8' }, disabled: { opacity: 0.45 }, pressed: { opacity: 0.75 },
-  choiceList: { flexDirection: 'row', gap: 7 }, choice: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 7, borderWidth: 1, borderColor: '#3B493F' }, choiceSelected: { backgroundColor: '#D5FF66', borderColor: '#D5FF66' }, choiceText: { color: '#C4CEC5', fontSize: 13, fontWeight: '700' }, choiceTextSelected: { color: '#17210D' }, listItem: { paddingVertical: 9, borderTopWidth: 1, borderColor: '#344238', gap: 5 },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#28342B', backgroundColor: '#151D17' },
+  title: { color: '#FFFFFF', fontSize: 27, fontFamily: 'Inter_900Black' }, stat: { width: '48%', minHeight: 82, justifyContent: 'center', padding: 13, borderRadius: 8, backgroundColor: '#1B241D', borderWidth: 1, borderColor: '#262626' }, statValue: { color: '#FFFFFF', fontSize: 22, fontFamily: 'Inter_900Black' },
+  section: { padding: 14, gap: 10, borderRadius: 8, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' }, sectionTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' }, eventRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, rowText: { flex: 1 }, cardTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold' }, badge: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  muted: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, marginTop: 4 }, warning: { color: '#FFD36B', fontSize: 13 }, state: { margin: 18, padding: 16, backgroundColor: '#141414', borderRadius: 8 }, error: { color: '#FF9B84' },
+  screenContent: { padding: 16, gap: 12, paddingBottom: 28 }, field: { gap: 6 }, fieldLabel: { color: '#B3B3B3', fontSize: 13, fontFamily: 'Inter_700Bold' }, input: { minHeight: 43, paddingHorizontal: 11, borderWidth: 1, borderColor: '#333333', borderRadius: 7, color: '#FFFFFF', backgroundColor: '#050505', fontSize: 15 },
+  actionButton: { minHeight: 43, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, backgroundColor: '#FFFFFF' }, actionSecondary: { backgroundColor: '#1C1C1C', alignSelf: 'flex-start' }, actionText: { color: '#000000', fontSize: 12, fontFamily: 'Inter_900Black', letterSpacing: 0.5 }, actionTextAlt: { color: '#E6EEE8' }, disabled: { opacity: 0.45 }, pressed: { opacity: 0.75 },
+  choiceList: { flexDirection: 'row', gap: 7 }, choice: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 7, borderWidth: 1, borderColor: '#333333' }, choiceSelected: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }, choiceText: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_700Bold' }, choiceTextSelected: { color: '#000000' }, listItem: { paddingVertical: 9, borderTopWidth: 1, borderColor: '#262626', gap: 5 },
+  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#1C1C1C', backgroundColor: '#050505' },
   tabButton: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tabPressed: { backgroundColor: '#1C261F' },
   tabIndicator: { position: 'absolute', top: 0, left: '22%', right: '22%', height: 2, borderRadius: 1, backgroundColor: 'transparent' },
-  tabIndicatorSelected: { backgroundColor: '#D5FF66' },
-  tabText: { color: '#A6B1A8', fontSize: 12, fontWeight: '700' },
-  tabTextSelected: { color: '#D5FF66' },
+  tabIndicatorSelected: { backgroundColor: '#FFFFFF' },
+  tabText: { color: '#999999', fontSize: 12, fontFamily: 'Inter_700Bold' },
+  tabTextSelected: { color: '#FFFFFF' },
   orgScroll: { flexGrow: 0 },
-  heroValue: { color: '#D5FF66', fontSize: 28, fontWeight: '900', marginTop: 2, fontVariant: ['tabular-nums'] },
+  heroValue: { color: '#FFFFFF', fontSize: 28, fontFamily: 'Inter_900Black', marginTop: 2, fontVariant: ['tabular-nums'] },
   kpiRow: { flexDirection: 'row', gap: 10 },
   kpi: { flex: 1 },
   full: { width: '100%' },
-  delta: { color: '#A6B1A8', fontSize: 13, fontWeight: '700', marginTop: 4 },
-  deltaUp: { color: '#D5FF66' },
+  delta: { color: '#999999', fontSize: 13, fontFamily: 'Inter_700Bold', marginTop: 4 },
+  deltaUp: { color: '#FFFFFF' },
 });

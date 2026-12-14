@@ -33,6 +33,30 @@ export * from './types/seating';
 export * from './types/public-catalog';
 export * from './types/support';
 export * from './types/ticketing';
+export * from './types/promotions';
+
+export { realtimeUrlFromApi, subscribeSeatAvailability } from './realtime/seat-availability';
+export type {
+  SeatAvailabilityMessage,
+  SeatAvailabilityOptions,
+} from './realtime/seat-availability';
+
+export {
+  checkPromotion,
+  createPromotion,
+  deletePromotion,
+  getPromotionUsage,
+  listPromotions,
+  updatePromotion,
+} from './api/promotions';
+export { listSavedEvents, mergeSavedEvents, saveEvent, unsaveEvent } from './api/saved-events';
+export {
+  useCreatePromotion,
+  useDeletePromotion,
+  usePromotionUsage,
+  usePromotions,
+  useUpdatePromotion,
+} from './hooks/promotions';
 
 export {
   acceptInvitation,
@@ -266,6 +290,12 @@ export {
   useSalesSeries,
   useSalesSummary,
 } from './hooks/stats';
-export { usePlaceHold, useReleaseHold, useSeatMap } from './hooks/inventory';
+export {
+  SEAT_MAP_POLL_MS,
+  SEAT_MAP_SAFETY_POLL_MS,
+  usePlaceHold,
+  useReleaseHold,
+  useSeatMap,
+} from './hooks/inventory';
 export type { PlaceHoldInput, UseSeatMapOptions } from './hooks/inventory';
 export { useOrganizationBalance, useTrialBalance } from './hooks/ledger';

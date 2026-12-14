@@ -175,7 +175,7 @@ export default function LookupScreen() {
                 disabled={!checked || admitting}
                 onPress={() => void admit()}
                 style={({ pressed }) => [styles.primary, pressed && styles.pressed, (!checked || admitting) && styles.disabled]}>
-                {admitting ? <ActivityIndicator color="#17210D" /> : <Text style={styles.primaryText}>CHO VÀO</Text>}
+                {admitting ? <ActivityIndicator color="#000000" /> : <Text style={styles.primaryText}>CHO VÀO</Text>}
               </Pressable>
             </>
           )}
@@ -197,7 +197,7 @@ export default function LookupScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder="Tên, email, SĐT hoặc mã vé"
-            placeholderTextColor="#6F7B72"
+            placeholderTextColor="#737373"
             autoFocus
             autoCorrect={false}
             autoCapitalize="none"
@@ -210,7 +210,7 @@ export default function LookupScreen() {
           </Text>
         </View>
         {error ? <Text style={[styles.error, styles.pad]}>{error}</Text> : null}
-        {searching ? <ActivityIndicator color="#D5FF66" style={styles.spinner} /> : null}
+        {searching ? <ActivityIndicator color="#FFFFFF" style={styles.spinner} /> : null}
         <FlatList
           // Dưới 2 ký tự thì không có gì để hiện, kể cả kết quả của lần gõ trước.
           data={query.trim().length >= 2 ? rows : []}
@@ -264,7 +264,7 @@ function TicketSummary({ ticket, compact = false }: { ticket: CheckinBundleTicke
 
 function stateOf(ticket: CheckinBundleTicket): { label: string; color: string } {
   if (ticket.status === 'REVOKED') return { label: 'Đã huỷ', color: '#FF9B84' };
-  if (ticket.inside) return { label: 'Đang ở trong', color: '#D5FF66' };
+  if (ticket.inside) return { label: 'Đang ở trong', color: '#FFFFFF' };
   if (ticket.entryCount > 0) return { label: 'Đã ra', color: '#8CC2FF' };
   return { label: 'Chưa vào', color: '#C1CBC3' };
 }
@@ -293,41 +293,41 @@ function first(value: string | string[] | undefined): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#26312A' },
   back: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 },
-  backText: { color: '#D5FF66', fontSize: 14, fontWeight: '700' },
+  backText: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold' },
   backSpacer: { width: 80 },
-  headerTitle: { color: '#F1F5F1', fontSize: 16, fontWeight: '900' },
+  headerTitle: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_900Black' },
   searchBox: { padding: 14, gap: 8 },
-  input: { minHeight: 52, borderRadius: 8, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#19221B', paddingHorizontal: 14, color: '#F1F5F1', fontSize: 16 },
-  searchHint: { color: '#819087', fontSize: 11 },
+  input: { minHeight: 52, borderRadius: 8, borderWidth: 1, borderColor: '#333333', backgroundColor: '#141414', paddingHorizontal: 14, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_400Regular' },
+  searchHint: { color: '#819087', fontSize: 11, fontFamily: 'Inter_400Regular' },
   spinner: { marginTop: 10 },
   list: { paddingHorizontal: 14, paddingBottom: 24, gap: 8 },
-  row: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
+  row: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  name: { flex: 1, color: '#F1F5F1', fontSize: 16, fontWeight: '800' },
-  state: { fontSize: 11, fontWeight: '900' },
-  meta: { color: '#A6B1A8', fontSize: 12, marginTop: 4 },
-  empty: { color: '#A6B1A8', fontSize: 13, textAlign: 'center', marginTop: 24 },
-  error: { color: '#FF8C79', fontSize: 13, lineHeight: 19 },
+  name: { flex: 1, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_800ExtraBold' },
+  state: { fontSize: 11, fontFamily: 'Inter_900Black' },
+  meta: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 4 },
+  empty: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', marginTop: 24 },
+  error: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
   pad: { paddingHorizontal: 14 },
   confirm: { padding: 16, gap: 14 },
-  summary: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
+  summary: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4 },
-  checkbox: { width: 28, height: 28, borderRadius: 6, borderWidth: 2, borderColor: '#3B493F', alignItems: 'center', justifyContent: 'center' },
-  checkboxOn: { backgroundColor: '#D5FF66', borderColor: '#D5FF66' },
-  checkMark: { color: '#17210D', fontSize: 16, fontWeight: '900' },
-  checkLabel: { color: '#F1F5F1', fontSize: 15, fontWeight: '700' },
-  primary: { minHeight: 56, borderRadius: 8, backgroundColor: '#D5FF66', alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#17210D', fontSize: 14, fontWeight: '900', letterSpacing: 0.8 },
-  secondary: { minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: '#3B493F', alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: '#D5FF66', fontSize: 12, fontWeight: '900', letterSpacing: 0.6 },
+  checkbox: { width: 28, height: 28, borderRadius: 6, borderWidth: 2, borderColor: '#333333', alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  checkMark: { color: '#000000', fontSize: 16, fontFamily: 'Inter_900Black' },
+  checkLabel: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_700Bold' },
+  primary: { minHeight: 56, borderRadius: 8, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: '#000000', fontSize: 14, fontFamily: 'Inter_900Black', letterSpacing: 0.8 },
+  secondary: { minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: '#333333', alignItems: 'center', justifyContent: 'center' },
+  secondaryText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
   resultPanel: { padding: 16, borderRadius: 10, borderWidth: 2 },
   verdictRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  verdict: { fontSize: 24, fontWeight: '900' },
-  offlineTag: { color: '#2C2416', backgroundColor: '#FFC773', fontSize: 10, fontWeight: '900', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  resultHint: { color: '#C1CBC3', fontSize: 13, lineHeight: 19, marginTop: 8 },
+  verdict: { fontSize: 24, fontFamily: 'Inter_900Black' },
+  offlineTag: { color: '#2C2416', backgroundColor: '#FFC773', fontSize: 10, fontFamily: 'Inter_900Black', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  resultHint: { color: '#C1CBC3', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, marginTop: 8 },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.5 },
 });

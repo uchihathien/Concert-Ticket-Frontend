@@ -4,7 +4,7 @@ import { SavedEventsProvider } from '@/lib/saved-events';
 export default function CustomerLayout() {
   return (
     <SavedEventsProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#111713' } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#090909' } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="events/[slug]" />
         <Stack.Screen name="booking/[sessionId]" />

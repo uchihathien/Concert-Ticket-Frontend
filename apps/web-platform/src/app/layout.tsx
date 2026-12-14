@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import '@nexaticket/tokens/tokens.css';
@@ -11,11 +11,11 @@ import './platform-theme.css';
 import './tailwind.css';
 
 /** Xem `web-admin/src/app/layout.tsx` để biết vì sao font phải nạp ở đây. */
-const beVietnamPro = Be_Vietnam_Pro({
+const inter = Inter({
   subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
+  axes: ['opsz'],
   display: 'swap',
-  variable: '--font-be-vietnam-pro',
+  variable: '--font-inter',
 });
 
 export const metadata: Metadata = {
@@ -25,8 +25,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi" data-app="platform" className={beVietnamPro.variable}>
-      <body>
+    <html lang="vi" data-app="platform" className={inter.variable}>
+      {/* Tông Framer chung với web khách: nút viên thuốc, ô nhập than chì (packages/ui primitives). */}
+      <body data-theme="framer">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -30,6 +30,7 @@
 .zone {
   font-size: 13px;
   color: var(--nt-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .price {

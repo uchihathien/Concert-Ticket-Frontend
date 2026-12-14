@@ -194,7 +194,7 @@ export default function AssistantScreen() {
 
           {sending ? (
             <View style={[styles.bubble, styles.fromBot, styles.typing]}>
-              <ActivityIndicator color="#D5FF66" size="small" />
+              <ActivityIndicator color="#FFFFFF" size="small" />
               <Text style={styles.who}>Trợ lý đang soạn câu trả lời…</Text>
             </View>
           ) : null}
@@ -242,7 +242,7 @@ export default function AssistantScreen() {
             value={draft}
             onChangeText={setDraft}
             placeholder={waitingForHuman ? 'Nhắn cho nhân viên hỗ trợ…' : 'Nhập câu hỏi của bạn…'}
-            placeholderTextColor="#6F7B72"
+            placeholderTextColor="#737373"
             multiline
             maxLength={2000}
             style={styles.input}
@@ -254,7 +254,7 @@ export default function AssistantScreen() {
             onPress={() => void send()}
             style={[styles.send, (sending || !draft.trim()) && styles.disabled]}
           >
-            <SymbolView name={{ ios: 'arrow.up', android: 'send', web: 'send' }} tintColor="#17210D" size={18} />
+            <SymbolView name={{ ios: 'arrow.up', android: 'send', web: 'send' }} tintColor="#000000" size={18} />
           </Pressable>
         </View>
         {!waitingForHuman && sessionId ? (
@@ -271,7 +271,7 @@ function Header() {
   return (
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => router.back()} style={styles.backButton}>
-        <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor="#F1F5F1" size={20} />
+        <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor="#FFFFFF" size={20} />
       </Pressable>
       <Text style={styles.headerTitle}>Trợ lý AI</Text>
       <View style={styles.backButton} />
@@ -291,35 +291,35 @@ function roleLabel(role: ChatMessage['role']) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   flex: { flex: 1 },
-  header: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#344238' },
+  header: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#262626' },
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#F1F5F1', fontSize: 14, fontWeight: '700' },
+  headerTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold' },
   thread: { gap: 10, paddingHorizontal: 16, paddingVertical: 16 },
-  intro: { padding: 18, borderRadius: 13, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  introTitle: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
-  introText: { color: '#A6B1A8', fontSize: 13, lineHeight: 20, marginTop: 6 },
+  intro: { padding: 18, borderRadius: 13, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  introTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  introText: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 20, marginTop: 6 },
   bubble: { maxWidth: '88%', padding: 12, borderRadius: 13 },
-  fromUser: { alignSelf: 'flex-end', backgroundColor: '#2A3A2E' },
-  fromBot: { alignSelf: 'flex-start', backgroundColor: '#19221B', borderWidth: 1, borderColor: '#344238' },
-  fromAgent: { alignSelf: 'flex-start', backgroundColor: '#17291F', borderWidth: 1, borderColor: '#5BD69A' },
+  fromUser: { alignSelf: 'flex-end', backgroundColor: '#262626' },
+  fromBot: { alignSelf: 'flex-start', backgroundColor: '#141414', borderWidth: 1, borderColor: '#262626' },
+  fromAgent: { alignSelf: 'flex-start', backgroundColor: '#17291F', borderWidth: 1, borderColor: '#4ADE80' },
   typing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  who: { color: '#A6B1A8', fontSize: 11, fontWeight: '700', marginBottom: 3 },
-  body: { color: '#F1F5F1', fontSize: 14, lineHeight: 21 },
-  banner: { color: '#FFD98A', fontSize: 12, lineHeight: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#2B2616' },
-  failure: { color: '#FF8C79', fontSize: 12, paddingHorizontal: 16, paddingTop: 6 },
-  quick: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 8, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#D5FF66' },
-  quickText: { color: '#D5FF66', fontSize: 12, fontWeight: '800' },
+  who: { color: '#999999', fontSize: 11, fontFamily: 'Inter_700Bold', marginBottom: 3 },
+  body: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21 },
+  banner: { color: '#FFD98A', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#2B2616' },
+  failure: { color: '#FF8A80', fontSize: 12, fontFamily: 'Inter_400Regular', paddingHorizontal: 16, paddingTop: 6 },
+  quick: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 8, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#FFFFFF' },
+  quickText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 16, paddingTop: 10 },
-  input: { flex: 1, minHeight: 46, maxHeight: 120, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', color: '#F1F5F1', fontSize: 14 },
-  send: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#D5FF66' },
+  input: { flex: 1, minHeight: 46, maxHeight: 120, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_400Regular' },
+  send: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#FFFFFF' },
   human: { alignSelf: 'center', paddingVertical: 10 },
-  humanText: { color: '#C4CEC5', fontSize: 13, fontWeight: '700' },
+  humanText: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_700Bold' },
   gate: { flex: 1, justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
-  gateTitle: { color: '#F1F5F1', fontSize: 22, fontWeight: '900' },
-  gateText: { color: '#A6B1A8', fontSize: 14, lineHeight: 21 },
-  primary: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#D5FF66' },
-  primaryText: { color: '#17210D', fontSize: 15, fontWeight: '800' },
+  gateTitle: { color: '#FFFFFF', fontSize: 22, fontFamily: 'Inter_900Black' },
+  gateText: { color: '#999999', fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21 },
+  primary: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFFFFF' },
+  primaryText: { color: '#000000', fontSize: 15, fontFamily: 'Inter_800ExtraBold' },
   disabled: { opacity: 0.5 },
 });

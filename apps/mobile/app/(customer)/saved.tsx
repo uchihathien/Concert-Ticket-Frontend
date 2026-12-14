@@ -7,8 +7,10 @@ import { SaveEventButton } from '@/components/SaveEventButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { api } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/media-url';
+import { useMobileAuth } from '@/lib/auth-context';
 import { useSavedEvents } from '@/lib/saved-events';
 import { formatSessionTime } from '@/lib/session-index';
+import { formatVnd } from '@nexaticket/ui/format';
 
 type Loaded = { slug: string; event: PublicEventDetail | null };
 
@@ -19,6 +21,7 @@ type Loaded = { slug: string; event: PublicEventDetail | null };
  */
 export default function SavedScreen() {
   const { slugs, ready, remove } = useSavedEvents();
+  const { signedIn } = useMobileAuth();
   const [loaded, setLoaded] = useState<Record<string, PublicEventDetail | null>>({});
   // Mốc "bây giờ" lấy một lần khi mở màn — đủ để chọn suất sắp diễn tiếp theo.
   const [now] = useState(() => Date.now());
@@ -42,7 +45,7 @@ export default function SavedScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader title="Sự kiện đã lưu" />
       {!ready ? (
-        <View style={styles.center}><ActivityIndicator color="#D5FF66" /></View>
+        <View style={styles.center}><ActivityIndicator color="#FFFFFF" /></View>
       ) : (
         <FlatList
           data={rows}
@@ -50,7 +53,7 @@ export default function SavedScreen() {
           contentContainerStyle={styles.content}
           ListHeaderComponent={
             slugs.length > 0 ? (
-              <Text style={styles.note}>{slugs.length} sự kiện · lưu trên thiết bị này{pending ? ' · đang tải…' : ''}</Text>
+              <Text style={styles.note}>{slugs.length} sự kiện · {signedIn ? 'đồng bộ với web' : 'lưu trên thiết bị này'}{pending ? ' · đang tải…' : ''}</Text>
             ) : undefined
           }
           ListEmptyComponent={
@@ -102,31 +105,31 @@ function SavedCard({ event, now }: { event: PublicEventDetail; now: number }) {
         <Text numberOfLines={2} style={styles.title}>{event.title}</Text>
         <Text numberOfLines={1} style={styles.small}>{next ? formatSessionTime(next.startsAt) : 'Không còn suất sắp diễn'}</Text>
         <Text numberOfLines={1} style={styles.small}>{[event.venueName, event.city].filter(Boolean).join(' · ') || 'Đang cập nhật địa điểm'}</Text>
-        {from !== null ? <Text style={styles.price}>Từ {new Intl.NumberFormat('vi-VN').format(from)}đ</Text> : null}
+        {from !== null ? <Text style={styles.price}>Từ {formatVnd(from)}</Text> : null}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
-  note: { color: '#A6B1A8', fontSize: 12 },
-  card: { flexDirection: 'row', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  cardPressed: { backgroundColor: '#1F2A22' },
+  note: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular' },
+  card: { flexDirection: 'row', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  cardPressed: { backgroundColor: '#1C1C1C' },
   skeleton: { height: 110, opacity: 0.6 },
-  thumb: { width: 120, aspectRatio: 1.1, overflow: 'hidden', borderRadius: 10, backgroundColor: '#1F2A22' },
+  thumb: { width: 120, aspectRatio: 1.1, overflow: 'hidden', borderRadius: 10, backgroundColor: '#1C1C1C' },
   thumbImage: { width: '100%', height: '100%' },
   body: { flex: 1, minWidth: 0, gap: 3, justifyContent: 'center' },
-  title: { color: '#F1F5F1', fontSize: 15, fontWeight: '800', marginBottom: 2 },
-  small: { color: '#A6B1A8', fontSize: 12, lineHeight: 18 },
-  price: { color: '#D5FF66', fontSize: 14, fontWeight: '800', marginTop: 2 },
-  gone: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: '#3B493F' },
-  goneText: { color: '#A6B1A8', fontSize: 13 },
-  goneAction: { color: '#FF8C79', fontSize: 13, fontWeight: '700' },
-  empty: { padding: 20, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', gap: 6 },
-  emptyTitle: { color: '#F1F5F1', fontSize: 15, fontWeight: '800' },
-  cta: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, marginTop: 8, borderRadius: 10, backgroundColor: '#D5FF66' },
-  ctaText: { color: '#17210D', fontSize: 13, fontWeight: '800' },
+  title: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold', marginBottom: 2 },
+  small: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  price: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold', marginTop: 2 },
+  gone: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: '#333333' },
+  goneText: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular' },
+  goneAction: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_700Bold' },
+  empty: { padding: 20, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', gap: 6 },
+  emptyTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold' },
+  cta: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, marginTop: 8, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  ctaText: { color: '#000000', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
 });
