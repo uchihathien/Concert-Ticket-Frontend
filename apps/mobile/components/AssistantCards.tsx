@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/lib/api';
+import { formatVnd } from '@nexaticket/ui/format';
 
 /**
  * Thẻ hành động trong màn Trợ lý — cùng bốn loại với khung chat web (`SupportChat`): chip lựa chọn,
@@ -117,7 +118,7 @@ export function ProposalCardView({
     <View style={styles.card}>
       <Text style={styles.cardTitle}>ĐỀ XUẤT ĐẶT VÉ</Text>
       <Text style={styles.cardBody}>{card.summary}</Text>
-      <Text style={styles.total}>Tạm tính {formatPrice(card.totalVnd)}</Text>
+      <Text style={styles.total}>Tạm tính {formatVnd(card.totalVnd)}</Text>
 
       {state === 'expired' ? (
         <Text style={styles.cardNote}>Đề xuất đã hết hạn — bạn hỏi lại trợ lý nhé.</Text>
@@ -212,7 +213,7 @@ export function PaymentCardView({
           {line.quantity} × {line.zoneName}
         </Text>
       ))}
-      <Text style={styles.total}>{formatPrice(order?.totalVnd ?? card.totalVnd)}</Text>
+      <Text style={styles.total}>{formatVnd(order?.totalVnd ?? card.totalVnd)}</Text>
 
       {paid ? (
         <>
@@ -267,7 +268,7 @@ function PrimaryButton({ label, onPress, loading = false, disabled = false }: { 
       onPress={onPress}
       style={({ pressed }) => [styles.primary, (disabled || loading) && styles.disabled, pressed && styles.pressed]}
     >
-      {loading ? <ActivityIndicator color="#17210D" /> : <Text style={styles.primaryText}>{label}</Text>}
+      {loading ? <ActivityIndicator color="#000000" /> : <Text style={styles.primaryText}>{label}</Text>}
     </Pressable>
   );
 }
@@ -281,7 +282,7 @@ function SecondaryButton({ label, onPress, loading = false, disabled = false }: 
       onPress={onPress}
       style={({ pressed }) => [styles.secondary, (disabled || loading) && styles.disabled, pressed && styles.pressed]}
     >
-      {loading ? <ActivityIndicator color="#D5FF66" /> : <Text style={styles.secondaryText}>{label}</Text>}
+      {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.secondaryText}>{label}</Text>}
     </Pressable>
   );
 }
@@ -318,37 +319,34 @@ function formatMmSs(total: number) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function formatPrice(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(value)}đ`;
-}
 
 function formatDateTime(value: string) {
   return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value));
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 9, padding: 15, borderRadius: 13, borderWidth: 1, borderColor: '#D5FF66', backgroundColor: '#19221B' },
-  cardPaid: { borderColor: '#5BD69A', backgroundColor: '#17291F' },
-  cardClosed: { borderColor: '#3B493F', opacity: 0.85 },
-  cardTitle: { color: '#A6B1A8', fontSize: 11, fontWeight: '900', letterSpacing: 1 },
-  cardBody: { color: '#F1F5F1', fontSize: 15, fontWeight: '700', lineHeight: 21 },
-  cardMeta: { color: '#A6B1A8', fontSize: 12 },
-  cardNote: { color: '#C4CEC5', fontSize: 13, lineHeight: 19 },
-  cardError: { color: '#FF8C79', fontSize: 13, lineHeight: 19 },
-  total: { color: '#D5FF66', fontSize: 16, fontWeight: '900' },
-  paidText: { color: '#5BD69A', fontSize: 14, fontWeight: '800' },
-  timer: { color: '#D5FF66', fontSize: 13, fontWeight: '800' },
+  card: { gap: 9, padding: 15, borderRadius: 13, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#141414' },
+  cardPaid: { borderColor: '#4ADE80', backgroundColor: '#17291F' },
+  cardClosed: { borderColor: '#333333', opacity: 0.85 },
+  cardTitle: { color: '#999999', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 1 },
+  cardBody: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_700Bold', lineHeight: 21 },
+  cardMeta: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular' },
+  cardNote: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
+  cardError: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
+  total: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_900Black' },
+  paidText: { color: '#4ADE80', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
+  timer: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
   timerWarn: { color: '#FFB86B' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#1F2A22' },
-  chipPressed: { borderColor: '#D5FF66' },
-  chipLabel: { color: '#F1F5F1', fontSize: 14, fontWeight: '800' },
-  chipHint: { color: '#A6B1A8', fontSize: 11, marginTop: 2 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#333333', backgroundColor: '#1C1C1C' },
+  chipPressed: { borderColor: '#FFFFFF' },
+  chipLabel: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
+  chipHint: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 2 },
   row: { flexDirection: 'row', gap: 8 },
-  primary: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#D5FF66' },
-  primaryText: { color: '#17210D', fontSize: 14, fontWeight: '900' },
-  secondary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#3B493F' },
-  secondaryText: { color: '#D5FF66', fontSize: 13, fontWeight: '800' },
+  primary: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFFFFF' },
+  primaryText: { color: '#000000', fontSize: 14, fontFamily: 'Inter_900Black' },
+  secondary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#333333' },
+  secondaryText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
 });

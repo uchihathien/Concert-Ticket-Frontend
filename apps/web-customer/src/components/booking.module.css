@@ -245,10 +245,16 @@
   font-weight: 700;
 }
 
+/* Khối tên + dòng phụ phải co được, nếu không tên hạng vé dài đẩy giá ra khỏi thẻ. */
+.zoneHead > div {
+  min-width: 0;
+}
+
 .zoneMeta {
   margin: 2px 0 0;
   font-size: 13px;
   color: var(--nt-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .zonePrice {
@@ -813,4 +819,56 @@
 .swatch[data-variant='map'][data-state='taken'] {
   background: var(--nt-seat-sold);
   border-color: transparent;
+}
+
+/* Mã khuyến mãi ------------------------------------------------------------ */
+
+.promo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nt-space-2);
+}
+
+.promoForm {
+  display: flex;
+  gap: var(--nt-space-2);
+  min-width: 0;
+}
+
+.promoInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-md, 8px);
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.promoInput:focus-visible {
+  outline: 2px solid var(--nt-focus, var(--nt-primary));
+  outline-offset: 1px;
+}
+
+.promoApplied {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  font-size: 14px;
+}
+
+.promoApplied > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.promoDiscount {
+  color: var(--nt-success-text, #15803d);
+  font-weight: 600;
+  white-space: nowrap;
 }

@@ -73,7 +73,8 @@ export interface ApiResponse<T> {
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 export class ApiClient {
-  private readonly baseUrl: string;
+  /** Gốc API đã bỏ dấu `/` cuối — để suy ra gốc WebSocket cùng máy (xem `realtimeUrlFromApi`). */
+  readonly baseUrl: string;
   private readonly getAccessToken: ApiClientOptions['getAccessToken'];
   private readonly fetchImpl: typeof globalThis.fetch | undefined;
   private readonly timeoutMs: number;

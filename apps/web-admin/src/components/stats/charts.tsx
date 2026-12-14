@@ -32,7 +32,7 @@ const GRID = 'var(--nt-border)';
 const PRIMARY = 'var(--nt-primary)';
 
 /** Bảng màu cho các lớp chồng. Đủ khác nhau trên nền tối, và không trùng màu trạng thái đỏ/vàng. */
-export const SERIES_COLORS = ['#d5ff66', '#5dd39e', '#6bb8ff', '#c79bff', '#ffb86b', '#ff8fb1', '#8fe3e0', '#b8c27a'];
+export const SERIES_COLORS = ['#ffffff', '#4ade80', '#6bb8ff', '#c79bff', '#ffb86b', '#ff8fb1', '#8fe3e0', '#b8c27a'];
 
 const AXIS = { stroke: GRID, tick: { fill: MUTED, fontSize: 12 }, tickLine: false } as const;
 

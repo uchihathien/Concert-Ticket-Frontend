@@ -39,7 +39,7 @@ export default function AccountScreen() {
             {signedIn && initials ? (
               <Text style={styles.avatarText}>{initials}</Text>
             ) : (
-              <SymbolView name={{ ios: 'person.fill', android: 'person', web: 'person' }} tintColor="#D5FF66" size={26} />
+              <SymbolView name={{ ios: 'person.fill', android: 'person', web: 'person' }} tintColor="#FFFFFF" size={26} />
             )}
           </View>
           <View style={styles.identityText}>
@@ -114,39 +114,39 @@ function MenuRow({ icon, title, detail, href, last = false }: { icon: SymbolView
       style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && styles.rowPressed]}
     >
       <View style={styles.rowIcon}>
-        <SymbolView name={icon} tintColor="#D5FF66" size={18} />
+        <SymbolView name={icon} tintColor="#FFFFFF" size={18} />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowDetail}>{detail}</Text>
       </View>
-      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor="#6F7B72" size={16} />
+      <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor="#737373" size={16} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40 },
-  eyebrow: { color: '#D5FF66', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
-  title: { color: '#F1F5F1', fontSize: 28, fontWeight: '800', marginTop: 8 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  avatar: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28, backgroundColor: '#1F2A22', borderWidth: 1, borderColor: '#3B493F' },
-  avatarText: { color: '#D5FF66', fontSize: 19, fontWeight: '800' },
+  eyebrow: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_800ExtraBold', letterSpacing: 1.2 },
+  title: { color: '#FFFFFF', fontSize: 28, fontFamily: 'Inter_800ExtraBold', marginTop: 8 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  avatar: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28, backgroundColor: '#1C1C1C', borderWidth: 1, borderColor: '#333333' },
+  avatarText: { color: '#FFFFFF', fontSize: 19, fontFamily: 'Inter_800ExtraBold' },
   identityText: { flex: 1, minWidth: 0 },
-  name: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
-  email: { color: '#A6B1A8', fontSize: 13, marginTop: 4 },
-  primaryButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 14, borderRadius: 10, backgroundColor: '#D5FF66' },
-  primaryText: { color: '#17210D', fontSize: 15, fontWeight: '800' },
-  menu: { marginTop: 18, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', overflow: 'hidden' },
+  name: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  email: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', marginTop: 4 },
+  primaryButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 14, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  primaryText: { color: '#000000', fontSize: 15, fontFamily: 'Inter_800ExtraBold' },
+  menu: { marginTop: 18, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: '#344238' },
-  rowPressed: { backgroundColor: '#1F2A22' },
-  rowIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#1F2A22' },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: '#262626' },
+  rowPressed: { backgroundColor: '#1C1C1C' },
+  rowIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#1C1C1C' },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { color: '#F1F5F1', fontSize: 15, fontWeight: '700' },
-  rowDetail: { color: '#A6B1A8', fontSize: 12, marginTop: 2 },
-  signOut: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 18, borderRadius: 10, borderWidth: 1, borderColor: '#3B493F' },
-  signOutText: { color: '#FF8C79', fontSize: 14, fontWeight: '700' },
+  rowTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_700Bold' },
+  rowDetail: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  signOut: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 18, borderRadius: 10, borderWidth: 1, borderColor: '#333333' },
+  signOutText: { color: '#FF8A80', fontSize: 14, fontFamily: 'Inter_700Bold' },
   pressed: { opacity: 0.8 },
 });

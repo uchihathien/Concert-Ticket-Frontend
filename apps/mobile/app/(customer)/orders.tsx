@@ -1,7 +1,9 @@
-import { listMyOrders, type Order, type OrderStatus } from '@nexaticket/ts-sdk';
+import { ApiError, cancelOrder, listMyOrders, type Order, type OrderStatus } from '@nexaticket/ts-sdk';
+import { errorMessage } from '@nexaticket/ui/errors';
+import { formatVnd } from '@nexaticket/ui/format';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { api } from '@/lib/api';
@@ -11,12 +13,12 @@ import { formatSessionTime, loadSessionIndex, type SessionIndex } from '@/lib/se
 type Filter = 'paid' | 'all';
 
 const STATUS: Record<OrderStatus, { label: string; color: string; background: string }> = {
-  PAID: { label: 'Đã thanh toán', color: '#5DD39E', background: 'rgba(93,211,158,0.14)' },
+  PAID: { label: 'Đã thanh toán', color: '#4ADE80', background: 'rgba(74,222,128,0.14)' },
   AWAITING_PAYMENT: { label: 'Chờ thanh toán', color: '#E0A33E', background: 'rgba(224,163,62,0.14)' },
-  EXPIRED: { label: 'Quá hạn', color: '#A6B1A8', background: 'rgba(166,177,168,0.12)' },
-  CANCELLED: { label: 'Đã huỷ', color: '#A6B1A8', background: 'rgba(166,177,168,0.12)' },
+  EXPIRED: { label: 'Quá hạn', color: '#999999', background: 'rgba(153,153,153,0.12)' },
+  CANCELLED: { label: 'Đã huỷ', color: '#999999', background: 'rgba(153,153,153,0.12)' },
   REFUNDED: { label: 'Đã hoàn tiền', color: '#8AB4F8', background: 'rgba(138,180,248,0.14)' },
-  MANUAL_REVIEW: { label: 'Đang xử lý', color: '#FF8C79', background: 'rgba(255,140,121,0.14)' },
+  MANUAL_REVIEW: { label: 'Đang xử lý', color: '#FF8A80', background: 'rgba(255,140,121,0.14)' },
 };
 
 /**
@@ -78,13 +80,13 @@ export default function OrdersScreen() {
       {!signedIn ? (
         <Empty title="Cần đăng nhập" detail="Đăng nhập để xem đơn hàng của bạn." />
       ) : orders === null ? (
-        <View style={styles.center}><ActivityIndicator color="#D5FF66" /></View>
+        <View style={styles.center}><ActivityIndicator color="#FFFFFF" /></View>
       ) : (
         <FlatList
           data={visible}
           keyExtractor={(order) => order.id}
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={refreshing} tintColor="#D5FF66" colors={['#D5FF66']} onRefresh={() => { setRefreshing(true); void load(true).finally(() => setRefreshing(false)); }} />}
+          refreshControl={<RefreshControl refreshing={refreshing} tintColor="#FFFFFF" colors={['#FFFFFF']} onRefresh={() => { setRefreshing(true); void load(true).finally(() => setRefreshing(false)); }} />}
           ListHeaderComponent={
             <View style={styles.filters}>
               <Chip label={`Đã thanh toán · ${paidCount}`} active={filter === 'paid'} onPress={() => setFilter('paid')} />
@@ -101,16 +103,35 @@ export default function OrdersScreen() {
               />
             )
           }
-          renderItem={({ item }) => <OrderCard order={item} info={index[item.eventSessionId]} />}
+          renderItem={({ item }) => <OrderCard order={item} info={index[item.eventSessionId]} onCancelled={() => void load()} />}
         />
       )}
     </SafeAreaView>
   );
 }
 
-function OrderCard({ order, info }: { order: Order; info: SessionIndex[string] | undefined }) {
+function OrderCard({ order, info, onCancelled }: { order: Order; info: SessionIndex[string] | undefined; onCancelled: () => void }) {
   const status = STATUS[order.status] ?? STATUS.EXPIRED;
   const tickets = order.items.length;
+  const [cancelling, setCancelling] = useState(false);
+
+  function confirmCancel() {
+    Alert.alert('Huỷ đơn hàng?', `Đơn ${order.orderNumber} sẽ bị huỷ và ghế được trả lại.`, [
+      { text: 'Giữ đơn', style: 'cancel' },
+      {
+        text: 'Huỷ đơn',
+        style: 'destructive',
+        onPress: () => {
+          setCancelling(true);
+          cancelOrder(api, order.id)
+            .then(onCancelled)
+            .catch((error: unknown) => Alert.alert('Chưa huỷ được đơn', error instanceof ApiError ? errorMessage(error) : 'Vui lòng thử lại.'))
+            .finally(() => setCancelling(false));
+        },
+      },
+    ]);
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -133,8 +154,18 @@ function OrderCard({ order, info }: { order: Order; info: SessionIndex[string] |
             {tickets} vé{order.paidAt ? ` · trả lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.paidAt))}` : ''}
           </Text>
         </View>
-        <Text style={styles.total}>{new Intl.NumberFormat('vi-VN').format(order.totalVnd)}đ</Text>
+        <Text style={styles.total}>{formatVnd(order.totalVnd)}</Text>
       </View>
+      {order.status === 'AWAITING_PAYMENT' ? (
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/checkout/[orderId]', params: { orderId: order.id, orderNumber: order.orderNumber } })} style={styles.payButton}>
+            <Text style={styles.payText}>Thanh toán</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={cancelling} onPress={confirmCancel} style={styles.cancelButton}>
+            <Text style={styles.cancelText}>{cancelling ? 'Đang huỷ…' : 'Huỷ đơn'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -157,25 +188,30 @@ function Empty({ title, detail }: { title: string; detail: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
   filters: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  chip: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: '#344238' },
-  chipActive: { backgroundColor: '#D5FF66', borderColor: '#D5FF66' },
-  chipText: { color: '#C4CEC5', fontSize: 13, fontWeight: '700' },
-  chipTextActive: { color: '#17210D' },
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  cardPressed: { backgroundColor: '#1F2A22' },
+  chip: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: '#262626' },
+  chipActive: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  chipText: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_700Bold' },
+  chipTextActive: { color: '#000000' },
+  card: { padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  cardPressed: { backgroundColor: '#1C1C1C' },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  event: { flex: 1, color: '#F1F5F1', fontSize: 16, fontWeight: '800' },
-  status: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, fontSize: 12, fontWeight: '700' },
-  meta: { color: '#A6B1A8', fontSize: 13, marginTop: 6 },
-  divider: { height: 1, backgroundColor: '#344238', marginVertical: 12 },
+  event: { flex: 1, color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_800ExtraBold' },
+  status: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, fontSize: 12, fontFamily: 'Inter_700Bold' },
+  meta: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', marginTop: 6 },
+  divider: { height: 1, backgroundColor: '#262626', marginVertical: 12 },
   cardBottom: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  orderNo: { color: '#F1F5F1', fontSize: 13, fontWeight: '700', fontFamily: 'Menlo' },
-  small: { color: '#A6B1A8', fontSize: 12, marginTop: 3, lineHeight: 18 },
-  total: { color: '#D5FF66', fontSize: 17, fontWeight: '800' },
-  empty: { padding: 20, borderRadius: 14, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', gap: 4 },
-  emptyTitle: { color: '#F1F5F1', fontSize: 15, fontWeight: '800' },
+  orderNo: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', fontFamily: 'Menlo' },
+  small: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 3, lineHeight: 18 },
+  total: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  payButton: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFFFFF' },
+  payText: { color: '#000000', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
+  cancelButton: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#262626' },
+  cancelText: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_700Bold' },
+  empty: { padding: 20, borderRadius: 14, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', gap: 4 },
+  emptyTitle: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold' },
 });

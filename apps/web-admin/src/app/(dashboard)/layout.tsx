@@ -9,6 +9,7 @@ import {
   ScrollText,
   Settings,
   TicketCheck,
+  TicketPercent,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         { href: '/overview', label: 'Tổng quan', icon: <LayoutDashboard size={18} /> },
         { href: '/tickets', label: 'Vé đã bán', icon: <TicketCheck size={18} /> },
         { href: '/sales', label: 'Doanh thu', icon: <BarChart3 size={18} /> },
+        { href: '/promotions', label: 'Khuyến mãi', icon: <TicketPercent size={18} /> },
         { href: '/checkins', label: 'Soát vé', icon: <DoorOpen size={18} /> },
         { href: '/customers', label: 'Khách hàng', icon: <UserRound size={18} /> },
         { href: '/venues', label: 'Địa điểm', icon: <MapPin size={18} /> },

@@ -1,5 +1,9 @@
 # NexaTicket Mobile Customer
 
+> **⚠️ ĐÃ NGỪNG PHÁT TRIỂN (deprecated).** App khách hàng thật là [`apps/mobile`](../mobile) — bản mà
+> `start-mobile.sh` chạy, có đủ khuyến mãi, VietQR, huỷ đơn, sơ đồ ghế realtime và bộ lọc giống web.
+> Thư mục này chỉ giữ lại để tham khảo lịch sử; đừng sửa tính năng ở đây.
+
 Native iOS and Android customer app built with Expo Router. It lives beside `web-customer` and
 uses the same API gateway and shared TypeScript SDK.
 

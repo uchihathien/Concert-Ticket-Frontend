@@ -69,6 +69,11 @@ export const queryKeys = {
     // Không mang organizationId: mặt bằng công khai tra theo slug và ai cũng thấy cùng một bản.
     publicFloorPlan: (slug: string) => ['catalog', 'public', 'events', slug, 'floor-plan'] as const,
   },
+  promotions: {
+    list: (organizationId: string) =>
+      ['catalog', 'organizations', organizationId, 'promotions'] as const,
+    usage: (organizationId: string) => ['stats', organizationId, 'orders', 'promotions'] as const,
+  },
   inventory: {
     seatMap: (eventSessionId: string) =>
       ['inventory', 'sessions', eventSessionId, 'seats'] as const,
@@ -116,7 +121,8 @@ export const queryKeys = {
       ['stats', organizationId, 'orders', 'heatmap', params] as const,
     salesDistribution: (organizationId: string, params: object) =>
       ['stats', organizationId, 'orders', 'distribution', params] as const,
-    orders: (organizationId: string, params: object) => ['stats', organizationId, 'orders', 'list', params] as const,
+    orders: (organizationId: string, params: object) =>
+      ['stats', organizationId, 'orders', 'list', params] as const,
     sessions: (organizationId: string) => ['stats', organizationId, 'catalog', 'sessions'] as const,
     gateActivity: (organizationId: string, params: object) =>
       ['stats', organizationId, 'checkins', 'activity', params] as const,
@@ -126,8 +132,10 @@ export const queryKeys = {
       ['stats', organizationId, 'orders', 'customers', params] as const,
     noShows: (organizationId: string, sessionIds: string[]) =>
       ['stats', organizationId, 'checkins', 'no-shows', sessionIds] as const,
-    inventoryStock: (organizationId: string) => ['stats', organizationId, 'inventory', 'stock'] as const,
-    gatePresence: (organizationId: string) => ['stats', organizationId, 'checkins', 'presence'] as const,
+    inventoryStock: (organizationId: string) =>
+      ['stats', organizationId, 'inventory', 'stock'] as const,
+    gatePresence: (organizationId: string) =>
+      ['stats', organizationId, 'checkins', 'presence'] as const,
   },
   ledger: {
     trialBalance: () => ['ledger', 'trial-balance'] as const,

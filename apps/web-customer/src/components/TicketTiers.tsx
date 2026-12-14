@@ -2,6 +2,7 @@ import type { PublicTier } from '@nexaticket/ts-sdk';
 import { formatVnd } from '@nexaticket/ui';
 import type { CSSProperties } from 'react';
 import styles from './ticket-tiers.module.css';
+import { tierLabel } from '@nexaticket/ui';
 
 /** Từ ngần này hạng vé trở lên thì danh sách chia cột và gập lại được. */
 const COMPACT_FROM = 5;
@@ -78,7 +79,7 @@ export function TicketTiers({ tiers, defaultOpen = true }: TicketTiersProps) {
                 không khớp nhau. Tên hạng vé xuống dòng phụ, và chỉ hiện khi khác tên khu. */}
             <span className={styles.name}>{labelOf(tier)}</span>
             {tier.zoneName && tier.zoneName !== tier.name ? (
-              <span className={styles.zone}>Hạng {tier.name}</span>
+              <span className={styles.zone}>{tierLabel(tier.name)}</span>
             ) : null}
           </span>
           <span className={styles.price}>{formatVnd(tier.priceVnd)}</span>
