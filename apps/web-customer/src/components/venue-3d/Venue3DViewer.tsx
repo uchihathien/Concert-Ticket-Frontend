@@ -117,8 +117,8 @@ export function Venue3DViewer({
 
       <p className={styles.hint}>
         {selectedZone
-          ? 'Kéo để nhìn quanh · cuộn để phóng to như ống nhòm'
-          : 'Bấm vào một khu để ngồi thử · kéo để xoay sân · cuộn để lại gần'}
+          ? 'Kéo để nhìn quanh · Ctrl (⌘) + cuộn để phóng như ống nhòm'
+          : 'Bấm vào một khu để ngồi thử · kéo để xoay sân · Ctrl (⌘) + cuộn để lại gần'}
       </p>
     </div>
   );

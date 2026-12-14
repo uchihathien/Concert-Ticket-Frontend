@@ -17,19 +17,16 @@ import type {
 /**
  * Hạn riêng của một lượt chat, ms.
  *
- * Bằng đúng ngân sách mà backend tự khai cho một lượt: 60s (nhúng) + `max-tool-iterations` × hạn
- * của nhà cung cấp mô hình = 60 + 4×120 = 540s — xem `spring.mvc.async.request-timeout` ở
- * `ai-chatbox-service/application.yml`.
+ * Bằng đúng hạn async mà backend khai cho `POST /v1/chat/agent/support`:
+ * `spring.mvc.async.request-timeout` = 720s trong `ai-chatbox-service/application.yml` (ngân sách xấu nhất
+ * 60s chờ hàng đợi + 60s nhúng + 4 vòng × (120s mô hình + 20s tool) = 680s, cộng biên).
  *
- * Bằng chứ không ngắn hơn, vì hai bên cắt cho ra hai thứ khác nhau. Hạn của backend nổ trước thì
- * người dùng nhận 503 "trợ lý đang bận" — nói đúng chuyện và có thể thử lại. Trình duyệt cắt
- * trước thì chỉ còn "Máy chủ phản hồi quá lâu", trong khi lượt chat vẫn đang chạy ở phía sau và
- * vẫn chiếm suất đồng thời của chính người ấy.
- *
- * Không ngắn hơn nữa cũng không dài hơn: 15 giây mặc định của client là lý do khung chat từng
- * không gửi được câu nào khi mô hình chạy tại chỗ trên CPU (đo thật: 114 giây một lượt).
+ * Bản trước để 540s theo một công thức cũ đã đổi; trình duyệt vì vậy cắt TRƯỚC backend, khách nhận "Máy chủ
+ * phản hồi quá lâu" trong khi lượt chat vẫn chạy ở phía sau và vẫn chiếm suất đồng thời của chính người ấy.
+ * Bằng chứ không ngắn hơn: hạn của backend nổ trước thì người dùng nhận 503 "trợ lý đang bận" — nói đúng
+ * chuyện và có thể thử lại. Đổi hạn ở backend thì đổi cả ở đây.
  */
-const CHAT_TURN_TIMEOUT_MS = 540_000;
+const CHAT_TURN_TIMEOUT_MS = 720_000;
 
 /**
  * @param idempotencyKey khoá của một *ý định hỏi*, không phải của một request. Mạng rớt sau khi

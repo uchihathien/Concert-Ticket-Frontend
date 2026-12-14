@@ -69,10 +69,11 @@ describe('TicketTiers', () => {
     expect(summary).not.toHaveTextContent('–');
   });
 
-  it('tên khu chỉ hiện khi nó khác tên hạng vé', () => {
+  it('tên khu là dòng chính (khớp sơ đồ); tên hạng vé là dòng phụ, chỉ khi khác tên khu', () => {
     render(<TicketTiers tiers={STADIUM} />);
 
-    expect(screen.getByText('Đứng sát sân khấu')).toBeInTheDocument();
+    expect(screen.getByText('Đứng sát sân khấu')).toHaveClass(/name/);
+    expect(screen.getByText('Hạng Ultimate VIP')).toBeInTheDocument();
     // "Premium" có tên khu trùng tên hạng vé: chỉ được xuất hiện một lần.
     expect(screen.getAllByText('Premium')).toHaveLength(1);
   });
@@ -80,7 +81,7 @@ describe('TicketTiers', () => {
   it('vạch mức giá đậm nhất ở hạng đắt nhất, nhạt nhất ở hạng rẻ nhất, cùng giá thì cùng độ đậm', () => {
     render(<TicketTiers tiers={[...STADIUM, tier('CAT 5 góc khuất', 1_000_000)]} />);
 
-    expect(weightOf('Ultimate VIP')).toBe(1);
+    expect(weightOf('Đứng sát sân khấu')).toBe(1);
     expect(weightOf('CAT 5')).toBeCloseTo(0.25, 5);
     expect(weightOf('CAT 5 góc khuất')).toBe(weightOf('CAT 5'));
     expect(weightOf('Premium')).toBeGreaterThan(weightOf('CAT 3'));
@@ -90,5 +91,23 @@ describe('TicketTiers', () => {
     const { container } = render(<TicketTiers tiers={[]} />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('xếp như sơ đồ: đắt trước, cùng giá thì theo tên khu', () => {
+    render(
+      <TicketTiers
+        tiers={[
+          tier('FELLOW-D2', 1_200_000, 'Khu C'),
+          tier('FRIEND-B1', 1_800_000, 'Khu B'),
+          tier('FELLOW-C3', 1_200_000, 'Khu D'),
+          tier('FRIEND-B0', 1_800_000, 'Khu A'),
+        ]}
+      />,
+    );
+
+    const names = screen
+      .getAllByRole('listitem')
+      .map((li) => li.firstChild!.firstChild!.textContent);
+    expect(names).toEqual(['Khu A', 'Khu B', 'Khu C', 'Khu D']);
   });
 });

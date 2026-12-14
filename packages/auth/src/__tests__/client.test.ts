@@ -74,6 +74,54 @@ describe('access token phía client', () => {
     off();
   });
 
+  it('204 (khách chưa đăng nhập) trả null mà không báo phiên hết hạn', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 204 }));
+    const listener = vi.fn();
+    const off = onSessionExpired(listener);
+
+    expect(await getAccessToken()).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+
+    off();
+  });
+
+  it('204 khi tab đang cầm token (đăng xuất ở tab khác) thì báo phiên hết hạn', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(tokenResponse('at-1', 10_000))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchImpl);
+    const listener = vi.fn();
+    const off = onSessionExpired(listener);
+
+    expect(await getAccessToken()).toBe('at-1');
+    expect(await getAccessToken()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    off();
+  });
+
+  it('clearAccessToken báo cho mọi nơi đang nghe thay đổi phiên', async () => {
+    const { renderHook, waitFor, act } = await import('@testing-library/react');
+    const { useSessionState, clearAccessToken: clear } = await import('../client');
+    const fetchImpl = vi
+      .fn()
+      // Hai hook cùng lúc khởi động gộp thành MỘT request (inFlight).
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValue(tokenResponse('at-9', 300_000));
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const a = renderHook(() => useSessionState());
+    const b = renderHook(() => useSessionState());
+    await waitFor(() => expect(a.result.current.state).toBe('anonymous'));
+    await waitFor(() => expect(b.result.current.state).toBe('anonymous'));
+
+    // Popup đăng nhập xong: chỉ MỘT nơi gọi clearAccessToken, cả hai đều phải đổi.
+    act(() => clear());
+    await waitFor(() => expect(a.result.current.state).toBe('authenticated'));
+    await waitFor(() => expect(b.result.current.state).toBe('authenticated'));
+  });
+
   it('mất mạng thì giữ token đang có thay vì đá người dùng ra', async () => {
     const fetchImpl = vi
       .fn()

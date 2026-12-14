@@ -46,7 +46,10 @@ function mount(replies: unknown[]) {
       };
     }
     if (call.method === 'GET' && call.path === '/v1/chat/agent/sessions/cs1/messages') {
-      return { status: 200, body: { sessionId: 'cs1', handoff: null, messages: [], action: current } };
+      return {
+        status: 200,
+        body: { sessionId: 'cs1', handoff: null, messages: [], action: current },
+      };
     }
     throw new Error(`Không có route giả cho ${call.method} ${call.path}`);
   });
@@ -68,7 +71,9 @@ describe('SupportChat — đặt vé bằng chip', () => {
   it('bấm chip gửi đúng value của chip, không sửa chữ', async () => {
     const { calls } = mount([chips, proposal]);
 
-    fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'cho mình 2 vé đêm nhạc Trịnh' } });
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), {
+      target: { value: 'cho mình 2 vé đêm nhạc Trịnh' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 
     const vip = await screen.findByRole('button', { name: /VIP.*còn 12 chỗ/ });
@@ -81,12 +86,110 @@ describe('SupportChat — đặt vé bằng chip', () => {
   it('thẻ đề xuất có nút Đổi lựa chọn gửi câu đổi lựa chọn', async () => {
     const { calls } = mount([proposal, chips]);
 
-    fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'đặt 2 vé VIP đêm nhạc Trịnh' } });
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), {
+      target: { value: 'đặt 2 vé VIP đêm nhạc Trịnh' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Đổi lựa chọn' }));
 
     await waitFor(() => expect(asked(calls)).toContain('Đổi lựa chọn'));
     expect(await screen.findByText('Bạn chọn hạng vé nào?')).toBeInTheDocument();
+  });
+});
+
+describe('SupportChat — hiển thị lượt chat', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it('câu vừa gửi hiện ngay trong lúc chờ trợ lý trả lời', async () => {
+    renderWithApi(<SupportChat />, (call: FakeCall) => {
+      if (call.method === 'POST' && call.path === '/v1/chat/agent/support') {
+        return {
+          status: 200,
+          body: { sessionId: 'cs1', answer: 'ok', toolsUsed: [], action: null },
+        };
+      }
+      return { status: 200, body: { sessionId: 'cs1', handoff: null, messages: [], action: null } };
+    });
+
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), {
+      target: { value: 'BIGBANG diễn ngày nào?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    expect(screen.getByText('BIGBANG diễn ngày nào?')).toBeTruthy();
+    expect((screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('Enter lúc bộ gõ tiếng Việt đang soạn từ cuối: gửi đủ câu và ô nhập trống hẳn', async () => {
+    const { calls } = renderWithApi(<SupportChat />, (call: FakeCall) =>
+      call.method === 'POST'
+        ? { status: 200, body: { sessionId: 'cs1', answer: 'ok', toolsUsed: [], action: null } }
+        : { status: 200, body: { sessionId: 'cs1', handoff: null, messages: [], action: null } },
+    );
+    const box = screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement;
+
+    fireEvent.compositionStart(box);
+    fireEvent.change(box, { target: { value: 'tìm sự kiện âm nhac' } });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true, keyCode: 229 });
+    // Chưa gửi khi từ cuối còn đang soạn.
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+
+    // Bộ gõ chốt từ cuối ("nhac" → "nhạc") rồi mới kết thúc soạn.
+    fireEvent.change(box, { target: { value: 'tìm sự kiện âm nhạc' } });
+    fireEvent.compositionEnd(box);
+
+    await waitFor(() =>
+      expect(
+        calls
+          .filter((c) => c.method === 'POST')
+          .map((c) => (c.body as { message: string }).message),
+      ).toEqual(['tìm sự kiện âm nhạc']),
+    );
+    expect(box.value).toBe('');
+  });
+
+  it('gửi câu hỏi thì khung chat cuộn xuống ngay, không đợi trợ lý trả lời', async () => {
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    renderWithApi(<SupportChat />, (call: FakeCall) =>
+      call.method === 'POST'
+        ? // Trợ lý không trả lời được: số tin trong lịch sử không đổi, chỉ có bong bóng câu hỏi
+          // vừa gửi hiện ra — đúng chỗ code cũ bỏ sót, nó chỉ cuộn khi lịch sử đổi.
+          { status: 503, body: { code: 'UNAVAILABLE', message: 'tạm lỗi' } }
+        : { status: 200, body: { sessionId: 'cs1', handoff: null, messages: [], action: null } },
+    );
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    scrollTo.mockClear();
+
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'còn vé không?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+  });
+
+  it('chữ đậm markdown hiện thành chữ đậm, không còn dấu sao', async () => {
+    window.sessionStorage.setItem('nexaticket.support.session', 'cs1');
+    renderWithApi(<SupportChat />, () => ({
+      status: 200,
+      body: {
+        sessionId: 'cs1',
+        handoff: null,
+        action: null,
+        messages: [
+          {
+            role: 'ASSISTANT',
+            content: '**Đêm nhạc Trịnh** — vé từ 380.000đ',
+            at: '2026-12-13T02:00:00Z',
+          },
+        ],
+      },
+    }));
+
+    const strong = await screen.findByText('Đêm nhạc Trịnh');
+    expect(strong.tagName).toBe('STRONG');
+    expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 });

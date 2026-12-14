@@ -459,7 +459,7 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
           </>
         }
       >
-        <form id="create-event" action={submit} className="grid gap-4">
+        <form id="create-event" action={submit} className="grid grid-cols-1 gap-4">
           <Input name="title" label="Tên sự kiện" required maxLength={200} />
           <Select
             name="venueId"

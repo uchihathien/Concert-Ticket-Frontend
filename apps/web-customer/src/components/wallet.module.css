@@ -310,6 +310,8 @@
 
 .filters {
   display: flex;
+  /* Là ô của lưới `.list`: thiếu dòng này thì ô nở theo nội dung và cả trang tràn ngang. */
+  min-width: 0;
   align-items: center;
   gap: var(--nt-space-3);
   flex-wrap: wrap;
@@ -322,6 +324,12 @@
  */
 .segmented {
   display: inline-flex;
+  /* Màn hẹp (điện thoại): nhóm nút dài hơn màn hình thì cuộn ngang bên trong nhóm, không đẩy cả
+     trang tràn ngang. */
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 4px;
   background: var(--nt-surface);
   border-radius: 100px;

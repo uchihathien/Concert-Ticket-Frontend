@@ -15,10 +15,10 @@ import {
   type ChoicesCard as ChoicesCardData,
   type PaymentCard as PaymentCardData,
 } from '@nexaticket/ts-sdk';
-import { Button, Skeleton, cx, formatTime, formatVnd, useToast } from '@nexaticket/ui';
+import { Button, cx, formatTime, formatVnd, useToast } from '@nexaticket/ui';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import type { AskSupportContext } from '@/lib/ask-support';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { withEventMention, type AskSupportContext } from '@/lib/ask-support';
 import { PaymentCard } from './PaymentCard';
 import styles from './support-chat.module.css';
 
@@ -55,20 +55,70 @@ import styles from './support-chat.module.css';
  * một cuộc hỏi đáp hỗ trợ. Dùng `localStorage` thì một máy dùng chung sẽ mở lại hội thoại của
  * người trước.
  */
-export function SupportChat({ eventContext = null }: { eventContext?: AskSupportContext | null } = {}) {
+export function SupportChat({
+  eventContext = null,
+}: { eventContext?: AskSupportContext | null } = {}) {
   const { state } = useSessionState();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  /**
+   * Bộ gõ tiếng Việt (Telex/VNI) giữ từ cuối ở trạng thái "đang soạn". Enter lúc đó mà gửi và xoá ô
+   * ngay thì bộ gõ chốt từ ấy SAU khi ô đã trống — chữ cuối nằm lại trong ô dù tin đã đi. Nên Enter
+   * giữa lúc soạn chỉ đánh dấu, đợi `compositionend` rồi mới gửi, với ô đã chứa đủ chữ.
+   */
+  const composing = useRef(false);
+  const enterWhileComposing = useRef(false);
+  const [sendQueued, setSendQueued] = useState(false);
+  /** `send` của lượt render mới nhất — effect bên dưới phải đứng trước mọi `return` sớm. */
+  const sendLatest = useRef<() => void>(() => {});
+  // Gửi sau `compositionend`: chạy ở lượt render kế tiếp, khi `draft` đã có từ bộ gõ vừa chốt.
+  useEffect(() => {
+    if (!sendQueued) return;
+    setSendQueued(false);
+    sendLatest.current();
+  }, [sendQueued]);
   /** Thẻ của lượt gần nhất; `null` nghĩa là lượt vừa rồi không có thẻ và thẻ cũ phải biến mất. */
   const [activeCard, setActiveCard] = useState<ActionCard | null>(null);
   /** Thẻ khách vừa huỷ hoặc đã xong; bản còn trong cache hội thoại không được hiện lại. */
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const toast = useToast();
 
-  const thread = useChatThread(sessionId);
+  // Chỉ tải lịch sử khi đã đăng nhập: phiên cũ còn trong sessionStorage mà tải lúc chưa có token là
+  // một 401, và 401 đánh dấu CẢ trang là "phiên hết hạn".
+  const thread = useChatThread(state === 'authenticated' ? sessionId : null);
   const ask = useAskSupport();
   const requestHuman = useRequestHumanAgent();
-  const listRef = useRef<HTMLOListElement>(null);
+  /**
+   * Cuộn xuống tin mới nhất. Không có bước này thì câu trả lời vừa tới nằm ngoài tầm nhìn và khách
+   * tưởng không có gì xảy ra.
+   *
+   * Theo dõi chính DOM của danh sách chứ không theo dõi state: tin mới đến từ nhiều nguồn (câu khách
+   * vừa gửi hiện ngay, bong bóng "đang soạn", lịch sử nạp lại, thẻ đặt vé), và trước đây effect chỉ
+   * bám vào số tin trong lịch sử — gửi câu mới thì hai bong bóng mới hiện ra mà khung không cuộn.
+   * MutationObserver bắt mục mới; ResizeObserver bắt mục đổi chiều cao sau khi hiện (thẻ thanh
+   * toán: khung xương → mã QR). Ref callback có hàm dọn (React 19) nên gắn/gỡ đúng lúc <ol> mount.
+   */
+  const listRef = useCallback((list: HTMLOListElement | null) => {
+    if (!list) return;
+    const toBottom = () => list.scrollTo({ top: list.scrollHeight });
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(toBottom);
+    const watchItems = () => {
+      if (!resize) return;
+      resize.disconnect();
+      for (const item of list.children) resize.observe(item);
+    };
+    const added = new MutationObserver(() => {
+      watchItems();
+      toBottom();
+    });
+    added.observe(list, { childList: true });
+    watchItems();
+    toBottom();
+    return () => {
+      added.disconnect();
+      resize?.disconnect();
+    };
+  }, []);
   const waited = useElapsedSeconds(ask.isPending);
   const threadCard = thread.data?.action ?? null;
   const shownCard =
@@ -96,9 +146,31 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
    */
   const [needsLogin, setNeedsLogin] = useState(false);
 
+  /**
+   * Câu khách vừa gửi, hiện ngay trong lúc chờ trả lời.
+   *
+   * Tin nhắn trong hội thoại chỉ có sau khi server trả lời xong và hội thoại được tải lại — với mô hình
+   * chạy tại chỗ là 30–60 giây. Trước đây suốt khoảng ấy ô nhập đã trống mà câu hỏi không hiện ở đâu cả,
+   * khách tưởng tin nhắn bị mất và gõ lại. Bong bóng này biến mất khi hội thoại tải lại có câu thật.
+   */
+  const [optimistic, setOptimistic] = useState<{ text: string; at: string } | null>(null);
+  useEffect(() => {
+    if (!ask.isPending) setOptimistic(null);
+    // Chỉ xoá khi hội thoại đã tải lại sau lượt gửi — xoá ngay lúc nhận phản hồi thì câu hỏi chớp tắt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cố ý chỉ theo nhịp làm mới hội thoại
+  }, [threadUpdatedAt]);
+
+  /** Trang để quay về sau khi đăng nhập lại: chính trang đang mở khung chat (vd. trang sự kiện). */
+  const [returnTo, setReturnTo] = useState('/support');
+  useEffect(() => {
+    setReturnTo(window.location.pathname + window.location.search);
+  }, []);
+  const loginHref = `/login?returnUrl=${encodeURIComponent(returnTo)}`;
+
   // Mở từ nút "Hỏi trợ lý về sự kiện này": điền sẵn tên sự kiện để khách chỉ việc gõ tiếp câu hỏi.
   useEffect(() => {
-    if (eventContext) setDraft(`Về sự kiện "${eventContext.eventTitle}": `);
+    if (eventContext && eventContext.source !== 'page')
+      setDraft(`Về sự kiện "${eventContext.eventTitle}": `);
   }, [eventContext]);
 
   // Khôi phục phiên sau khi chuyển trang. Đọc trong effect chứ không lúc khởi tạo state:
@@ -108,21 +180,6 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
     if (saved) setSessionId(saved);
   }, []);
 
-  // Cuộn xuống tin mới nhất (hoặc thẻ mới nhất). Không có bước này thì câu trả lời vừa tới nằm
-  // ngoài tầm nhìn và khách tưởng không có gì xảy ra.
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const toBottom = () => list.scrollTo({ top: list.scrollHeight });
-    toBottom();
-    // Thẻ thanh toán đổi chiều cao SAU khi nạp đơn (khung xương → mã QR): cuộn lần đầu xong thì thẻ
-    // mới cao thêm và nửa dưới nằm ngoài tầm nhìn. Theo dõi kích thước từng mục để cuộn theo.
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(toBottom);
-    for (const item of list.children) observer.observe(item);
-    return () => observer.disconnect();
-  }, [thread.data?.messages.length, shownCard]);
-
   if (state !== 'authenticated') {
     return (
       <div className={styles.gate}>
@@ -130,7 +187,7 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
           Trò chuyện với bộ phận hỗ trợ cần đăng nhập — trợ lý tra được đơn hàng của chính bạn, nên
           nó phải biết chắc bạn là ai.
         </p>
-        <Link className={styles.gateLink} href="/login?returnUrl=%2Fsupport">
+        <Link className={styles.gateLink} href={loginHref}>
           Đăng nhập để bắt đầu
         </Link>
       </div>
@@ -153,14 +210,17 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
    */
   async function send(text?: string) {
     const fromButton = text !== undefined;
-    const message = (text ?? draft).trim();
-    if (!message || ask.isPending) return;
+    const typed = (text ?? draft).trim();
+    // Câu khách tự gõ (không phải giá trị của nút) mà chưa nhắc sự kiện đang xem thì gắn tên vào.
+    const message = fromButton ? typed : withEventMention(typed, eventContext);
+    if (!typed || ask.isPending) return;
 
     const key =
       pendingKey.current?.message === message ? pendingKey.current.key : newIdempotencyKey();
     pendingKey.current = { message, key };
 
     if (!fromButton) setDraft('');
+    setOptimistic({ text: message, at: new Date().toISOString() });
     try {
       const reply = await ask.mutateAsync({
         sessionId: sessionId ?? undefined,
@@ -181,7 +241,8 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
     } catch (error) {
       // Trả lại chữ đã gõ: bắt khách gõ lại một câu dài vì mạng chập là cách chắc chắn làm họ bỏ
       // cuộc giữa chừng. `pendingKey` cố ý KHÔNG xoá — lần gửi lại phải mang đúng khoá ấy.
-      if (!fromButton) setDraft(message);
+      setOptimistic(null);
+      if (!fromButton) setDraft(typed);
       if (error instanceof ApiError && error.status === 401) {
         setNeedsLogin(true);
         return;
@@ -189,6 +250,8 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
       toast.showError(error instanceof ApiError ? error : null);
     }
   }
+
+  sendLatest.current = () => void send();
 
   return (
     <div className={styles.chat}>
@@ -210,10 +273,24 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
               <time dateTime={message.at}>{formatTime(message.at)}</time>
             </span>
             <p className={styles.body}>
-              {message.role === 'USER' ? message.content : <WithTicketLinks text={message.content} />}
+              {message.role === 'USER' ? (
+                message.content
+              ) : (
+                <WithTicketLinks text={message.content} />
+              )}
             </p>
           </li>
         ))}
+
+        {optimistic ? (
+          <li className={cx(styles.message, styles.fromUser)}>
+            <span className={styles.who}>
+              Bạn
+              <time dateTime={optimistic.at}>{formatTime(optimistic.at)}</time>
+            </span>
+            <p className={styles.body}>{optimistic.text}</p>
+          </li>
+        ) : null}
 
         {ask.isPending ? (
           <li className={cx(styles.message, styles.fromBot)} aria-live="polite">
@@ -228,14 +305,26 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
                 {waited}s
               </span>
             </span>
-            <Skeleton lines={2} />
+            {/*
+              Ba chấm nhấp nháy thay cho khung xương: khung xương xám trên nền tối gần như vô hình,
+              bong bóng trông như một hộp trống bị lỗi suốt lúc chờ.
+            */}
+            <span className={styles.typing} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
           </li>
         ) : null}
 
         {shownCard && sessionId ? (
           <li className={cx(styles.message, styles.fromBot, styles.cardItem)}>
             {shownCard.kind === 'CHOICES' ? (
-              <ChoicesCard card={shownCard} busy={ask.isPending} onChoose={(value) => void send(value)} />
+              <ChoicesCard
+                card={shownCard}
+                busy={ask.isPending}
+                onChoose={(value) => void send(value)}
+              />
             ) : shownCard.kind === 'BOOKING_PROPOSAL' ? (
               <ProposalCard
                 key={shownCard.id}
@@ -269,10 +358,10 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
             <div className={styles.card} role="status">
               <p className={styles.cardTitle}>Cần đăng nhập lại</p>
               <p className={styles.cardMeta}>
-                Phiên đăng nhập của bạn đã hết hạn. Đăng nhập lại để mình tiếp tục giữ chỗ và tra đơn cho bạn —
-                câu bạn vừa gõ vẫn còn trong ô nhập.
+                Phiên đăng nhập của bạn đã hết hạn. Đăng nhập lại để mình tiếp tục giữ chỗ và tra
+                đơn cho bạn — câu bạn vừa gõ vẫn còn trong ô nhập.
               </p>
-              <Link className={styles.gateLink} href="/login?returnUrl=%2Fsupport">
+              <Link className={styles.gateLink} href={loginHref}>
                 Đăng nhập
               </Link>
             </div>
@@ -324,11 +413,25 @@ export function SupportChat({ eventContext = null }: { eventContext?: AskSupport
           value={draft}
           placeholder={waitingForHuman ? 'Nhắn cho nhân viên hỗ trợ…' : 'Nhập câu hỏi của bạn…'}
           onChange={(event) => setDraft(event.target.value)}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+            if (enterWhileComposing.current) {
+              enterWhileComposing.current = false;
+              setSendQueued(true);
+            }
+          }}
           onKeyDown={(event) => {
             // Enter gửi, Shift+Enter xuống dòng — quy ước quen của mọi khung chat. Thiếu nó thì
             // người dùng phải rời bàn phím để bấm nút sau mỗi câu.
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
+              if (composing.current || event.nativeEvent.isComposing) {
+                enterWhileComposing.current = true;
+                return;
+              }
               void send();
             }
           }}
@@ -430,7 +533,13 @@ function ProposalCard({
           // Bấm hai lần, hoặc một tab khác đã bấm: đơn đã có, hiện lại thẻ thanh toán từ meta.
           const action = error.meta?.action as PaymentCardData | undefined;
           const order = error.meta?.order as
-            | { orderId: string; orderNumber: string; totalVnd: number; checkoutUrl?: string | null; paymentExpiresAt?: string | null }
+            | {
+                orderId: string;
+                orderNumber: string;
+                totalVnd: number;
+                checkoutUrl?: string | null;
+                paymentExpiresAt?: string | null;
+              }
             | undefined;
           if (action?.kind === 'PAYMENT') {
             onResolved(action);
@@ -455,7 +564,10 @@ function ProposalCard({
           return;
         case 'BOOKING_REJECTED':
           // Server đã huỷ đề xuất: nút Đồng ý không còn ý nghĩa, chỉ còn cách hỏi lại trợ lý.
-          setState({ kind: 'rejected', detail: error.detail ?? 'Không giữ được chỗ cho đề xuất này.' });
+          setState({
+            kind: 'rejected',
+            detail: error.detail ?? 'Không giữ được chỗ cho đề xuất này.',
+          });
           return;
         default:
           setState({ kind: 'open' });
@@ -514,13 +626,22 @@ function ProposalCard({
             Bấm <strong>Đồng ý</strong> để mình giữ chỗ.
           </p>
           <div className={styles.cardActions}>
-            <Button onClick={() => void onConfirm()} loading={state.kind === 'confirming'} disabled={locked}>
+            <Button
+              onClick={() => void onConfirm()}
+              loading={state.kind === 'confirming'}
+              disabled={locked}
+            >
               Đồng ý
             </Button>
             <Button variant="secondary" onClick={() => onSend(CHANGE_SELECTION)} disabled={locked}>
               Đổi lựa chọn
             </Button>
-            <Button variant="secondary" onClick={() => void onCancel()} loading={cancel.isPending} disabled={locked}>
+            <Button
+              variant="secondary"
+              onClick={() => void onCancel()}
+              loading={cancel.isPending}
+              disabled={locked}
+            >
               Huỷ
             </Button>
           </div>
@@ -633,6 +754,37 @@ const EVENT_PATH = /\/events\/([a-z0-9-]+)(?![\w-])/g;
  * <p>Backend là nơi gắn đường dẫn ấy vào (xem `SupportAgentPrompts.withTicketLinks`), nên mọi slug
  * xuất hiện ở đây đều đến từ catalog — không phải slug mô hình tự dựng, loại dẫn tới trang 404.
  */
+/**
+ * Chữ đậm kiểu markdown (`**…**`) thành `<strong>`.
+ *
+ * Mô hình và cả câu hệ thống ("bấm **Đồng ý**") viết chữ đậm bằng markdown; bong bóng chat hiện chữ thô
+ * nên khách thấy nguyên các dấu sao. Chỉ nhận đúng cặp `**` trên cùng một dòng — không dựng HTML từ chữ
+ * của mô hình, nên không mở đường cho nội dung lạ.
+ */
+const BOLD = /\*\*([^*\n]+?)\*\*/g;
+
+function WithBold({ text }: { text: string }) {
+  const out: Array<string | { bold: string }> = [];
+  let cursor = 0;
+  for (const match of text.matchAll(BOLD)) {
+    const inner = match[1];
+    if (!inner) continue;
+    const at = match.index ?? 0;
+    if (at > cursor) out.push(text.slice(cursor, at));
+    out.push({ bold: inner });
+    cursor = at + match[0].length;
+  }
+  if (out.length === 0) return <>{text}</>;
+  if (cursor < text.length) out.push(text.slice(cursor));
+  return (
+    <>
+      {out.map((part, index) =>
+        typeof part === 'string' ? part : <strong key={`b-${index}`}>{part.bold}</strong>,
+      )}
+    </>
+  );
+}
+
 function WithTicketLinks({ text }: { text: string }) {
   const parts: Array<string | { slug: string }> = [];
   let cursor = 0;
@@ -653,16 +805,20 @@ function WithTicketLinks({ text }: { text: string }) {
   // Không có đường dẫn nào: trả lại đúng chuỗi gốc, không bọc thêm thẻ nào. Phần lớn tin nhắn rơi
   // vào nhánh này — câu trả lời về chính sách không có sự kiện nào để dẫn tới.
   if (parts.length === 1 && typeof parts[0] === 'string') {
-    return <>{text}</>;
+    return <WithBold text={text} />;
   }
 
   return (
     <>
       {parts.map((part, index) =>
         typeof part === 'string' ? (
-          part
+          <WithBold key={`t-${index}`} text={part} />
         ) : (
-          <Link key={`${part.slug}-${index}`} href={`/events/${part.slug}`} className={styles.ticketLink}>
+          <Link
+            key={`${part.slug}-${index}`}
+            href={`/events/${part.slug}`}
+            className={styles.ticketLink}
+          >
             Chọn chỗ và mua vé
           </Link>
         ),
