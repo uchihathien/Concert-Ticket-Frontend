@@ -406,7 +406,7 @@ function MembersContent({ organization }: { organization: OrganizationSummary })
           </>
         }
       >
-        <form id="invite-member" action={submitInvite} className="grid gap-4">
+        <form id="invite-member" action={submitInvite} className="grid grid-cols-1 gap-4">
           <Input name="email" type="email" label="Email" required />
           <Select name="role" label="Vai trò" required options={INVITE_ROLE_OPTIONS} />
           <p className="m-0 text-[13px] text-muted">
@@ -431,7 +431,7 @@ function MembersContent({ organization }: { organization: OrganizationSummary })
           </>
         }
       >
-        <form id="change-role" action={submitRole} className="grid gap-4">
+        <form id="change-role" action={submitRole} className="grid grid-cols-1 gap-4">
           <p className="m-0 text-muted">{editing?.email ?? editing?.userId}</p>
           <Select
             name="role"
@@ -582,7 +582,7 @@ function AddMemberModal({
         </>
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {

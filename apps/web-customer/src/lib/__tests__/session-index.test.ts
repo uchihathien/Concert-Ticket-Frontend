@@ -50,6 +50,44 @@ const detail = (slug: string, sessionIds: string[]) => ({
 });
 
 describe('loadSessionIndex', () => {
+  it('đọc hết mọi trang — suất của sự kiện ngoài trang đầu vẫn tra ra', async () => {
+    const pages: string[] = [];
+    server.use(
+      http.get(`${API}/v1/events`, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'));
+        pages.push(String(page));
+        const items =
+          page === 0 ? Array.from({ length: 60 }, (_, i) => card(`p${i}`)) : [card('cuoi')];
+        return HttpResponse.json({ items, total: 61, page, size: 60, cities: [] });
+      }),
+      http.get(`${API}/v1/events/:slug`, ({ params }) =>
+        HttpResponse.json(detail(String(params.slug), [`s-${String(params.slug)}`])),
+      ),
+    );
+    const { loadSessionIndex } = await import('../session-index');
+    const index = await loadSessionIndex();
+    expect(pages).toEqual(['0', '1']);
+    expect(index['s-cuoi']?.slug).toBe('cuoi');
+    expect(Object.keys(index)).toHaveLength(61);
+  });
+
+  it('findSession có slug thì chỉ hỏi đúng sự kiện đó, không đọc cả catalog', async () => {
+    let listed = false;
+    server.use(
+      http.get(`${API}/v1/events`, () => {
+        listed = true;
+        return HttpResponse.json({ items: [], total: 0, page: 0, size: 60, cities: [] });
+      }),
+      http.get(`${API}/v1/events/a`, () => HttpResponse.json(detail('a', ['s1']))),
+    );
+    const { findSession } = await import('../session-index');
+    expect((await findSession('s1', 'a'))?.eventTitle).toBe('Sự kiện a');
+    expect(listed).toBe(false);
+    // Slug không chứa suất này thì lùi về bảng tra đầy đủ.
+    expect(await findSession('khong-co', 'a')).toBeUndefined();
+    expect(listed).toBe(true);
+  });
+
   it('tra ngược mỗi suất về sự kiện của nó; một trang chi tiết hỏng không kéo theo các trang khác', async () => {
     let listQuery = '';
     server.use(
@@ -74,7 +112,7 @@ describe('loadSessionIndex', () => {
     const index = await loadSessionIndex();
 
     // Backend kẹp `size` ở 60 — xin nhiều hơn là xin thừa.
-    expect(listQuery).toBe('?size=60');
+    expect(listQuery).toBe('?page=0&size=60');
     expect(Object.keys(index).sort()).toEqual(['s1', 's2', 's3']);
     expect(index.s1).toMatchObject({ slug: 'a', eventTitle: 'Sự kiện a', city: 'Hà Nội' });
     expect(index.s3?.slug).toBe('c');
@@ -93,7 +131,13 @@ describe('loadCities', () => {
     server.use(
       http.get(`${API}/v1/events`, ({ request }) => {
         size = new URL(request.url).searchParams.get('size');
-        return HttpResponse.json({ items: [], total: 0, page: 0, size: 1, cities: ['Hà Nội', 'Huế'] });
+        return HttpResponse.json({
+          items: [],
+          total: 0,
+          page: 0,
+          size: 1,
+          cities: ['Hà Nội', 'Huế'],
+        });
       }),
     );
     const { loadCities } = await import('../server-api');

@@ -103,8 +103,8 @@ describe('SeatPicker', () => {
 
     const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(names).toEqual(['Khu A', 'Khu B', 'Vé đứng']);
-    expect(within(zone('Khu A')).getByText('Còn 2 ghế')).toBeInTheDocument();
-    expect(within(zone('Khu B')).getByText('Còn 1 ghế')).toBeInTheDocument();
+    expect(within(zone('Khu A')).getByText(/Còn 2 ghế/)).toBeInTheDocument();
+    expect(within(zone('Khu B')).getByText(/Còn 1 ghế/)).toBeInTheDocument();
     expect(within(zone('Vé đứng')).getByText(/Còn 5 chỗ · khu đứng, không đánh số/)).toBeInTheDocument();
     expect(screen.getByText(/Bạn còn mua được 3 vé cho suất này \(đã mua 1\)/)).toBeInTheDocument();
   });

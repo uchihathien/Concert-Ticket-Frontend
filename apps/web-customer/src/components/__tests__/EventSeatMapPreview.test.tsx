@@ -110,8 +110,42 @@ describe('EventSeatMapPreview', () => {
       'true',
     );
     expect(screen.queryByTestId('viewer-3d')).not.toBeInTheDocument();
-    // Ở sơ đồ tĩnh bảng giá chỉ để đọc, không có dòng nào bấm được.
-    expect(screen.queryByRole('button', { name: /Khu GA/ })).not.toBeInTheDocument();
+  });
+
+  it('sơ đồ tĩnh: bấm một khu ở bảng giá là chọn khu đó và hiện nút vào thẳng trang chọn chỗ', async () => {
+    const user = userEvent.setup();
+    renderPreview();
+
+    const row = await screen.findByRole('button', { name: /Khu GA/ });
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: /Chọn vé/ })).toHaveAttribute(
+      'href',
+      '/booking/s1?event=su-kien-thu&zone=GA',
+    );
+
+    // Bấm lại là bỏ chọn.
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('link', { name: /Chọn vé/ })).not.toBeInTheDocument();
+  });
+
+  it('toàn vé đứng thì không vẽ sơ đồ tự dựng, chỉ còn bảng giá và vẫn chọn được hạng vé', async () => {
+    const user = userEvent.setup();
+    renderPreview({
+      floorPlan: {
+        ...FLOOR_PLAN,
+        zones: [zone('GA', 'STANDING', -3, 20), zone('CAT1', 'STANDING', 21, 40)],
+      },
+    });
+
+    const row = await screen.findByRole('button', { name: /Khu GA/ });
+    expect(screen.queryByRole('group', { name: /Sơ đồ khán phòng/ })).not.toBeInTheDocument();
+    await user.click(row);
+    expect(screen.getByRole('link', { name: /Chọn vé/ })).toHaveAttribute(
+      'href',
+      '/booking/s1?event=su-kien-thu&zone=GA',
+    );
   });
 
   it('bấm "Góc nhìn 3D" mở mô hình ở toàn cảnh; bấm một khu trong bảng giá là ngồi vào khu đó', async () => {

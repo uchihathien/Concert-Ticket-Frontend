@@ -74,7 +74,7 @@ export default function AcceptInvitationForm({
       />
 
       <Panel>
-        <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-4">
           {authenticated && email ? (
             <p className="m-0 text-[13px] text-muted">
               Đang đăng nhập bằng <strong>{email}</strong>. Email này phải trùng với email nhận lời mời.

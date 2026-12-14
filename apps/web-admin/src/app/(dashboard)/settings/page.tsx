@@ -193,7 +193,7 @@ function LimitsForm({
   return (
     <Panel>
       <form
-        className="grid gap-4"
+        className="grid grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (invalid) return;

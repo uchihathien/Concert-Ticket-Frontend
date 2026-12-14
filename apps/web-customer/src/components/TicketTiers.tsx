@@ -7,7 +7,7 @@ import styles from './ticket-tiers.module.css';
 const COMPACT_FROM = 5;
 
 export interface TicketTiersProps {
-  /** Hạng vé của MỘT suất diễn, theo thứ tự ban tổ chức đã xếp. */
+  /** Hạng vé của MỘT suất diễn. Hiển thị theo giá giảm dần, cùng giá thì theo tên khu. */
   tiers: PublicTier[];
   /**
    * Danh sách dài có mở sẵn không. Trang sự kiện mở suất đầu và gập các suất sau: hai suất của
@@ -42,6 +42,11 @@ export interface TicketTiersProps {
  * Không gắn nhãn "vé đứng / vé ngồi": API công khai không trả loại vé của hạng vé, và đoán từ tên
  * là in ra một điều hệ thống không biết chắc.
  */
+/** Tên hiển thị chính của một hạng vé: tên khu nó bán, thiếu thì tên hạng. */
+function labelOf(tier: PublicTier): string {
+  return tier.zoneName || tier.name;
+}
+
 export function TicketTiers({ tiers, defaultOpen = true }: TicketTiersProps) {
   if (tiers.length === 0) return null;
 
@@ -52,20 +57,28 @@ export function TicketTiers({ tiers, defaultOpen = true }: TicketTiersProps) {
   const weightOf = (priceVnd: number) =>
     levels.length < 2 ? 1 : 1 - (levels.indexOf(priceVnd) / (levels.length - 1)) * 0.75;
 
+  // Cùng thứ tự với sơ đồ và trang chọn chỗ: đắt trước, cùng giá thì theo tên khu (Khu A, Khu B…).
+  // Trước đây giữ thứ tự nguồn, nên khu gần sân khấu có khi đứng cuối bảng.
+  const ordered = [...tiers].sort(
+    (a, b) =>
+      b.priceVnd - a.priceVnd || labelOf(a).localeCompare(labelOf(b), 'vi', { numeric: true }),
+  );
+
   const list = (
     <ul className={compact ? styles.grid : styles.rows}>
-      {tiers.map((tier) => (
+      {ordered.map((tier) => (
         <li
           key={tier.id}
           className={styles.tier}
           style={{ '--tier-weight': weightOf(tier.priceVnd) } as CSSProperties}
         >
           <span className={styles.text}>
-            <span className={styles.name}>{tier.name}</span>
-            {/* Nhiều sự kiện đặt tên hạng vé đúng bằng tên khu ("Khu chính" · "Khu chính"): khi đó
-                dòng phụ chỉ lặp lại dòng chính. Chỉ hiện khi nó thêm được thông tin. */}
+            {/* Tên KHU làm dòng chính — đúng chữ in trên sơ đồ và ở trang chọn chỗ. Trước đây dòng
+                chính là tên hạng vé ("FELLOW-D2") còn sơ đồ ghi "Khu C", khách tưởng hai thứ
+                không khớp nhau. Tên hạng vé xuống dòng phụ, và chỉ hiện khi khác tên khu. */}
+            <span className={styles.name}>{labelOf(tier)}</span>
             {tier.zoneName && tier.zoneName !== tier.name ? (
-              <span className={styles.zone}>{tier.zoneName}</span>
+              <span className={styles.zone}>Hạng {tier.name}</span>
             ) : null}
           </span>
           <span className={styles.price}>{formatVnd(tier.priceVnd)}</span>

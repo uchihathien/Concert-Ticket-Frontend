@@ -198,7 +198,7 @@ function TicketsBody({ organization }: { organization: OrganizationSummary }) {
         }
       />
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <StatsFilterBar
           organizationId={organization.id}
           filters={filters}

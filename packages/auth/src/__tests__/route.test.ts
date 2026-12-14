@@ -31,10 +31,10 @@ describe('GET /api/auth/token', () => {
     expect(response.headers.get('Cache-Control')).toContain('no-store');
   });
 
-  it('chưa đăng nhập: 401 UNAUTHENTICATED', async () => {
+  it('chưa đăng nhập: 204, không phải lỗi', async () => {
     const response = await routeFor({ status: 'anonymous' })(request);
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: 'UNAUTHENTICATED' });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
   });
 
   it('phiên hết hạn: 401 SESSION_EXPIRED, và xoá cookie của ĐÚNG app', async () => {
