@@ -29,9 +29,11 @@ export default createAuthMiddleware(nexaAuthEdge, {
   signInPath: '/login',
 });
 
+/**
+ * Middleware chỉ chạy trên các khu vực cần đăng nhập. Trước đây nó chạy trên MỌI đường dẫn trừ
+ * danh sách công khai, nên một link gõ sai (`/khong-ton-tai`) bị đá sang trang đăng nhập thay vì
+ * trang 404. Thêm khu vực riêng tư mới thì thêm vào đây.
+ */
 export const config = {
-  // Bỏ qua tài nguyên tĩnh và chính các route của Auth.js.
-  matcher: [
-    '/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)',
-  ],
+  matcher: ['/account/:path*', '/booking/:path*', '/me/:path*', '/orders/:path*'],
 };

@@ -79,6 +79,9 @@
   /* Bộ lọc là thanh công cụ của bảng ngay bên dưới, không phải một khối nội dung: không bóng, để
      mắt không coi nó ngang hàng với dữ liệu. */
   box-shadow: none;
+  /* Thường là ô của một lưới (`grid gap-4`): thiếu dòng này thì ô nở theo nội dung, và trên điện
+     thoại cả trang "Vé đã bán" tràn ngang ~680px. */
+  min-width: 0;
 }
 
 /* Flex thay vì grid: số ô lọc mỗi trang mỗi khác (2 tới 6), và grid `auto-fit` từng đẩy nút "Xoá

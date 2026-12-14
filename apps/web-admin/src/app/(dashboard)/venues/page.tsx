@@ -116,7 +116,7 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
           action={<Button onClick={() => setVenueFormOpen(true)}>Thêm địa điểm</Button>}
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <FilterBar
             count={`${formatNumber(visibleVenues.length)} / ${formatNumber(
               (venues.data ?? []).length,
@@ -218,7 +218,7 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
           </>
         }
       >
-        <form id="create-venue" action={submitVenue} className="grid gap-4">
+        <form id="create-venue" action={submitVenue} className="grid grid-cols-1 gap-4">
           <Input name="name" label="Tên địa điểm" required maxLength={200} />
           <Input name="city" label="Tỉnh/Thành phố" required maxLength={100} />
           <Input name="address" label="Địa chỉ" />
@@ -321,7 +321,7 @@ function ZoneDialog({
         </>
       }
     >
-      <form id="create-zone" action={submit} className="grid gap-4">
+      <form id="create-zone" action={submit} className="grid grid-cols-1 gap-4">
         <Input name="zoneCode" label="Mã khu" required maxLength={16} hint="Ví dụ: A, B, FLOOR." />
         <Input name="name" label="Tên khu" required maxLength={100} />
         <Select

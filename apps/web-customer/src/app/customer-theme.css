@@ -56,3 +56,11 @@
 
   color-scheme: dark;
 }
+
+/*
+ * Header công khai dính trên đỉnh (cao khoảng 110px, hai tầng). Không chừa khoảng này thì mọi lần
+ * nhảy tới neo — "Mua vé ngay" → #thong-tin-ve — đặt tiêu đề mục ngay dưới header và bị che mất.
+ */
+html {
+  scroll-padding-top: 124px;
+}

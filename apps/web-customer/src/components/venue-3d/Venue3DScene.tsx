@@ -625,6 +625,10 @@ function CameraRig({
       element.style.cursor = 'grab';
     };
     const onWheel = (event: WheelEvent) => {
+      // Lăn chuột thường là để cuộn trang. Chỉ phóng khi giữ Ctrl/⌘ hoặc chụm hai ngón trên
+      // trackpad (trình duyệt gửi kèm ctrlKey) — như sơ đồ 2D. Trước đây khung này nuốt mọi cú lăn:
+      // khách cuộn ngang qua là kẹt, và mô hình phóng to thu nhỏ ngoài ý muốn.
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const state = control.current;
       if (seated) state.fov = clamp(state.fov + event.deltaY * 0.03, 24, 75);

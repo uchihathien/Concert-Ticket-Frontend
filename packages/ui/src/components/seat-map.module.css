@@ -16,7 +16,9 @@
   display: block;
   width: 100%;
   height: clamp(320px, 60vh, 640px);
-  touch-action: none;
+  /* pan-y: vuốt dọc trên điện thoại vẫn CUỘN TRANG — sơ đồ cao 60vh mà nuốt hết cử chỉ thì khách
+     kẹt lại trong nó. Kéo ngang vẫn di chuyển sơ đồ; phóng bằng nút +/−. */
+  touch-action: pan-y;
   cursor: grab;
   user-select: none;
 }
@@ -91,6 +93,8 @@
   fill: var(--nt-text);
   font-size: 2px;
   font-weight: 600;
+  /* Trang khách đặt giãn chữ âm cho cả trang; ở cỡ chữ nhỏ trong khu, chữ dính vào nhau. */
+  letter-spacing: normal;
   text-anchor: middle;
   dominant-baseline: middle;
 }

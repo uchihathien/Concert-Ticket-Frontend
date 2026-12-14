@@ -9,7 +9,7 @@ import {
   type FloorPlanSeat,
   type FloorPlanZone,
 } from '@nexaticket/ts-sdk/floor-plan';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../cx';
 import styles from './seat-map.module.css';
 
@@ -44,6 +44,13 @@ export interface SeatMapCanvasProps {
   className?: string;
   /** Nhãn cho trình đọc màn hình; bản đồ là hình, nên nó phải tự mô tả được. */
   label?: string;
+  /** Dòng thứ hai dưới tên khu, ví dụ giá "từ 350.000đ". Thiếu thì khách phải dò sang bảng bên cạnh. */
+  zoneCaptions?: ReadonlyMap<string, string>;
+  /**
+   * Bấm (hoặc Enter) vào một khu là CHỌN khu đó, thay vì mở ra xem từng ghế. Trang sự kiện và
+   * trang đặt chỗ dùng nó: khách bấm thẳng lên sơ đồ để chọn khu muốn mua.
+   */
+  onSelectZone?: (zoneCode: string) => void;
 }
 
 /** Bán kính ghế, đơn vị mặt bằng. 0,38 để hai ghế cạnh nhau còn một khe nhìn thấy được. */
@@ -87,13 +94,19 @@ export function SeatMapCanvas({
   onToggleSeat,
   availableByZone,
   highlightedZones,
-  hint = 'Chọn một khu để xem từng ghế',
+  hint,
   className,
   label,
+  zoneCaptions,
+  onSelectZone,
 }: SeatMapCanvasProps) {
+  const hintText =
+    hint ?? (onSelectZone ? 'Bấm vào một khu để chọn' : 'Chọn một khu để xem từng ghế');
   const [focusedZone, setFocusedZone] = useState<string | null>(null);
   const [view, setView] = useState<Rect | null>(null);
   const dragRef = useRef<{ x: number; y: number; view: Rect } | null>(null);
+  /** Cú bấm vừa rồi thật ra là một cú kéo: đừng coi nó là chọn khu. */
+  const draggedRef = useRef(false);
 
   /**
    * Con trỏ bàn phím: mã khu khi đang xem toàn cảnh, mã chỗ khi đã mở một khu.
@@ -218,6 +231,10 @@ export function SeatMapCanvas({
   // Một handler cho cả sơ đồ. Đích của sự kiện tự nói nó là ghế nào hay khu nào.
   const handleClick = useCallback(
     (event: React.MouseEvent<SVGSVGElement>) => {
+      if (draggedRef.current) {
+        draggedRef.current = false;
+        return;
+      }
       const target = event.target as SVGElement;
       const seatCode = target.dataset?.seatCode;
       if (seatCode) {
@@ -226,11 +243,15 @@ export function SeatMapCanvas({
       }
       const zoneCode = target.dataset?.zoneCode;
       const zone = zoneCode ? zonesByCode.get(zoneCode) : undefined;
+      if (zone && onSelectZone) {
+        onSelectZone(zone.zoneCode);
+        return;
+      }
       if (zone && zone.kind === 'SEATED' && zone.zoneCode !== focusedZone) {
         openZone(zone);
       }
     },
-    [onToggleSeat, seatMarks, zonesByCode, focusedZone, openZone],
+    [onToggleSeat, seatMarks, zonesByCode, focusedZone, openZone, onSelectZone],
   );
 
   /**
@@ -240,9 +261,14 @@ export function SeatMapCanvas({
    * mỗi nấc lăn chuột.
    */
   const handleWheel = useCallback(
-    (event: React.WheelEvent<SVGSVGElement>) => {
+    (event: WheelEvent) => {
       const svg = svgRef.current;
       if (!svg) return;
+      // Lăn chuột thường là để CUỘN TRANG. Trước đây mọi cú lăn đi ngang qua sơ đồ đều phóng nó —
+      // khách cuộn trang thì sơ đồ phóng to thu nhỏ loạn xạ. Chỉ phóng khi giữ Ctrl/⌘, hoặc khi
+      // chụm hai ngón trên trackpad (trình duyệt gửi kèm ctrlKey).
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
       const box = svg.getBoundingClientRect();
       const factor = event.deltaY > 0 ? 1.15 : 1 / 1.15;
 
@@ -265,13 +291,22 @@ export function SeatMapCanvas({
     [fullView],
   );
 
+  // Gắn trực tiếp, KHÔNG qua `onWheel` của React: React đăng ký wheel ở chế độ passive, nên
+  // `preventDefault` không chặn được trình duyệt phóng cả trang khi khách giữ Ctrl.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    svg.addEventListener('wheel', handleWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', handleWheel);
+  }, [handleWheel]);
+
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<SVGSVGElement>) => {
       dragRef.current = { x: event.clientX, y: event.clientY, view: current };
-      // Bắt con trỏ để cú kéo không đứt khi chuột đi ra ngoài khung sơ đồ. Không phải môi trường
-      // nào cũng có API này (jsdom không có), và mất nó chỉ làm cú kéo kém mượt — không đáng để
-      // cả sơ đồ ném lỗi.
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      draggedRef.current = false;
+      // KHÔNG bắt con trỏ ở đây. Khung đã bắt con trỏ thì trình duyệt gán cú bấm cho chính khung
+      // chứ không cho khu dưới chuột, nên bấm vào khu chẳng chọn được gì. Chỉ bắt khi đã thật sự
+      // kéo (xem handlePointerMove).
     },
     [current],
   );
@@ -284,6 +319,15 @@ export function SeatMapCanvas({
     const box = svg.getBoundingClientRect();
     // Đổi khoảng dịch của con trỏ (pixel) sang đơn vị mặt bằng: cùng một cú kéo phải dịch sơ đồ
     // đúng bằng nhau ở mọi mức phóng.
+    if (
+      !draggedRef.current &&
+      Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 5
+    ) {
+      draggedRef.current = true;
+      // Bắt con trỏ để cú kéo không đứt khi chuột đi ra ngoài khung sơ đồ. Không phải môi trường
+      // nào cũng có API này (jsdom không có), và mất nó chỉ làm cú kéo kém mượt.
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
     const dx = ((event.clientX - drag.x) / box.width) * drag.view.width;
     const dy = ((event.clientY - drag.y) / box.height) * drag.view.height;
 
@@ -300,11 +344,12 @@ export function SeatMapCanvas({
 
     if (!focusedZone) {
       const zone = zonesByCode.get(cursor);
-      if (zone && zone.kind === 'SEATED') openZone(zone);
+      if (zone && onSelectZone) onSelectZone(zone.zoneCode);
+      else if (zone && zone.kind === 'SEATED') openZone(zone);
       return;
     }
     onToggleSeat?.(cursor, seatMarks?.get(cursor));
-  }, [cursor, focusedZone, zonesByCode, openZone, onToggleSeat, seatMarks]);
+  }, [cursor, focusedZone, zonesByCode, openZone, onToggleSeat, seatMarks, onSelectZone]);
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<SVGSVGElement>) => {
@@ -353,8 +398,6 @@ export function SeatMapCanvas({
     [fullView],
   );
 
-  const zoomed = view !== null;
-
   /**
    * Câu mô tả chỗ con trỏ đang đứng, đọc qua vùng `aria-live`.
    *
@@ -384,7 +427,6 @@ export function SeatMapCanvas({
         tabIndex={0}
         onKeyDown={handleKeyDown}
         onClick={handleClick}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
@@ -399,7 +441,8 @@ export function SeatMapCanvas({
             focused={zone.zoneCode === focusedZone}
             dimmed={focusedZone !== null && zone.zoneCode !== focusedZone}
             available={availableByZone?.get(zone.zoneCode)}
-            showLabel={!zoomed || zone.zoneCode === focusedZone}
+            showLabel={!focusedZone || zone.zoneCode === focusedZone}
+            caption={zoneCaptions?.get(zone.zoneCode)}
             highlighted={highlightedZones?.has(zone.zoneCode) ?? false}
             labelSize={labelSize}
             cursored={!focusedZone && zone.zoneCode === cursor}
@@ -451,7 +494,7 @@ export function SeatMapCanvas({
             Xem toàn cảnh
           </button>
         ) : (
-          <p className={styles.hint}>{hint}</p>
+          <p className={styles.hint}>{hintText}</p>
         )}
 
         {/*
@@ -479,7 +522,8 @@ export function SeatMapCanvas({
         </div>
 
         <p className={styles.keyHint}>
-          Bàn phím: Tab vào sơ đồ, mũi tên để đi, Enter để chọn
+          Giữ Ctrl (⌘ trên Mac) + lăn chuột để phóng. Bàn phím: Tab vào sơ đồ, mũi tên để đi, Enter
+          để chọn
           {focusedZone ? ', Esc để xem toàn cảnh' : ''}.
         </p>
       </div>
@@ -540,7 +584,9 @@ function Zone({
   highlighted,
   labelSize,
   cursored,
+  caption,
 }: {
+  caption?: string;
   zone: FloorPlanZone;
   focused: boolean;
   dimmed: boolean;
@@ -556,7 +602,11 @@ function Zone({
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   // Chữ rộng chừng 0,6 cỡ chữ; chừa 10% mỗi bên. Không nhỏ hơn nửa cỡ chuẩn — nhỏ nữa là không đọc
   // được, thà tràn nhẹ ra mép khu còn hơn.
-  const longest = Math.max(zone.name.length, available !== undefined ? 8 : 0, 4);
+  const second =
+    caption && available !== undefined
+      ? `${caption} · còn ${available}`
+      : (caption ?? (available !== undefined ? `còn ${available}` : undefined));
+  const longest = Math.max(zone.name.length, second?.length ?? 0, 4);
   const size = Math.max(
     labelSize * 0.5,
     Math.min(labelSize, (box.width * 0.8) / (longest * 0.6), box.height / 2.6),
@@ -585,15 +635,15 @@ function Zone({
       {showLabel ? (
         <text
           x={centre.x}
-          y={available !== undefined ? centre.y - size * 0.55 : centre.y}
+          y={second !== undefined ? centre.y - size * 0.55 : centre.y}
           className={cx(styles.zoneLabel, highlighted && styles.zoneLabelHighlighted)}
           style={{ fontSize: size }}
           pointerEvents="none"
         >
           {zone.name}
-          {available !== undefined ? (
+          {second !== undefined ? (
             <tspan x={centre.x} dy={size * 1.15} className={styles.zoneCount}>
-              còn {available}
+              {second}
             </tspan>
           ) : null}
         </text>
