@@ -1,7 +1,8 @@
 'use client';
 
 import { usePublicFloorPlan, type PublicSession } from '@nexaticket/ts-sdk';
-import { MoneyText, SeatMapCanvas, Skeleton } from '@nexaticket/ui';
+import { MoneyText, SeatMapCanvas, Skeleton, formatVnd } from '@nexaticket/ui';
+import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import styles from './seat-map-preview.module.css';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
@@ -69,7 +70,7 @@ export function EventSeatMapPreview({
 
   /** Khoảng giá của từng khu, gộp qua mọi suất. */
   const priceByZone = useMemo(() => {
-    const byZone = new Map<string, { name: string; min: number; max: number }>();
+    const byZone = new Map<string, { name: string; min: number; max: number; tiers: string[] }>();
     for (const session of sessions) {
       for (const tier of session.tiers) {
         const current = byZone.get(tier.zoneCode);
@@ -78,8 +79,12 @@ export function EventSeatMapPreview({
             name: tier.zoneName,
             min: tier.priceVnd,
             max: tier.priceVnd,
+            tiers: tier.name !== tier.zoneName ? [tier.name] : [],
           });
           continue;
+        }
+        if (tier.name !== tier.zoneName && !current.tiers.includes(tier.name)) {
+          current.tiers.push(tier.name);
         }
         current.min = Math.min(current.min, tier.priceVnd);
         current.max = Math.max(current.max, tier.priceVnd);
@@ -88,7 +93,10 @@ export function EventSeatMapPreview({
     return byZone;
   }, [sessions]);
 
-  const zones = [...priceByZone.entries()].sort((a, b) => b[1].min - a[1].min);
+  // Cùng thứ tự với bảng "Thông tin vé": đắt trước, cùng giá thì theo tên khu.
+  const zones = [...priceByZone.entries()].sort(
+    (a, b) => b[1].min - a[1].min || a[1].name.localeCompare(b[1].name, 'vi', { numeric: true }),
+  );
 
   // Giá thấp nhất của khu là giá chia màu trong mô hình: một khu chỉ mang một màu, và "từ … đồng"
   // là con số khách dùng để so các khu với nhau.
@@ -100,10 +108,30 @@ export function EventSeatMapPreview({
       }),
     [floorPlan, priceByZone],
   );
-  const binding = useEventVenue3D(eventSlug, floorPlan?.venueName ?? '', floorPlan, pricing);
+  const modelled = useEventVenue3D(eventSlug, floorPlan?.venueName ?? '', floorPlan, pricing);
+  const standingOnly = floorPlan?.zones.every((zone) => zone.kind === 'STANDING') ?? false;
+  // Mô hình 3D tự sinh từ một mặt bằng toàn vé đứng cũng giả như hình 2D của nó; chỉ mô hình dựng
+  // tay mới đáng mời xem.
+  const binding = standingOnly && modelled?.source !== 'hand-built' ? null : modelled;
 
   const [mode, setMode] = useState<'static' | '3d'>('static');
   const [zone3d, setZone3d] = useState<string | null>(null);
+  /** Khu khách bấm trên sơ đồ tĩnh (hoặc ở bảng giá) — tô trên sơ đồ, tô ở bảng, và mở nút mua. */
+  const [zone2d, setZone2d] = useState<string | null>(null);
+  const toggle2d = (code: string | null) => setZone2d((prev) => (prev === code ? null : code));
+
+  /** Giá in ngay trên từng khu, để khách không phải dò qua lại giữa sơ đồ và bảng giá. */
+  const captions = useMemo(
+    () =>
+      new Map(
+        [...priceByZone.entries()].map(([code, price]) => [
+          code,
+          price.min === price.max ? formatVnd(price.min) : `từ ${formatVnd(price.min)}`,
+        ]),
+      ),
+    [priceByZone],
+  );
+  const highlighted = useMemo(() => new Set(zone2d ? [zone2d] : []), [zone2d]);
   const show3d = mode === '3d' && binding !== null;
 
   let figure: ReactNode;
@@ -127,17 +155,42 @@ export function EventSeatMapPreview({
     // Toạ độ ghế không nằm trong mặt bằng công khai, nên khối này chỉ vẽ hình dạng khán phòng.
     // Vẫn phải hỏi: một mặt bằng không có khu nào thì không có gì để xem.
     return null;
+  } else if (standingOnly) {
+    // Toàn vé đứng thì không có mặt bằng thật: hình vẽ chỉ là các hộp tự xếp chồng trước một
+    // "SÂN KHẤU" — "Cự ly 42 km" hay "Suất 09:00" bị vẽ thành khu đứng, khách tưởng là vị trí.
+    // Bảng giá bên cạnh đã đủ, và vẫn chọn được hạng vé ở đó.
+    figure = null;
   } else {
     figure = (
       <div className={styles.canvas}>
-        <SeatMapCanvas floorPlan={floorPlan} label={`Sơ đồ khán phòng ${floorPlan.venueName}`} />
+        <SeatMapCanvas
+          floorPlan={floorPlan}
+          label={`Sơ đồ khán phòng ${floorPlan.venueName}`}
+          zoneCaptions={captions}
+          highlightedZones={highlighted}
+          onSelectZone={toggle2d}
+        />
       </div>
     );
   }
 
+  const drawsCanvas = !show3d && !seatMapImageUrl && binding?.source !== 'hand-built';
   const pickable = show3d
     ? new Set(zones.map(([zoneCode]) => zoneCode).filter((code) => binding.zoneIdFor(code)))
-    : null;
+    : drawsCanvas
+      ? new Set(zones.map(([zoneCode]) => zoneCode))
+      : null;
+  const picked2d = drawsCanvas ? zone2d : null;
+  const pickedName = picked2d ? priceByZone.get(picked2d)?.name : undefined;
+  // Một suất có bán khu này thì vào thẳng trang chọn chỗ với khu đã chọn; nhiều suất thì khách
+  // phải chọn suất trước, ở mục "Thông tin vé".
+  const sessionsWithZone = picked2d
+    ? sessions.filter((s) => s.tiers.some((tier) => tier.zoneCode === picked2d))
+    : [];
+  const buyHref =
+    picked2d && sessionsWithZone.length === 1
+      ? `/booking/${sessionsWithZone[0]!.id}?event=${encodeURIComponent(eventSlug)}&zone=${encodeURIComponent(picked2d)}`
+      : '#thong-tin-ve';
 
   return (
     <div className={styles.block}>
@@ -162,15 +215,31 @@ export function EventSeatMapPreview({
         </div>
       ) : null}
 
-      <div className={styles.layout}>
-        <div className={styles.figure}>{figure}</div>
+      <div className={figure ? styles.layout : undefined}>
+        {figure ? <div className={styles.figure}>{figure}</div> : null}
         <div className={styles.side}>
           {show3d ? (
             <p className={styles.pickHint}>
               Bấm một khu bên dưới hoặc ngay trên mô hình để ngồi thử chỗ đó.
             </p>
           ) : null}
-          <ZonePrices zones={zones} pickable={pickable} picked={zone3d} onPick={setZone3d} />
+          <ZonePrices
+            zones={zones}
+            pickable={pickable}
+            picked={show3d ? zone3d : picked2d}
+            onPick={show3d ? setZone3d : toggle2d}
+          />
+          {picked2d && pickedName ? (
+            <Link className={styles.buyZone} href={buyHref}>
+              {sessionsWithZone.length === 1 ? `Chọn vé ${pickedName}` : 'Chọn suất diễn để mua'}
+            </Link>
+          ) : drawsCanvas ? (
+            <p className={styles.pickHint}>
+              {figure
+                ? 'Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn.'
+                : 'Bấm một hạng vé để chọn.'}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>
@@ -184,7 +253,7 @@ function ZonePrices({
   picked,
   onPick,
 }: {
-  zones: Array<[string, { name: string; min: number; max: number }]>;
+  zones: Array<[string, { name: string; min: number; max: number; tiers: string[] }]>;
   /** Các khu ngồi thử được trong mô hình 3D; `null` khi đang xem sơ đồ tĩnh. */
   pickable: Set<string> | null;
   picked: string | null;
@@ -199,7 +268,11 @@ function ZonePrices({
           <>
             <span className={styles.zoneName}>
               {price.name}
-              <span className={styles.zoneCode}>{zoneCode}</span>
+              {/* Hạng vé bán ở khu này — cầu nối với bảng "Thông tin vé". Mã khu (KHU-A) không nói
+                  gì thêm với khách nên chỉ hiện khi không có tên hạng vé riêng. */}
+              <span className={styles.zoneCode}>
+                {price.tiers.length > 0 ? `Hạng ${price.tiers.join(', ')}` : zoneCode}
+              </span>
             </span>
             <span className={styles.zonePrice}>
               {price.min === price.max ? (

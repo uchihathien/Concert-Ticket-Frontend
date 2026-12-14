@@ -27,6 +27,7 @@ import { TicketTiers } from '@/components/TicketTiers';
 import styles from './detail.module.css';
 import { SaveEventButton } from '@/components/SaveEventButton';
 import { AskAssistantButton } from '@/components/AskAssistantButton';
+import { PageEventRegistrar } from '@/components/PageEventRegistrar';
 
 /** Backend đặt Cache-Control 2 phút; ISR khớp theo. */
 export const revalidate = 120;
@@ -292,6 +293,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                 ) : null}
 
                 <AskAssistantButton eventSlug={event.slug} eventTitle={event.title} />
+                <PageEventRegistrar eventSlug={event.slug} eventTitle={event.title} />
               </div>
             </div>
 
@@ -350,7 +352,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
               {event.sessions.map((session, index) => (
                 // Suất đầu mở sẵn bảng hạng vé, các suất sau gập: bảng giá của chúng gần như luôn
                 // giống hệt, và thanh ngày giờ của mỗi suất vẫn hiện giá "Từ …" cùng nút "Chọn chỗ".
-                <SessionCard key={session.id} session={session} defaultOpen={index === 0} />
+                <SessionCard
+                  key={session.id}
+                  session={session}
+                  eventSlug={event.slug}
+                  defaultOpen={index === 0}
+                />
               ))}
             </ul>
           )}
@@ -486,9 +493,12 @@ function salesCloseOf(session: PublicSession): number {
 
 function SessionCard({
   session,
+  eventSlug,
   defaultOpen,
 }: {
   session: PublicSession;
+  /** Gắn vào link mua để trang đặt vé tra thẳng sự kiện này, không phải đọc cả catalog. */
+  eventSlug: string;
   /** Bảng hạng vé dài có mở sẵn không — xem `TicketTiers`. */
   defaultOpen: boolean;
 }) {
@@ -537,7 +547,10 @@ function SessionCard({
             // `Link` mang style của nút thay vì `<Button onClick={router.push}>`: đây là một
             // điều hướng thật, nên nó phải mở được bằng Ctrl+click và chuột giữa, và phải hiện
             // đích ở thanh trạng thái. Một nút giả link lấy mất cả ba.
-            <Link className={styles.sessionCta} href={`/booking/${session.id}`}>
+            <Link
+              className={styles.sessionCta}
+              href={`/booking/${session.id}?event=${encodeURIComponent(eventSlug)}`}
+            >
               Chọn chỗ
             </Link>
           )}

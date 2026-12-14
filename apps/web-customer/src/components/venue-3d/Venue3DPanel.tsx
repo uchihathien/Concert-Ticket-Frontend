@@ -52,6 +52,14 @@ export function Venue3DPanel({
   const binding = useEventVenue3D(eventId, title, floorPlan, zones);
 
   if (!binding) return null;
+  // Mặt bằng toàn vé đứng không có hình thật: mô hình tự sinh chỉ là các hộp xếp chồng trước sân
+  // khấu ("Cự ly 42 km", "Suất 09:00"…). Chỉ mô hình dựng tay mới đáng mời xem.
+  if (
+    binding.source !== 'hand-built' &&
+    floorPlan.zones.every((zone) => zone.kind === 'STANDING')
+  ) {
+    return null;
+  }
 
   return (
     <section id={VENUE_3D_PANEL_ID} className={styles.panel} aria-label="Góc nhìn 3D từ chỗ ngồi">

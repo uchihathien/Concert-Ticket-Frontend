@@ -37,6 +37,8 @@ export interface SeatPickerProps {
   eventTitle: string;
   /** Sơ đồ do ban tổ chức tải lên, backend đã giải sẵn ưu tiên sự kiện → địa điểm. */
   seatMapImageUrl?: string | null;
+  /** Khu chọn sẵn 1 vé khi vào trang (bấm khu trên sơ đồ ở trang sự kiện). */
+  initialZone?: string;
 }
 
 /**
@@ -75,6 +77,7 @@ export function SeatPicker({
   eventSlug,
   eventTitle,
   seatMapImageUrl,
+  initialZone,
 }: SeatPickerProps) {
   const router = useRouter();
   const client = useApiClient();
@@ -85,7 +88,9 @@ export function SeatPicker({
   const placeHold = usePlaceHold(eventSessionId);
 
   /** Số vé theo mã khu. Khu nào không có trong đây là chưa chọn. */
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, number>>(() =>
+    initialZone ? { [initialZone]: 1 } : {},
+  );
   const [submitting, setSubmitting] = useState(false);
   // Mặc định KHÔNG tick sẵn: một ô đã tick sẵn không phải là sự đồng ý của ai cả.
   const [agreed, setAgreed] = useState(false);
@@ -155,11 +160,15 @@ export function SeatPicker({
 
   const pickedZones = useMemo(() => new Set(picked.map((line) => line.offer.zoneCode)), [picked]);
 
-  /** Những khu có đường bao trên mặt bằng — chỉ chúng mới có chỗ để đặt camera 3D. */
+  /**
+   * Những khu có đường bao trên mặt bằng — chỉ chúng mới có chỗ để đặt camera 3D. Mặt bằng toàn vé
+   * đứng thì không khu nào: hình của nó tự xếp, không phải vị trí thật, và `Venue3DPanel` cũng ẩn
+   * mô hình ấy — để nút "Xem góc nhìn 3D" lại thì nút bấm không ra gì.
+   */
   const zonesIn3d = useMemo(
     () =>
       new Set(
-        (floorPlan?.zones ?? [])
+        (floorPlan?.zones.every((zone) => zone.kind === 'STANDING') ? [] : (floorPlan?.zones ?? []))
           .filter((zone) => zone.outline.length >= 3)
           .map((zone) => zone.zoneCode),
       ),
@@ -268,7 +277,20 @@ export function SeatPicker({
               seatPositions={seatPositions}
               availableByZone={availableByZone}
               highlightedZones={pickedZones}
-              hint="Bấm vào một khu để phóng to. Khu bạn đã chọn vé được tô màu."
+              hint="Bấm vào một khu để thêm 1 vé ở khu đó. Khu bạn đã chọn vé được tô màu."
+              onSelectZone={(zoneCode) => {
+                // Bấm thẳng lên sơ đồ là chọn khu: thêm 1 vé nếu khu chưa có vé nào, rồi đưa khách
+                // xuống đúng dòng của khu ấy để chỉnh số lượng.
+                const offer = offers.find((candidate) => candidate.zoneCode === zoneCode);
+                if (!offer || offer.available <= 0) return;
+                if ((quantities[zoneCode] ?? 0) === 0) setQuantity(zoneCode, 1);
+                const row = document.getElementById(`zone-row-${zoneCode}`);
+                // Khu nằm trong một nhóm giá đang gập thì mở nhóm ra trước, nếu không cuộn tới đâu
+                // cũng không thấy.
+                const group = row?.closest('details');
+                if (group) group.open = true;
+                row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
               label={`Sơ đồ khán phòng ${floorPlan.venueName}`}
             />
             <figcaption className={styles.planCaption}>
@@ -473,7 +495,13 @@ export function SeatPicker({
  */
 interface ZoneOffer {
   zoneCode: string;
+  /** Tên KHU — đúng chữ in trên sơ đồ. */
   name: string;
+  /**
+   * Tên hạng vé khi nó khác tên khu (vd. "FELLOW-D2" bán ở "Khu C"). Trang sự kiện in cả hai; ở
+   * đây thiếu nó thì khách không nối được hạng vé đã xem với khu đang chọn.
+   */
+  tierName: string | null;
   kind: 'SEATED' | 'STANDING';
   priceVnd: number;
   available: number;
@@ -496,21 +524,24 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
 
   const seatedByZone = new Map<
     string,
-    { available: number; priceVnd: number; label: string | null }
+    { available: number; priceVnd: number; label: string | null; tierName: string | null }
   >();
   for (const seat of map.seats) {
     const current = seatedByZone.get(seat.zoneCode) ?? {
       available: 0,
       priceVnd: seat.priceVnd,
       label: seat.sectionLabel ?? seat.ticketTypeName,
+      tierName: seat.ticketTypeName ?? null,
     };
     if (seat.status === 'AVAILABLE') current.available += 1;
     seatedByZone.set(seat.zoneCode, current);
   }
   for (const [zoneCode, zone] of seatedByZone) {
+    const name = zoneNames.get(zoneCode) ?? zone.label ?? zoneCode;
     offers.push({
       zoneCode,
-      name: zoneNames.get(zoneCode) ?? zone.label ?? zoneCode,
+      name,
+      tierName: distinctTier(zone.tierName, name),
       kind: 'SEATED',
       priceVnd: zone.priceVnd,
       available: zone.available,
@@ -518,9 +549,11 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
   }
 
   for (const zone of map.standingZones) {
+    const name = zoneNames.get(zone.zoneCode) ?? zone.ticketTypeName ?? zone.zoneCode;
     offers.push({
       zoneCode: zone.zoneCode,
-      name: zoneNames.get(zone.zoneCode) ?? zone.ticketTypeName ?? zone.zoneCode,
+      name,
+      tierName: distinctTier(zone.ticketTypeName ?? null, name),
       kind: 'STANDING',
       priceVnd: zone.priceVnd,
       available: zone.available,
@@ -532,6 +565,11 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
   return offers.sort(
     (a, b) => b.priceVnd - a.priceVnd || a.zoneCode.localeCompare(b.zoneCode, 'vi'),
   );
+}
+
+/** Tên hạng vé, trừ khi nó chỉ lặp lại tên khu. */
+function distinctTier(tierName: string | null, zoneName: string): string | null {
+  return tierName && tierName.trim() !== zoneName.trim() ? tierName : null;
 }
 
 /** Một khu: tên, giá, số chỗ còn, và bộ đếm số lượng. */
@@ -550,11 +588,16 @@ function ZoneRow({
   const unit = offer.kind === 'SEATED' ? 'ghế' : 'chỗ';
 
   return (
-    <section className={styles.zone} data-picked={quantity > 0 ? 'true' : undefined}>
+    <section
+      id={`zone-row-${offer.zoneCode}`}
+      className={styles.zone}
+      data-picked={quantity > 0 ? 'true' : undefined}
+    >
       <header className={styles.zoneHead}>
         <div>
           <h3 className={styles.zoneName}>{offer.name}</h3>
           <p className={styles.zoneMeta}>
+            {offer.tierName ? `Hạng ${offer.tierName} · ` : ''}
             {offer.available > 0 ? `Còn ${formatNumber(offer.available)} ${unit}` : `Hết ${unit}`}
             {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
           </p>

@@ -541,7 +541,7 @@ function SessionDialog({
         </>
       }
     >
-      <form id="session-form" action={submit} className="grid gap-4">
+      <form id="session-form" action={submit} className="grid grid-cols-1 gap-4">
         <DateTimeField
           name="startsAt"
           label="Bắt đầu"
@@ -661,7 +661,7 @@ function TicketTypeDialog({
         </>
       }
     >
-      <form id="ticket-type-form" action={submit} className="grid gap-4">
+      <form id="ticket-type-form" action={submit} className="grid grid-cols-1 gap-4">
         <p className="m-0 text-muted">Suất {formatDateTime(session.startsAt)}</p>
 
         {ticketType ? (

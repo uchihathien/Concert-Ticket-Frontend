@@ -50,7 +50,9 @@ export function createTokenRoute(nexaAuth: NexaAuth) {
       return json({ error: 'SESSION_EXPIRED' }, 401, expiredSessionCookies(nexaAuth.app));
     }
 
-    return json({ error: 'UNAUTHENTICATED' }, 401);
+    // Chưa đăng nhập (không có cookie phiên) là trạng thái bình thường của khách vãng lai, không
+    // phải lỗi: 204 thay vì 401, để mỗi trang công khai không ghi một dòng lỗi đỏ vào console.
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store, private' } });
   };
 }
 

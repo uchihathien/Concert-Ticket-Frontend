@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BottomNav } from '@/components/BottomNav';
+import { HashScroll } from '@/components/HashScroll';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SupportLauncher } from '@/components/SupportLauncher';
@@ -31,6 +32,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         cuộn xuống hết trang rồi rời khỏi việc đang làm dở để hỏi được một câu.
       */}
       <SupportLauncher />
+      <HashScroll />
     </>
   );
 }

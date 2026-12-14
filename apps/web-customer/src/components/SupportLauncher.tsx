@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ASK_SUPPORT_EVENT, type AskSupportContext } from '@/lib/ask-support';
+import { ASK_SUPPORT_EVENT, getPageEvent, type AskSupportContext } from '@/lib/ask-support';
 import { SupportChat } from './SupportChat';
 import styles from './support-launcher.module.css';
 
@@ -126,7 +126,11 @@ export function SupportLauncher() {
         ref={buttonRef}
         className={styles.launcher}
         data-placement={placement}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          // Mở bằng nút nổi trên trang sự kiện: kèm sự kiện đang xem, trừ khi đã có ngữ cảnh khác.
+          if (!open && !eventContext) setEventContext(getPageEvent());
+          setOpen((value) => !value);
+        }}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
       >

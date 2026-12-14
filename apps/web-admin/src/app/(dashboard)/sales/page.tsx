@@ -173,7 +173,7 @@ function SalesBody({ organization }: { organization: OrganizationSummary }) {
         }
       />
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <StatsFilterBar organizationId={organization.id} filters={filters} resolved={resolved} onChange={update} onReset={reset} />
 
         <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-4 ${summary.isPlaceholderData ? 'opacity-60' : ''}`}>

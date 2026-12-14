@@ -5,7 +5,7 @@ import { BookingSteps } from '@/components/BookingSteps';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { SeatPicker } from '@/components/SeatPicker';
 import { getPublicEvent } from '@nexaticket/ts-sdk';
-import { loadSessionIndex } from '@/lib/session-index';
+import { findSession } from '@/lib/session-index';
 import { serverApi } from '@/lib/server-api';
 import styles from './booking-page.module.css';
 
@@ -24,10 +24,22 @@ import styles from './booking-page.module.css';
  * `eventSessionId`. Không tra thì tiêu đề trang là một UUID, và khách mở nhầm tab không có cách
  * nào biết mình đang mua vé sự kiện nào.
  */
-export default async function BookingPage({ params }: { params: Promise<{ sessionId: string }> }) {
+export default async function BookingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ sessionId: string }>;
+  searchParams: Promise<{ zone?: string | string[]; event?: string | string[] }>;
+}) {
   const { sessionId } = await params;
-  const index = await loadSessionIndex();
-  const session = index[sessionId];
+  const query = await searchParams;
+  // Khu khách đã bấm trên sơ đồ ở trang sự kiện: chọn sẵn 1 vé ở khu đó.
+  const initialZone = typeof query.zone === 'string' ? query.zone : undefined;
+  // Slug sự kiện link mang theo: tra thẳng một sự kiện thay vì đọc cả catalog.
+  const session = await findSession(
+    sessionId,
+    typeof query.event === 'string' ? query.event : undefined,
+  );
 
   // Suất không có trong catalog đang bán: hoặc id sai, hoặc sự kiện đã bị rút xuống. Cả hai đều là
   // 404 với khách — 404 không tiết lộ suất đó có tồn tại hay không.
@@ -71,6 +83,7 @@ export default async function BookingPage({ params }: { params: Promise<{ sessio
         eventSlug={session.slug}
         eventTitle={session.eventTitle}
         seatMapImageUrl={seatMapImageUrl}
+        initialZone={initialZone}
       />
     </main>
   );

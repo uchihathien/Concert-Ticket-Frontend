@@ -244,11 +244,10 @@
   letter-spacing: -0.04em;
 }
 
-/* Đoạn văn kẹp ở 68ch. Khung ngoài rộng 1280px, để chữ chạy hết chiều đó thì mắt mất dấu đầu
-   dòng khi xuống hàng. */
+/* Đoạn văn trải hết bề ngang khung. Giới hạn 68ch trước đây dồn chữ sang nửa trái và chừa nửa
+   phải của khung trống trơn, trông như trang bị lệch. */
 .prose p {
   margin: 0 0 var(--nt-space-3);
-  max-width: 68ch;
   line-height: 1.7;
 }
 

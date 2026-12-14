@@ -65,6 +65,12 @@ async function fetchAccessToken(startedAt: number): Promise<string | null> {
     markSessionExpired();
     return null;
   }
+  // 204: không có phiên nào (khách chưa đăng nhập). Chỉ báo "phiên hết hạn" nếu tab này đang cầm
+  // token — tức là vừa đăng xuất ở tab khác; khách vãng lai thì không có gì để báo.
+  if (response.status === 204) {
+    if (cached) markSessionExpired();
+    return null;
+  }
   // 503 (`IDP_UNAVAILABLE`) và mọi lỗi khác: KHÔNG xoá phiên. Keycloak trục trặc là chuyện tạm
   // thời, còn đăng xuất người dùng thì không.
   if (!response.ok) return cached?.accessToken ?? null;
@@ -88,7 +94,13 @@ export function clearAccessToken(): void {
   cached = null;
   inFlight = null;
   generation += 1;
+  // Báo cho MỌI `useSessionState` của tab hỏi lại. Trước đây chỉ component gọi hàm này tự làm mới:
+  // đăng nhập qua popup thì header đổi sang "Tài khoản" còn khung chat vẫn giữ "chưa đăng nhập"
+  // và bắt khách đăng nhập lại mãi.
+  changedListeners.forEach((listener) => listener());
 }
+
+const changedListeners = new Set<SessionListener>();
 
 /**
  * Đánh dấu phiên đã chết và báo cho mọi nơi đang nghe.
@@ -167,7 +179,18 @@ export function useSessionState(): { state: SessionState; refresh: () => void } 
 
   useEffect(() => {
     refresh();
-    return onSessionExpired(() => setState('anonymous'));
+    changedListeners.add(refresh);
+    // Đăng nhập ở tab khác rồi quay lại tab này: hỏi lại khi tab được nhìn thấy.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const off = onSessionExpired(() => setState('anonymous'));
+    return () => {
+      changedListeners.delete(refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+      off();
+    };
   }, [refresh]);
 
   return { state, refresh };

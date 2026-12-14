@@ -158,6 +158,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Đang gõ": ba chấm sáng dần lần lượt. Màu chữ phụ để thấy rõ trên cả nền sáng lẫn tối. */
+.typing {
+  display: inline-flex;
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+
+.typing span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nt-text, currentColor);
+  opacity: 0.35;
+  animation: typingDot 1.2s ease-in-out infinite;
+}
+
+.typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typingDot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
 /*
  * Chỗ bấm để mua vé, nằm trong tin nhắn của trợ lý.
  *
