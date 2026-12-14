@@ -1,29 +1,13 @@
 /**
  * Màu và kích thước cho các màn đăng nhập của app.
  *
- * Khớp từng giá trị với theme Keycloak `nexaticket-lime`
- * (deploy/keycloak/themes/nexaticket-lime/login/resources/css/nexaticket-lime.css) — trang mà app
- * mở trong trình duyệt khi bấm "Đăng nhập". Màn hình của app và trang Keycloak nối tiếp nhau trong
- * vài giây, nên chúng phải cùng nền, cùng nút, cùng ô nhập; lệch một màu là người dùng thấy "nhảy".
+ * Khớp từng giá trị với theme Keycloak `nexaticket` (tông Framer đen/trắng, cùng web) mà app mở
+ * trong trình duyệt khi bấm "Đăng nhập": deploy/keycloak/themes/nexaticket/login/resources/css/nexaticket.css
  *
- * Không có màu mới ở đây: mọi giá trị là màu app đang dùng sẵn ở các màn khác (#111713, #19221B,
- * #D5FF66…). Đổi màu thì đổi cả file CSS của theme cho khớp.
+ * Màn hình của app và trang Keycloak nối tiếp nhau trong vài giây, nên phải cùng nền, cùng nút, cùng
+ * ô nhập; lệch một màu là người dùng thấy "nhảy". Đổi màu thì đổi cả file CSS của theme cho khớp.
  */
-export const loginTheme = {
-  /** Nền màn đăng nhập = `--nt-surface`: trên điện thoại trang Keycloak dùng đúng màu thẻ làm nền. */
-  screen: '#19221B',
-  /** Nền ô nhập, ô thông báo = `--nt-input-bg`. */
-  inset: '#111713',
-  border: '#2C3A30',
-  inputBorder: '#3B493F',
-  text: '#F1F5F1',
-  muted: '#A6B1A8',
-  placeholder: '#6F7B72',
-  primary: '#D5FF66',
-  primaryInk: '#17210D',
-  danger: '#FF8C79',
-  /** `--nt-radius`: ô nhập, nút, ô thông báo. */
-  radius: 10,
+const shared = {
   /** Nút chính = nút `size="lg"` của web và `#kc-login` của theme. */
   buttonHeight: 52,
   buttonFont: 17,
@@ -35,7 +19,39 @@ export const loginTheme = {
   /** Logo lockup chữ sáng 408×128 — cao 36 như trên trang Keycloak. */
   logoHeight: 36,
   logoWidth: Math.round((36 * 408) / 128),
-} as const;
+};
+
+/** Tông Framer — `--nt-*` của theme `nexaticket` (= framer-theme.css của web). */
+const framer = {
+  ...shared,
+  /** Trên điện thoại trang Keycloak lấy màu thẻ (`--nt-surface`) làm nền. */
+  screen: '#141414',
+  inset: '#1C1C1C',
+  border: '#262626',
+  inputBorder: 'transparent',
+  text: '#FFFFFF',
+  muted: '#999999',
+  placeholder: '#737373',
+  primary: '#FFFFFF',
+  primaryInk: '#000000',
+  /** Nút phụ than chì không viền, như `.secondary` của web dưới Framer. */
+  secondaryBg: '#1C1C1C',
+  secondaryBorder: 'transparent',
+  secondaryText: '#FFFFFF',
+  /** Màu duy nhất của Framer — chỉ cho link. */
+  link: '#0099FF',
+  danger: '#FF8A80',
+  radius: 12,
+  /** Nút viên thuốc. */
+  buttonRadius: 100,
+  fontRegular: 'Inter_400Regular',
+  fontMedium: 'Inter_500Medium',
+  fontSemiBold: 'Inter_600SemiBold',
+  fontBold: 'Inter_700Bold',
+};
+
+/** Cả app khách lẫn app nhân viên dùng chung tông Framer của web. */
+export const loginTheme = framer;
 
 /** Lấy từ @nexaticket/brand — một nguồn logo cho cả web, app và theme Keycloak (xem README của gói). */
 export { default as brandLogo } from '@nexaticket/brand/logo-dark.png';

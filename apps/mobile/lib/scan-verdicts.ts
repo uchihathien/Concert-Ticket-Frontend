@@ -8,7 +8,7 @@ import { Vibration } from 'react-native';
 export type VerdictTone = 'enter' | 'exit' | 'deny' | 'warn';
 
 export const TONE_COLORS: Record<VerdictTone, { border: string; background: string; text: string }> = {
-  enter: { border: '#77B44A', background: '#1D2B1E', text: '#D5FF66' },
+  enter: { border: '#2FAE6D', background: '#1D2B1E', text: '#4ADE80' },
   exit: { border: '#4A90E2', background: '#182536', text: '#8CC2FF' },
   deny: { border: '#D0553D', background: '#2E1B18', text: '#FF9B84' },
   warn: { border: '#D9902F', background: '#2C2416', text: '#FFC773' },

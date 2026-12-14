@@ -21,12 +21,50 @@ export interface SessionInfo {
 export type SessionIndex = Record<string, SessionInfo>;
 
 const TTL_MS = 5 * 60 * 1000;
+/** Trần cỡ trang của `GET /v1/events` — xin nhiều hơn cũng chỉ nhận 60. */
 const PAGE_SIZE = 60;
+/** Chặn vòng lặp vô hạn nếu backend trả sai `total`: 50 × 60 = 3.000 sự kiện. */
+const MAX_PAGES = 50;
+/** Số lời gọi chi tiết chạy cùng lúc — điện thoại trên 4G không nên mở 150 kết nối một lượt. */
+const DETAIL_CONCURRENCY = 8;
 let cached: { at: number; value: Promise<SessionIndex> } | null = null;
 
+/**
+ * Đọc HẾT các trang, không chỉ trang đầu.
+ *
+ * Bản cũ chỉ lấy 60 sự kiện đầu: vé của sự kiện thứ 61 trở đi hiện "Đang cập nhật" thay vì tên và
+ * giờ diễn. Web từng có đúng lỗi này và đã sửa cùng cách (web-customer/src/lib/session-index.ts).
+ */
+async function listAllSlugs(): Promise<string[]> {
+  const slugs: string[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await listPublicEvents(api, { page, size: PAGE_SIZE });
+    slugs.push(...result.items.map((card) => card.slug));
+    if (result.items.length < PAGE_SIZE || slugs.length >= result.total) break;
+  }
+  return slugs;
+}
+
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = { status: 'fulfilled', value: await fn(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 async function build(): Promise<SessionIndex> {
-  const page = await listPublicEvents(api, { size: PAGE_SIZE });
-  const details = await Promise.allSettled(page.items.map((card) => getPublicEvent(api, card.slug)));
+  const slugs = await listAllSlugs();
+  const details = await mapLimited(slugs, DETAIL_CONCURRENCY, (slug) => getPublicEvent(api, slug));
   const index: SessionIndex = {};
   for (const result of details) {
     if (result.status !== 'fulfilled') continue;

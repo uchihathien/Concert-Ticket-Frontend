@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import '@nexaticket/tokens/tokens.css';
@@ -23,13 +23,11 @@ import './tailwind.css';
  * `display: 'swap'` + `adjustFontFallback` (bật sẵn) là phần chống CLS: chữ hiện ngay bằng font hệ
  * thống đã được co giãn cho khớp metric, nên lúc font thật về thì không có cú nhảy dòng nào.
  */
-const beVietnamPro = Be_Vietnam_Pro({
+const inter = Inter({
   subsets: ['latin', 'vietnamese'],
-  // Bốn nét đúng bằng những nét `packages/ui` thật sự dùng (400 body, 500 nav, 600 nhãn/nút,
-  // 700 tiêu đề). Thêm nét không dùng là thêm file tải về mà không ai thấy.
-  weight: ['400', '500', '600', '700'],
+  axes: ['opsz'],
   display: 'swap',
-  variable: '--font-be-vietnam-pro',
+  variable: '--font-inter',
 });
 
 export const metadata: Metadata = {
@@ -41,8 +39,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // `data-app` là thứ chọn bộ token sáng ở `admin.css`. Cùng cơ chế mà web-scanner đang dùng để
     // giữ biến thể riêng của nó.
-    <html lang="vi" data-app="admin" className={beVietnamPro.variable}>
-      <body>
+    <html lang="vi" data-app="admin" className={inter.variable}>
+      {/* Tông Framer chung với web khách: nút viên thuốc, ô nhập than chì (packages/ui primitives). */}
+      <body data-theme="framer">
         <Providers>{children}</Providers>
       </body>
     </html>

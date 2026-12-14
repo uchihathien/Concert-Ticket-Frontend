@@ -47,7 +47,7 @@ export function CityPickerSheet({
                 >
                   <SymbolView
                     name={option.value === ALL_CITIES ? { ios: 'globe.asia.australia.fill', android: 'public', web: 'public' } : { ios: 'mappin.circle.fill', android: 'location_on', web: 'location_on' }}
-                    tintColor={selected ? '#D5FF66' : '#A6B1A8'}
+                    tintColor={selected ? '#FFFFFF' : '#999999'}
                     size={18}
                   />
                   <Text style={[styles.rowText, selected && styles.rowTextSelected]}>{option.label}</Text>
@@ -64,14 +64,14 @@ export function CityPickerSheet({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet: { maxHeight: '70%', paddingHorizontal: 14, paddingTop: 8, borderTopLeftRadius: 18, borderTopRightRadius: 18, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#3B493F', marginBottom: 12 },
-  title: { color: '#A6B1A8', fontSize: 11, fontWeight: '900', letterSpacing: 1.2, paddingHorizontal: 6, marginBottom: 6 },
+  sheet: { maxHeight: '70%', paddingHorizontal: 14, paddingTop: 8, borderTopLeftRadius: 18, borderTopRightRadius: 18, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#333333', marginBottom: 12 },
+  title: { color: '#999999', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 1.2, paddingHorizontal: 6, marginBottom: 6 },
   list: { flexGrow: 0 },
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 10 },
-  rowSelected: { backgroundColor: '#20291C' },
-  rowPressed: { backgroundColor: '#212C23' },
-  rowText: { flex: 1, color: '#F1F5F1', fontSize: 15, fontWeight: '700' },
-  rowTextSelected: { color: '#D5FF66' },
-  check: { color: '#D5FF66', fontSize: 16, fontWeight: '900' },
+  rowSelected: { backgroundColor: '#1C1C1C' },
+  rowPressed: { backgroundColor: '#1C1C1C' },
+  rowText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_700Bold' },
+  rowTextSelected: { color: '#FFFFFF' },
+  check: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_900Black' },
 });

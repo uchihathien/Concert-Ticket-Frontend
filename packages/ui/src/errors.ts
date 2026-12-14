@@ -20,6 +20,8 @@ export interface ErrorCopy {
 export interface ApiErrorLike {
   code?: string | null;
   meta?: Record<string, unknown> | null;
+  /** Chỉ đọc cho vài mã mà backend đã viết sẵn lý do tiếng Việt (xem `errorMessage`). */
+  detail?: string | null;
 }
 
 const CATALOG: Record<string, ErrorCopy> = {
@@ -55,6 +57,11 @@ const CATALOG: Record<string, ErrorCopy> = {
   // --- inventory-service ---
   SESSION_NOT_FOUND: { message: 'Không tìm thấy suất diễn', display: 'banner' },
   SALES_CLOSED: { message: 'Suất này chưa mở bán hoặc đã đóng', display: 'banner' },
+
+  // --- khuyến mãi (catalog + ordering) ---
+  PROMOTION_INVALID: { message: 'Mã khuyến mãi không dùng được cho đơn này', display: 'inline' },
+  PROMOTION_NOT_FOUND: { message: 'Không tìm thấy mã khuyến mãi', display: 'banner' },
+  PROMOTION_CODE_TAKEN: { message: 'Mã này đã tồn tại trong tổ chức', display: 'inline' },
   SEAT_UNAVAILABLE: { message: 'Ghế vừa được người khác giữ', display: 'toast', retryable: true },
   ZONE_SOLD_OUT: { message: 'Khu vực này đã hết vé đứng', display: 'toast' },
   HOLD_LIMIT_EXCEEDED: { message: 'Vượt số vé tối đa mỗi lần giữ', display: 'toast' },
@@ -102,7 +109,8 @@ const CATALOG: Record<string, ErrorCopy> = {
   },
   STAFF_INVITATION_NOT_FOUND: { message: 'Không có lời mời nào cho người này', display: 'banner' },
   STAFF_ALREADY_ACTIVATED: {
-    message: 'Nhân viên đã kích hoạt tài khoản. Muốn thu quyền, hãy gỡ họ khỏi sự kiện hoặc khỏi tổ chức.',
+    message:
+      'Nhân viên đã kích hoạt tài khoản. Muốn thu quyền, hãy gỡ họ khỏi sự kiện hoặc khỏi tổ chức.',
     display: 'banner',
   },
   STAFF_INVITE_UNAVAILABLE: {
@@ -177,6 +185,12 @@ export function errorMessage(error: ApiErrorLike | null | undefined): string {
   }
   if (error?.code === 'CUSTOMER_LIMIT_EXCEEDED' && remaining !== null) {
     return `${copy.message} (còn được mua ${remaining} vé)`;
+  }
+  // Lý do mã không dùng được (hết hạn, chưa đạt tối thiểu, hết lượt…) do backend viết bằng tiếng
+  // Việt — khác hẳn quy ước `detail` tiếng Anh để ghi log của các mã khác. Câu chung chung ở đây
+  // khiến khách không biết nên đổi mã hay mua thêm vé.
+  if (error?.code === 'PROMOTION_INVALID' && error.detail) {
+    return error.detail;
   }
   // "Chưa xuất bản được" một mình không nói được gì; backend đã gửi kèm đủ danh sách vướng mắc.
   if (error?.code === 'PUBLISH_BLOCKED') {

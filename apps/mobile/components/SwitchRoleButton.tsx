@@ -21,7 +21,7 @@ export function SwitchRoleButton() {
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: '#3B493F' },
+  button: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: '#333333' },
   pressed: { opacity: 0.7 },
-  text: { color: '#D5FF66', fontSize: 13, fontWeight: '700' },
+  text: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
 });

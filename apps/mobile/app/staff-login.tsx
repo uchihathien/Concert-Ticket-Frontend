@@ -53,9 +53,9 @@ const styles = StyleSheet.create({
   content: { flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: loginTheme.logoWidth, height: loginTheme.logoHeight },
-  brandTag: { color: loginTheme.primary, fontSize: 14, fontWeight: '800' },
+  brandTag: { color: loginTheme.primary, fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
   heading: { gap: 8 },
-  title: { color: loginTheme.text, fontSize: loginTheme.titleFont, lineHeight: 31, fontWeight: '800', letterSpacing: -0.5 },
+  title: { color: loginTheme.text, fontSize: loginTheme.titleFont, lineHeight: 31, fontFamily: 'Inter_800ExtraBold', letterSpacing: -0.5 },
   copy: { color: loginTheme.muted, fontSize: 15, lineHeight: 22 },
   footnote: { color: loginTheme.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
 });

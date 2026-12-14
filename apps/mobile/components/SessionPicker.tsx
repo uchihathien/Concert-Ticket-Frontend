@@ -103,7 +103,7 @@ export function SessionPicker() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color="#D5FF66" />
+        <ActivityIndicator color="#FFFFFF" />
         <Text style={styles.muted}>Đang tải danh sách suất...</Text>
       </View>
     );
@@ -194,7 +194,7 @@ export function SessionPicker() {
               value={query}
               onChangeText={setQuery}
               placeholder="Tên sự kiện, địa điểm, ngày (vd 15/10)…"
-              placeholderTextColor="#6F7B72"
+              placeholderTextColor="#737373"
               accessibilityLabel="Tìm suất diễn"
               autoCapitalize="none"
               autoCorrect={false}
@@ -314,36 +314,36 @@ const styles = StyleSheet.create({
   loading: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10 },
   content: { gap: 18 },
   list: { gap: 12 },
-  sectionTitle: { color: '#A6B1A8', fontSize: 10, fontWeight: '800', letterSpacing: 1.4, marginBottom: 2 },
+  sectionTitle: { color: '#999999', fontSize: 10, fontFamily: 'Inter_800ExtraBold', letterSpacing: 1.4, marginBottom: 2 },
   invitations: { gap: 9 },
-  invitationCard: { padding: 14, borderRadius: 8, borderWidth: 1, borderColor: '#536245', backgroundColor: '#20291C' },
-  invitationRole: { color: '#F1F5F1', fontSize: 12, fontWeight: '700', marginTop: 6 },
-  acceptButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14, borderRadius: 7, backgroundColor: '#D5FF66' },
-  acceptText: { color: '#17210D', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  invitationCard: { padding: 14, borderRadius: 8, borderWidth: 1, borderColor: '#536245', backgroundColor: '#1C1C1C' },
+  invitationRole: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_700Bold', marginTop: 6 },
+  acceptButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14, borderRadius: 7, backgroundColor: '#FFFFFF' },
+  acceptText: { color: '#000000', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 0.5 },
   disabled: { opacity: 0.5 },
-  notice: { color: '#D5FF66', fontSize: 12, lineHeight: 18 },
-  eventCard: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  organization: { color: '#D5FF66', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  event: { color: '#F1F5F1', fontSize: 17, fontWeight: '800', lineHeight: 22, marginTop: 6 },
-  sessionCount: { color: '#95A298', fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: 12, marginBottom: 8 },
+  notice: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  eventCard: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  organization: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 0.8 },
+  event: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold', lineHeight: 22, marginTop: 6 },
+  sessionCount: { color: '#95A298', fontSize: 11, fontFamily: 'Inter_800ExtraBold', letterSpacing: 0.8, marginTop: 12, marginBottom: 8 },
   sessionList: { gap: 8 },
   // Mỗi suất một nút: giờ to (thứ nhân viên đối chiếu với lịch trực), ngày nhỏ bên cạnh.
-  sessionButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#121912' },
-  sessionButtonPressed: { borderColor: '#D5FF66', backgroundColor: '#212C23' },
-  sessionTime: { color: '#D5FF66', fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  sessionDay: { flex: 1, color: '#A6B1A8', fontSize: 13 },
-  arrow: { color: '#D5FF66', fontSize: 22, fontWeight: '700' },
-  state: { padding: 16, borderRadius: 8, backgroundColor: '#19221B', borderWidth: 1, borderColor: '#344238' },
-  title: { color: '#F1F5F1', fontSize: 14, fontWeight: '800' },
-  muted: { color: '#A6B1A8', fontSize: 11, lineHeight: 17, marginTop: 5 },
-  error: { color: '#FF8C79', fontSize: 12, lineHeight: 18 },
+  sessionButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: '#333333', backgroundColor: '#121912' },
+  sessionButtonPressed: { borderColor: '#FFFFFF', backgroundColor: '#1C1C1C' },
+  sessionTime: { color: '#FFFFFF', fontSize: 18, fontFamily: 'Inter_900Black', fontVariant: ['tabular-nums'] },
+  sessionDay: { flex: 1, color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular' },
+  arrow: { color: '#FFFFFF', fontSize: 22, fontFamily: 'Inter_700Bold' },
+  state: { padding: 16, borderRadius: 8, backgroundColor: '#141414', borderWidth: 1, borderColor: '#262626' },
+  title: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
+  muted: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17, marginTop: 5 },
+  error: { color: '#FF8A80', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18 },
   retry: { alignSelf: 'flex-start', marginTop: 12, paddingVertical: 8 },
-  retryText: { color: '#D5FF66', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  retryText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 1 },
   pressed: { opacity: 0.8 },
-  searchBox: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#344238', backgroundColor: '#121912' },
-  searchIcon: { color: '#A6B1A8', fontSize: 18 },
-  searchInput: { flex: 1, minHeight: 46, color: '#F1F5F1', fontSize: 14 },
+  searchBox: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#262626', backgroundColor: '#121912' },
+  searchIcon: { color: '#999999', fontSize: 18, fontFamily: 'Inter_400Regular' },
+  searchInput: { flex: 1, minHeight: 46, color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_400Regular' },
   clearButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: '#273228' },
-  clearText: { color: '#F1F5F1', fontSize: 18, lineHeight: 20, fontWeight: '700' },
-  resultCount: { color: '#A6B1A8', fontSize: 11 },
+  clearText: { color: '#FFFFFF', fontSize: 18, lineHeight: 20, fontFamily: 'Inter_700Bold' },
+  resultCount: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular' },
 });

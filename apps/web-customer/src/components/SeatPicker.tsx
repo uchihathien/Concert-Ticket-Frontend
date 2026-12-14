@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {
   ApiError,
+  checkPromotion,
   placeOrder,
   seatPositionsFitFloorPlan,
   useApiClient,
@@ -25,10 +26,11 @@ import {
   groupZonesByPrice,
 } from '@nexaticket/ui';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ApiErrorState } from './ApiErrorState';
 import styles from './booking.module.css';
 import { VENUE_3D_PANEL_ID, Venue3DPanel, Venue3DZoneButton } from './venue-3d/Venue3DPanel';
+import { tierLabel } from '@nexaticket/ui';
 
 export interface SeatPickerProps {
   eventSessionId: string;
@@ -81,7 +83,10 @@ export function SeatPicker({
 }: SeatPickerProps) {
   const router = useRouter();
   const client = useApiClient();
-  const { data, isPending, isError, error, refetch } = useSeatMap(eventSessionId);
+  // Gốc realtime-gateway; bỏ trống thì SDK suy ra từ gốc API (cùng máy, cổng 8100).
+  const { data, isPending, isError, error, refetch } = useSeatMap(eventSessionId, {
+    realtimeUrl: process.env.NEXT_PUBLIC_REALTIME_URL || undefined,
+  });
   // Mặt bằng hỏng KHÔNG chặn việc mua vé: nó chỉ quyết định có vẽ được sơ đồ hay không. Nên không
   // có `isError` nào ở đây — thiếu mặt bằng thì phần sơ đồ biến mất, danh sách khu vẫn nguyên.
   const { data: floorPlan } = usePublicFloorPlan(eventSlug);
@@ -100,8 +105,21 @@ export function SeatPicker({
   const [view3dOpen, setView3dOpen] = useState(false);
   const [previewZone, setPreviewZone] = useState<string | null>(null);
 
+  // Mã khuyến mãi: chữ khách đang gõ, và mã đã được Catalog xác nhận kèm số tiền giảm xem trước.
+  const [promoInput, setPromoInput] = useState('');
+  /** `forTotal`: tạm tính mà số giảm này được tính cho — lệch với tạm tính hiện tại thì hỏi lại. */
+  const [promo, setPromo] = useState<{
+    code: string;
+    discountVnd: number;
+    forTotal: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
   const holdKey = useIdempotencyKey([quantities]);
-  const orderKey = useIdempotencyKey([quantities]);
+  // Mã đi cùng lần đặt đơn: đổi mã là một ý định mua khác, phải có khoá khác — giữ khoá cũ thì lần
+  // thử với mã mới nhận lại kết quả của lần thử với mã cũ.
+  const orderKey = useIdempotencyKey([quantities, promo?.code ?? null]);
 
   const map = data?.data ?? null;
 
@@ -157,6 +175,62 @@ export function SeatPicker({
   const overAllowance = allowance !== null && unitCount > allowance.remaining;
   /** Còn mua được bao nhiêu SAU lựa chọn đang có — con số khách cần, không phải con số lúc mở trang. */
   const remainingAfterPick = allowance !== null ? Math.max(0, allowance.remaining - unitCount) : 0;
+
+  /**
+   * Tạm tính đổi thì số tiền giảm cũng đổi (mã phần trăm, đơn tối thiểu) — hỏi lại Catalog thay vì
+   * giữ con số cũ. Số giảm thật vẫn do Ordering chốt lúc đặt đơn; đây chỉ là để khách thấy đúng.
+   */
+  const appliedCode = promo?.code ?? null;
+  const promoTotal = promo?.forTotal ?? null;
+  useEffect(() => {
+    if (!appliedCode || promoTotal === total) return;
+    let cancelled = false;
+    // Bỏ hết vé thì bỏ luôn mã — không có gì để giảm. Làm trong promise để không đặt state đồng bộ
+    // ngay trong effect.
+    const request =
+      total === 0
+        ? Promise.resolve(null)
+        : checkPromotion(client, eventSessionId, appliedCode, total).then((result) => ({
+            ...result,
+            forTotal: total,
+          }));
+    request
+      .then((result) => {
+        if (!cancelled) setPromo(result);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setPromo(null);
+        setPromoError(messageOf(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedCode, promoTotal, total, client, eventSessionId]);
+
+  async function applyPromo() {
+    const code = promoInput.trim();
+    if (!code || total === 0 || checkingPromo) return;
+    setCheckingPromo(true);
+    setPromoError(null);
+    try {
+      const result = await checkPromotion(client, eventSessionId, code, total);
+      setPromo({ ...result, forTotal: total });
+    } catch (error) {
+      setPromo(null);
+      setPromoError(messageOf(error));
+    } finally {
+      setCheckingPromo(false);
+    }
+  }
+
+  function removePromo() {
+    setPromo(null);
+    setPromoError(null);
+    setPromoInput('');
+  }
+
+  const discount = promo ? Math.min(promo.discountVnd, total) : 0;
 
   const pickedZones = useMemo(() => new Set(picked.map((line) => line.offer.zoneCode)), [picked]);
 
@@ -218,7 +292,11 @@ export function SeatPicker({
         idempotencyKey: holdKey.getKey(),
       });
 
-      const order = await placeOrder(client, { holdId: hold.holdId }, orderKey.getKey());
+      const order = await placeOrder(
+        client,
+        { holdId: hold.holdId, promotionCode: promo?.code },
+        orderKey.getKey(),
+      );
 
       // `replace` chứ không `push`: quay lại trang chọn chỗ sau khi đã có đơn là quay về một bảng
       // số chỗ mà những vé vừa lấy đã bị trừ đi.
@@ -227,6 +305,8 @@ export function SeatPicker({
       // Giữ chỗ hỏng gần như luôn vì người khác vừa lấy mất chỗ, hoặc vì chạm trần mua. Cả hai đều
       // cần số liệu mới: giữ nguyên màn hình cũ thì khách bấm lại đúng con số vừa bị từ chối.
       setFailure(messageOf(error));
+      // Mã bị từ chối lúc chốt đơn (vừa hết lượt, vừa hết hạn): bỏ mã để lần bấm sau không vấp lại.
+      if (error instanceof ApiError && error.code === 'PROMOTION_INVALID') setPromo(null);
       setQuantities({});
       void refetch();
       setSubmitting(false);
@@ -420,7 +500,70 @@ export function SeatPicker({
             Tạm tính
             {unitCount > 0 ? <span className={styles.totalCount}> · {unitCount} vé</span> : null}
           </span>
-          <MoneyText amountVnd={total} strong />
+          <MoneyText amountVnd={total} strong={!promo} />
+        </div>
+
+        <div className={styles.promo}>
+          {promo ? (
+            <>
+              <div className={styles.promoApplied}>
+                <span>
+                  Mã <strong>{promo.code}</strong>
+                </span>
+                <span className={styles.promoDiscount}>−{formatVnd(discount)}</span>
+                <button
+                  type="button"
+                  className={styles.remove}
+                  onClick={removePromo}
+                  aria-label={`Bỏ mã ${promo.code}`}
+                >
+                  ×
+                </button>
+              </div>
+              <div className={styles.total}>
+                <span>Tổng thanh toán</span>
+                <MoneyText amountVnd={total - discount} strong />
+              </div>
+            </>
+          ) : (
+            <form
+              className={styles.promoForm}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void applyPromo();
+              }}
+            >
+              <input
+                className={styles.promoInput}
+                value={promoInput}
+                onChange={(event) => {
+                  setPromoInput(event.target.value.toUpperCase());
+                  setPromoError(null);
+                }}
+                placeholder="Mã khuyến mãi"
+                aria-label="Mã khuyến mãi"
+                maxLength={32}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={!promoInput.trim() || total === 0 || checkingPromo}
+                loading={checkingPromo}
+              >
+                Áp dụng
+              </Button>
+            </form>
+          )}
+          {promoError ? (
+            <p className={styles.failure} role="alert">
+              {promoError}
+            </p>
+          ) : null}
+          {!promo && total === 0 && promoInput.trim() ? (
+            <p className={styles.allowance}>Chọn vé trước rồi áp mã.</p>
+          ) : null}
         </div>
 
         {allowance !== null ? (
@@ -597,7 +740,7 @@ function ZoneRow({
         <div>
           <h3 className={styles.zoneName}>{offer.name}</h3>
           <p className={styles.zoneMeta}>
-            {offer.tierName ? `Hạng ${offer.tierName} · ` : ''}
+            {offer.tierName ? `${tierLabel(offer.tierName)} · ` : ''}
             {offer.available > 0 ? `Còn ${formatNumber(offer.available)} ${unit}` : `Hết ${unit}`}
             {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
           </p>

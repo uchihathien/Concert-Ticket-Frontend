@@ -78,15 +78,15 @@ function PromptBody({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: 'rgba(0, 0, 0, 0.66)' },
-  sheet: { borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', padding: 18 },
-  title: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
-  description: { color: '#A6B1A8', fontSize: 13, lineHeight: 19, marginTop: 6 },
-  input: { minHeight: 48, marginTop: 14, borderRadius: 8, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#111713', color: '#F1F5F1', fontSize: 16, paddingHorizontal: 12 },
+  sheet: { borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', padding: 18 },
+  title: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  description: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, marginTop: 6 },
+  input: { minHeight: 48, marginTop: 14, borderRadius: 8, borderWidth: 1, borderColor: '#333333', backgroundColor: '#090909', color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_400Regular', paddingHorizontal: 12 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  cancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#3B493F' },
-  cancelText: { color: '#C2CCC4', fontSize: 14, fontWeight: '700' },
-  confirm: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#D5FF66' },
-  confirmText: { color: '#17210D', fontSize: 14, fontWeight: '800' },
+  cancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#333333' },
+  cancelText: { color: '#C2CCC4', fontSize: 14, fontFamily: 'Inter_700Bold' },
+  confirm: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#FFFFFF' },
+  confirmText: { color: '#000000', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
 });

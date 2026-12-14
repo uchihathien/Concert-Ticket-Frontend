@@ -78,7 +78,7 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             {loading ? (
-              <ActivityIndicator color="#D5FF66" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.emptyText}>
                 {error
@@ -122,25 +122,25 @@ function firstParam(value: string | string[] | undefined) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   header: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingRight: 14, borderBottomWidth: 1, borderBottomColor: '#26312A', gap: 4 },
   back: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  backText: { color: '#F1F5F1', fontSize: 34, lineHeight: 38 },
+  backText: { color: '#FFFFFF', fontSize: 34, fontFamily: 'Inter_400Regular', lineHeight: 38 },
   headerText: { flex: 1, minWidth: 0 },
-  eyebrow: { color: '#95A298', fontSize: 9, fontWeight: '900', letterSpacing: 1.4 },
-  title: { color: '#F1F5F1', fontSize: 15, fontWeight: '800', marginTop: 3 },
-  summary: { color: '#D5FF66', fontSize: 11, fontWeight: '800' },
-  search: { minHeight: 46, margin: 12, marginBottom: 4, borderRadius: 8, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#19221B', color: '#F1F5F1', fontSize: 14, paddingHorizontal: 12 },
+  eyebrow: { color: '#95A298', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 1.4 },
+  title: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold', marginTop: 3 },
+  summary: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_800ExtraBold' },
+  search: { minHeight: 46, margin: 12, marginBottom: 4, borderRadius: 8, borderWidth: 1, borderColor: '#333333', backgroundColor: '#141414', color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_400Regular', paddingHorizontal: 12 },
   list: { flexGrow: 1, padding: 12, gap: 8 },
-  row: { borderRadius: 9, borderLeftWidth: 4, backgroundColor: '#19221B', paddingHorizontal: 12, paddingVertical: 10 },
+  row: { borderRadius: 9, borderLeftWidth: 4, backgroundColor: '#141414', paddingHorizontal: 12, paddingVertical: 10 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  time: { color: '#F1F5F1', fontSize: 13, fontWeight: '800' },
-  direction: { overflow: 'hidden', borderRadius: 4, backgroundColor: '#26331F', color: '#D5FF66', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, paddingHorizontal: 6, paddingVertical: 2 },
+  time: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
+  direction: { overflow: 'hidden', borderRadius: 4, backgroundColor: '#26331F', color: '#FFFFFF', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 0.8, paddingHorizontal: 6, paddingVertical: 2 },
   directionOut: { backgroundColor: '#1B2B40', color: '#8CC2FF' },
-  result: { flex: 1, textAlign: 'right', fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
-  holder: { color: '#F1F5F1', fontSize: 14, fontWeight: '700', marginTop: 6 },
-  meta: { color: '#A6B1A8', fontSize: 12, marginTop: 2 },
-  note: { color: '#C1CBC3', fontSize: 12, lineHeight: 17, marginTop: 4 },
+  result: { flex: 1, textAlign: 'right', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 0.4 },
+  holder: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold', marginTop: 6 },
+  meta: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  note: { color: '#C1CBC3', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17, marginTop: 4 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-  emptyText: { color: '#A6B1A8', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  emptyText: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, textAlign: 'center' },
 });

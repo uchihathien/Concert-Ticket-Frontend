@@ -172,3 +172,5 @@ export type { ToastInput, ToastTone } from './components/Toast';
 export { useDebouncedValue } from './hooks/useDebouncedValue';
 export { useCountdown } from './hooks/useCountdown';
 export type { CountdownOptions, CountdownState } from './hooks/useCountdown';
+
+export { tierLabel } from './tier-label';
