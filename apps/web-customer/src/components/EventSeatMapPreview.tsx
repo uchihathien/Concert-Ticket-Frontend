@@ -8,6 +8,7 @@ import styles from './seat-map-preview.module.css';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
 import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
 import { VenueMap2D } from './venue-3d/VenueMap2D';
+import { tierLabel } from '@nexaticket/ui';
 
 export interface EventSeatMapPreviewProps {
   eventSlug: string;
@@ -271,7 +272,7 @@ function ZonePrices({
               {/* Hạng vé bán ở khu này — cầu nối với bảng "Thông tin vé". Mã khu (KHU-A) không nói
                   gì thêm với khách nên chỉ hiện khi không có tên hạng vé riêng. */}
               <span className={styles.zoneCode}>
-                {price.tiers.length > 0 ? `Hạng ${price.tiers.join(', ')}` : zoneCode}
+                {price.tiers.length > 0 ? price.tiers.map(tierLabel).join(' · ') : zoneCode}
               </span>
             </span>
             <span className={styles.zonePrice}>

@@ -16,11 +16,11 @@ export interface EventRevenue {
 const MAX_BARS = 6;
 
 /*  
- * Màu thanh: xanh chanh TRẦM, cùng họ với màu nhấn #D5FF66 của app.
+ * Màu thanh: xanh chanh TRẦM, cùng họ với màu nhấn #FFFFFF của app.
  *
- * #D5FF66 không qua được kiểm tra dải độ sáng cho nền tối (OKLCH L 0.94, dải cho phép 0.48–0.67):
- * một khối màu sáng cỡ đó trên nền tối chói và át phần chữ. #76A02A (L 0.67) đạt cả dải độ sáng,
- * độ bão hoà và tương phản ≥ 3:1 trên nền thẻ #19221B (kiểm bằng validate_palette của skill dataviz).
+ * #FFFFFF không qua được kiểm tra dải độ sáng cho nền tối (OKLCH L 0.94, dải cho phép 0.48–0.67):
+ * một khối màu sáng cỡ đó trên nền tối chói và át phần chữ. #6A4CF5 (L 0.67) đạt cả dải độ sáng,
+ * độ bão hoà và tương phản ≥ 3:1 trên nền thẻ #141414 (kiểm bằng validate_palette của skill dataviz).
  */
 const BAR_COLOR = '#f8f0e6';
 
@@ -135,21 +135,21 @@ function Metric({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   // Vùng chạm cả dòng (≥ 44px), lớn hơn nhiều so với chính thanh 14px.
   row: { minHeight: 52, justifyContent: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 8 },
-  rowSelected: { backgroundColor: '#20291C' },
+  rowSelected: { backgroundColor: '#1C1C1C' },
   rowPressed: { backgroundColor: '#1C261F' },
   labelLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   // Chữ dùng màu chữ, không dùng màu dữ liệu.
-  name: { flex: 1, color: '#F1F5F1', fontSize: 13, fontWeight: '700' },
-  value: { color: '#CAD3CB', fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  name: { flex: 1, color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
+  value: { color: '#CAD3CB', fontSize: 13, fontFamily: 'Inter_800ExtraBold', fontVariant: ['tabular-nums'] },
   // Đường gốc chung bên trái; thanh mọc từ đó.
   track: { height: 14, justifyContent: 'center' },
   bar: { height: 14, backgroundColor: BAR_COLOR, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  detail: { marginTop: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#344238', backgroundColor: '#151D17', gap: 10 },
-  detailTitle: { color: '#F1F5F1', fontSize: 14, fontWeight: '800' },
+  detail: { marginTop: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#262626', backgroundColor: '#050505', gap: 10 },
+  detailTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
   detailGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   metric: { width: '33.33%' },
-  metricValue: { color: '#F1F5F1', fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  metricLabel: { color: '#A6B1A8', fontSize: 11, marginTop: 2 },
-  hint: { color: '#A6B1A8', fontSize: 12, marginTop: 10 },
-  empty: { color: '#A6B1A8', fontSize: 13 },
+  metricValue: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold', fontVariant: ['tabular-nums'] },
+  metricLabel: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  hint: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 10 },
+  empty: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular' },
 });

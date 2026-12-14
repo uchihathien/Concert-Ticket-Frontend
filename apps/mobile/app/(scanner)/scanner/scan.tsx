@@ -332,7 +332,7 @@ export default function ScanScreen() {
   if (resolving) {
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.center}><ActivityIndicator color="#D5FF66" size="large" /></View>
+        <View style={styles.center}><ActivityIndicator color="#FFFFFF" size="large" /></View>
       </SafeAreaView>
     );
   }
@@ -458,7 +458,7 @@ export default function ScanScreen() {
               </Text>
             </View>
           ) : null}
-          {busy ? <ActivityIndicator color="#D5FF66" style={styles.spinner} /> : null}
+          {busy ? <ActivityIndicator color="#FFFFFF" style={styles.spinner} /> : null}
         </View>
 
         <View style={styles.tools}>
@@ -619,61 +619,61 @@ function firstParam(value: string | string[] | undefined) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   scrollView: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingBottom: 14 },
   header: { minHeight: 66, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#26312A', gap: 10 },
   sessionInfo: { flex: 1, minWidth: 0 },
-  eyebrow: { color: '#95A298', fontSize: 9, fontWeight: '900', letterSpacing: 1.4 },
-  session: { color: '#F1F5F1', fontSize: 15, fontWeight: '800', marginTop: 3 },
-  sessionMeta: { color: '#95A298', fontSize: 11, marginTop: 2 },
-  headerButton: { minHeight: 38, justifyContent: 'center', borderRadius: 7, borderWidth: 1, borderColor: '#3B493F', paddingHorizontal: 10 },
-  headerButtonText: { color: '#D5FF66', fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
+  eyebrow: { color: '#95A298', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 1.4 },
+  session: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_800ExtraBold', marginTop: 3 },
+  sessionMeta: { color: '#95A298', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  headerButton: { minHeight: 38, justifyContent: 'center', borderRadius: 7, borderWidth: 1, borderColor: '#333333', paddingHorizontal: 10 },
+  headerButtonText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  signOut: { minHeight: 38, justifyContent: 'center', borderRadius: 7, borderWidth: 1, borderColor: '#3B493F', paddingHorizontal: 10 },
-  signOutText: { color: '#A6B1A8', fontSize: 12, fontWeight: '700' },
+  signOut: { minHeight: 38, justifyContent: 'center', borderRadius: 7, borderWidth: 1, borderColor: '#333333', paddingHorizontal: 10 },
+  signOutText: { color: '#999999', fontSize: 12, fontFamily: 'Inter_700Bold' },
   endShift: { minHeight: 38, justifyContent: 'center', borderRadius: 7, borderWidth: 1, borderColor: '#FF9B84', paddingHorizontal: 10 },
-  endShiftText: { color: '#FF9B84', fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
+  endShiftText: { color: '#FF9B84', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
   disabledButton: { opacity: 0.55 },
   offlineBanner: { marginHorizontal: 12, marginTop: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 9, backgroundColor: '#FFC773' },
-  offlineText: { color: '#2C2416', fontSize: 12, fontWeight: '900', letterSpacing: 0.6 },
-  offlineHint: { color: '#2C2416', fontSize: 11, marginTop: 3 },
+  offlineText: { color: '#2C2416', fontSize: 12, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
+  offlineHint: { color: '#2C2416', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 3 },
   syncBanner: { marginHorizontal: 12, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, borderWidth: 1, borderColor: '#D9902F' },
-  syncText: { color: '#FFC773', fontSize: 11, fontWeight: '800' },
+  syncText: { color: '#FFC773', fontSize: 11, fontFamily: 'Inter_800ExtraBold' },
   verdictRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  offlineTag: { color: '#2C2416', backgroundColor: '#FFC773', fontSize: 10, fontWeight: '900', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  offlineTag: { color: '#2C2416', backgroundColor: '#FFC773', fontSize: 10, fontFamily: 'Inter_900Black', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
   counts: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 10 },
-  count: { flex: 1, minHeight: 56, justifyContent: 'center', borderRadius: 9, backgroundColor: '#19221B', paddingHorizontal: 10 },
-  countLabel: { color: '#95A298', fontSize: 8, fontWeight: '900', letterSpacing: 1 },
-  countValue: { color: '#F1F5F1', fontSize: 20, fontWeight: '900', marginTop: 2 },
-  gateValue: { color: '#F1F5F1', fontSize: 13, fontWeight: '800', marginTop: 6 },
+  count: { flex: 1, minHeight: 56, justifyContent: 'center', borderRadius: 9, backgroundColor: '#141414', paddingHorizontal: 10 },
+  countLabel: { color: '#95A298', fontSize: 8, fontFamily: 'Inter_900Black', letterSpacing: 1 },
+  countValue: { color: '#FFFFFF', fontSize: 20, fontFamily: 'Inter_900Black', marginTop: 2 },
+  gateValue: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold', marginTop: 6 },
   modes: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 10 },
   mode: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 2, borderColor: '#2C372F', backgroundColor: '#161D18' },
-  modeText: { color: '#7F8C83', fontSize: 16, fontWeight: '900', letterSpacing: 1.5 },
-  cameraShell: { height: 300, marginHorizontal: 12, marginTop: 10, overflow: 'hidden', borderRadius: 12, borderWidth: 2, backgroundColor: '#19221B' },
+  modeText: { color: '#7F8C83', fontSize: 16, fontFamily: 'Inter_900Black', letterSpacing: 1.5 },
+  cameraShell: { height: 300, marginHorizontal: 12, marginTop: 10, overflow: 'hidden', borderRadius: 12, borderWidth: 2, backgroundColor: '#141414' },
   permission: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  permissionTitle: { color: '#F1F5F1', fontSize: 18, fontWeight: '800' },
-  permissionCopy: { color: '#A6B1A8', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8, marginBottom: 10 },
+  permissionTitle: { color: '#FFFFFF', fontSize: 18, fontFamily: 'Inter_800ExtraBold' },
+  permissionCopy: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18, textAlign: 'center', marginTop: 8, marginBottom: 10 },
   reticleWrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   reticle: { width: 200, aspectRatio: 1, borderWidth: 2, borderRadius: 20 },
-  cameraHint: { color: '#F1F5F1', fontSize: 11, fontWeight: '900', letterSpacing: 1.2, marginTop: 14, textShadowColor: '#000000', textShadowRadius: 8 },
+  cameraHint: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 1.2, marginTop: 14, textShadowColor: '#000000', textShadowRadius: 8 },
   spinner: { position: 'absolute', top: 12, right: 12 },
   tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 10 },
-  tool: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#3B493F' },
-  toolText: { color: '#D5FF66', fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
+  tool: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#333333' },
+  toolText: { color: '#FFFFFF', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
   resultPanel: { margin: 12, marginBottom: 0, padding: 16, borderRadius: 10, borderWidth: 2 },
-  verdict: { fontSize: 24, fontWeight: '900' },
-  holder: { color: '#F1F5F1', fontSize: 17, fontWeight: '800', marginTop: 8 },
-  ticketInfo: { color: '#DCE4DD', fontSize: 13, fontWeight: '700', marginTop: 4 },
-  resultHint: { color: '#C1CBC3', fontSize: 13, lineHeight: 19, marginTop: 8 },
+  verdict: { fontSize: 24, fontFamily: 'Inter_900Black' },
+  holder: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold', marginTop: 8 },
+  ticketInfo: { color: '#DCE4DD', fontSize: 13, fontFamily: 'Inter_700Bold', marginTop: 4 },
+  resultHint: { color: '#C1CBC3', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19, marginTop: 8 },
   override: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, borderRadius: 8, borderWidth: 1, borderColor: '#FF9B84' },
-  overrideText: { color: '#FF9B84', fontSize: 12, fontWeight: '900', letterSpacing: 0.6 },
+  overrideText: { color: '#FF9B84', fontSize: 12, fontFamily: 'Inter_900Black', letterSpacing: 0.6 },
   footer: { paddingHorizontal: 22, paddingVertical: 16 },
-  footerCopy: { color: '#89958C', fontSize: 11, lineHeight: 17 },
-  actionButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: '#D5FF66', paddingHorizontal: 15 },
-  actionText: { color: '#17210D', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  footerCopy: { color: '#89958C', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17 },
+  actionButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: '#FFFFFF', paddingHorizontal: 15 },
+  actionText: { color: '#000000', fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 0.5 },
   pressed: { opacity: 0.8 },
   center: { flex: 1, justifyContent: 'center', padding: 24 },
-  title: { color: '#F1F5F1', fontSize: 24, fontWeight: '900' },
-  copy: { color: '#A6B1A8', fontSize: 13, lineHeight: 20, marginVertical: 12 },
+  title: { color: '#FFFFFF', fontSize: 24, fontFamily: 'Inter_900Black' },
+  copy: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 20, marginVertical: 12 },
 });

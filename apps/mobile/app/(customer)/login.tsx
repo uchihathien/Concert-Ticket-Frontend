@@ -7,7 +7,7 @@ import { brandLogo, loginTheme } from '@/constants/login-theme';
 /**
  * Màn chưa đăng nhập của app khách.
  *
- * Dựng giống thẻ form trên trang Keycloak (theme `nexaticket-lime`) mà nút bên dưới sẽ mở: cùng
+ * Dựng giống thẻ form trên trang Keycloak (theme `nexaticket`, tông Framer như web) mà nút bên dưới sẽ mở: cùng
  * nền, logo ở đầu, tiêu đề cùng cỡ, nút chính rộng hết chiều ngang. Hai màn nối tiếp nhau trong vài
  * giây nên phải nhìn như một — người dùng không được thấy giao diện "nhảy" khi trình duyệt mở ra.
  *
@@ -30,7 +30,11 @@ export default function LoginScreen() {
         {Platform.OS === 'web' ? (
           <Text style={styles.notice}>Đăng nhập native khả dụng trong ứng dụng iOS và Android.</Text>
         ) : (
-          <LoginButton />
+          <View style={styles.actions}>
+            <LoginButton />
+            <LoginButton mode="google" variant="secondary" />
+            <LoginButton mode="register" variant="link" label="Chưa có tài khoản? Tạo tài khoản" />
+          </View>
         )}
         <Text style={styles.footnote}>
           Bạn sẽ nhập mật khẩu trên trang đăng nhập bảo mật của NexaTicket, rồi quay lại đúng chỗ đang xem.
@@ -48,8 +52,9 @@ const styles = StyleSheet.create({
   content: { flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 60, gap: 20 },
   logo: { width: loginTheme.logoWidth, height: loginTheme.logoHeight },
   heading: { gap: 8 },
-  title: { color: loginTheme.text, fontSize: loginTheme.titleFont, lineHeight: 31, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { color: loginTheme.muted, fontSize: 15, lineHeight: 22 },
-  notice: { color: loginTheme.muted, fontSize: 14, lineHeight: 20 },
-  footnote: { color: loginTheme.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  actions: { gap: 12 },
+  title: { color: loginTheme.text, fontSize: loginTheme.titleFont, lineHeight: 31, fontFamily: loginTheme.fontSemiBold, letterSpacing: -0.8 },
+  subtitle: { color: loginTheme.muted, fontSize: 15, lineHeight: 22, fontFamily: loginTheme.fontRegular },
+  notice: { color: loginTheme.muted, fontSize: 14, lineHeight: 20, fontFamily: loginTheme.fontRegular },
+  footnote: { color: loginTheme.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', fontFamily: loginTheme.fontRegular },
 });

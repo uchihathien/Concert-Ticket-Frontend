@@ -112,7 +112,7 @@ export function SupportLauncher() {
           </div>
 
           <div className={styles.panelBody}>
-            <SupportChat eventContext={eventContext} />
+            <SupportChat eventContext={eventContext} inPanel />
           </div>
         </div>
       ) : null}

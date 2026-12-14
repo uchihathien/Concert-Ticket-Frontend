@@ -27,7 +27,10 @@
 
 .chat {
   display: grid;
+  /* Một cột co được, không rộng theo nội dung. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nt-space-3);
+  min-width: 0;
   border: 1px solid var(--nt-border);
   border-radius: var(--nt-radius-lg);
   background: var(--nt-surface);
@@ -41,11 +44,22 @@
 .messages {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* Chừa đáy để tin cuối không dính mép, và mép phải cho thanh cuộn khỏi đè lên bong bóng. */
+  padding: 0 var(--nt-space-1) var(--nt-space-3) 0;
   display: grid;
+  /*
+   * MỘT cột `minmax(0, 1fr)`, không để cột tự co giãn theo nội dung. Cột tự động rộng bằng phần tử
+   * rộng nhất — một thẻ đặt vé 440px, một nút không xuống dòng — nên trong khung nổi 320px cả cột
+   * rộng hơn khung, mọi bong bóng tính "80%" theo cột ấy, và `overflow` của danh sách cắt mất chữ
+   * sát mép phải.
+   */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--nt-space-3);
   max-height: 48vh;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scroll-behavior: smooth;
 }
 
@@ -57,11 +71,15 @@
 }
 
 .message {
+  box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nt-space-1);
   border-radius: var(--nt-radius);
-  padding: var(--nt-space-3);
-  max-width: 80%;
+  padding: var(--nt-space-3) var(--nt-space-4);
+  min-width: 0;
+  max-width: 85%;
+  overflow-wrap: anywhere;
 }
 
 .fromUser {
@@ -96,7 +114,11 @@
 .body {
   margin: 0;
   white-space: pre-wrap;
+  /* Đường dẫn hay mã đơn dài không có dấu cách vẫn phải xuống dòng, không đẩy bong bóng ra ngoài. */
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-size: 15px;
+  line-height: 1.5;
 }
 
 .handoffBanner {
@@ -209,11 +231,16 @@
  * thoại, và một liên kết chữ lẫn vào đoạn văn thì khách đọc qua mà không nhận ra đó là chỗ bấm.
  */
 .ticketLink {
-  display: inline-flex;
+  /* Dòng riêng, dưới tên sự kiện: chen giữa câu thì chật, và trên màn hẹp nút bị cắt đôi. */
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: var(--nt-space-1);
-  margin-top: var(--nt-space-1);
-  padding: 2px var(--nt-space-2);
+  margin: var(--nt-space-2) 0 var(--nt-space-1);
+  padding: var(--nt-space-1) var(--nt-space-3);
+  min-height: 32px;
+  white-space: normal;
   border: 1px solid var(--nt-accent);
   border-radius: var(--nt-radius);
   background: color-mix(in srgb, var(--nt-accent) 12%, transparent);
@@ -241,6 +268,15 @@
 .cardItem {
   max-width: 100%;
   width: min(100%, 440px);
+  /* Thẻ đã có viền và đệm riêng; bỏ đệm của bong bóng để thẻ không bị thụt hai lần. */
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.card {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .card {
@@ -406,4 +442,24 @@
 .chip:focus-visible {
   outline: none;
   box-shadow: var(--nt-focus);
+}
+
+/*
+ * Trong khung nổi: phần chat lấp đầy khung, danh sách tin nhắn là phần co giãn và tự cuộn, ô nhập
+ * luôn ở đáy. Trang /support vẫn dùng kiểu mặc định (danh sách cao tối đa 48vh).
+ */
+.chatPanel {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-auto-rows: auto;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.chatPanel .messages {
+  max-height: none;
+  min-height: 0;
 }

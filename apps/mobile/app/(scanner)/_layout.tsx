@@ -10,7 +10,7 @@ export const unstable_settings = { initialRouteName: 'scanner/index' };
 
 export default function ScannerLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#111713' } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#090909' } }}>
       <Stack.Screen name="scanner/index" />
       <Stack.Screen name="scanner/scan" />
       <Stack.Screen name="scanner/history" />

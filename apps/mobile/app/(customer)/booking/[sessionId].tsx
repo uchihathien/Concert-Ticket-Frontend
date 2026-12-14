@@ -1,25 +1,35 @@
 import {
   ApiError,
+  SEAT_MAP_POLL_MS,
+  SEAT_MAP_SAFETY_POLL_MS,
+  checkPromotion,
   fetchSeatMap,
   getPublicFloorPlan,
   newIdempotencyKey,
   placeHold,
   placeOrder,
+  realtimeUrlFromApi,
   seatPositionsFitFloorPlan,
+  subscribeSeatAvailability,
   type FloorPlan,
   type HoldCreated,
   type SeatMap,
   type StandingLine,
 } from '@nexaticket/ts-sdk';
+import { errorMessage as sharedErrorMessage } from '@nexaticket/ui/errors';
+import { formatVnd } from '@nexaticket/ui/format';
+import { tierLabel } from '@nexaticket/ui/tier-label';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
@@ -27,10 +37,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, publicApi } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { resolveMediaUrl } from '@/lib/media-url';
+import { privacyUrl, termsUrl } from '@/lib/web-links';
+
+/** Gốc realtime-gateway; suy từ gốc API khi không cấu hình riêng. */
+const REALTIME_URL =
+  process.env.EXPO_PUBLIC_REALTIME_URL ??
+  realtimeUrlFromApi(process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8080');
 
 interface ZoneOffer {
   zoneCode: string;
   name: string;
+  /** Tên hạng vé khi khác tên khu — cùng quy tắc với web (`distinctTier`). */
+  tierName: string | null;
   kind: 'SEATED' | 'STANDING';
   priceVnd: number;
   available: number;
@@ -58,40 +76,65 @@ export default function BookingScreen() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // Realtime: đang nối được thì poll thưa (30s), mất kết nối thì poll dày (5s) — cùng nhịp với web.
+  const [live, setLive] = useState(false);
+  // Mã khuyến mãi: chữ đang gõ, và mã Catalog đã xác nhận kèm số giảm xem trước cho tạm tính nào.
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState<{ code: string; discountVnd: number; forTotal: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
   const holdKey = useRef<KeyForSelection | null>(null);
   const orderKey = useRef<KeyForSelection | null>(null);
   const pendingHold = useRef<{ signature: string; result: HoldCreated } | null>(null);
 
+  // ETag của lần tải trước sống qua các lần chạy lại effect: đổi nhịp poll hay nhận tin realtime
+  // không được làm mất nó, nếu không mỗi lần tải lại là kéo lại cả sơ đồ thay vì nhận 304.
+  const previousRef = useRef<typeof snapshot>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
+
   useEffect(() => {
     let active = true;
     let requesting = false;
-    let previous: typeof snapshot = null;
 
     const load = async () => {
       if (requesting) return;
       requesting = true;
       try {
-        const fresh = await fetchSeatMap(publicApi, sessionId, previous);
-        previous = fresh;
+        const fresh = await fetchSeatMap(publicApi, sessionId, previousRef.current);
+        previousRef.current = fresh;
         if (active) {
           setSnapshot(fresh);
           setMapError(false);
         }
       } catch {
-        if (active && !previous) setMapError(true);
+        if (active && !previousRef.current) setMapError(true);
       } finally {
         requesting = false;
         if (active) setLoading(false);
       }
     };
+    loadRef.current = load;
 
     void load();
-    const interval = setInterval(() => void load(), 5000);
+    const interval = setInterval(() => void load(), live ? SEAT_MAP_SAFETY_POLL_MS : SEAT_MAP_POLL_MS);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [sessionId, reload]);
+  }, [sessionId, reload, live]);
+
+  // Người khác giữ/mua ghế → realtime-gateway báo version mới → tải lại ngay (thường là 304).
+  // Mất kết nối thì `live=false` và nhịp poll ở trên tự dày lại.
+  useEffect(
+    () =>
+      subscribeSeatAvailability({
+        baseUrl: REALTIME_URL,
+        eventSessionId: sessionId,
+        onChange: () => void loadRef.current(),
+        onStatus: setLive,
+      }),
+    [sessionId],
+  );
 
   useEffect(() => {
     let active = true;
@@ -117,6 +160,55 @@ export default function BookingScreen() {
   );
   const allowance = map?.purchaseAllowance ?? null;
   const overAllowance = allowance !== null && unitCount > allowance.remaining;
+  /** Còn mua được bao nhiêu SAU lựa chọn đang có — cùng câu chữ với web. */
+  const remainingAfterPick = allowance !== null ? Math.max(0, allowance.remaining - unitCount) : 0;
+  const discount = promo ? Math.min(promo.discountVnd, total) : 0;
+
+  // Tạm tính đổi thì số giảm cũng đổi (mã phần trăm, đơn tối thiểu): hỏi lại Catalog.
+  const appliedCode = promo?.code ?? null;
+  const promoTotal = promo?.forTotal ?? null;
+  useEffect(() => {
+    if (!appliedCode || promoTotal === total) return;
+    let cancelled = false;
+    const request =
+      total === 0
+        ? Promise.resolve(null)
+        : checkPromotion(publicApi, sessionId, appliedCode, total).then((result) => ({ ...result, forTotal: total }));
+    request
+      .then((result) => {
+        if (!cancelled) setPromo(result);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setPromo(null);
+        setPromoError(errorMessage(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedCode, promoTotal, total, sessionId]);
+
+  async function applyPromo() {
+    const code = promoInput.trim();
+    if (!code || total === 0 || checkingPromo) return;
+    setCheckingPromo(true);
+    setPromoError(null);
+    try {
+      const result = await checkPromotion(publicApi, sessionId, code, total);
+      setPromo({ ...result, forTotal: total });
+    } catch (error) {
+      setPromo(null);
+      setPromoError(errorMessage(error));
+    } finally {
+      setCheckingPromo(false);
+    }
+  }
+
+  function removePromo() {
+    setPromo(null);
+    setPromoError(null);
+    setPromoInput('');
+  }
   const positions = new Map(
     (map?.seats ?? [])
       .filter((seat) => seat.posX !== null && seat.posY !== null)
@@ -142,7 +234,8 @@ export default function BookingScreen() {
     setFailure(null);
     const signature = JSON.stringify({ sessionId, quantities });
     const holdIdempotencyKey = getKey(holdKey, signature);
-    const orderIdempotencyKey = getKey(orderKey, signature);
+    // Mã đi cùng lần đặt đơn: đổi mã là một ý định mua khác, phải có khoá khác.
+    const orderIdempotencyKey = getKey(orderKey, JSON.stringify({ signature, promo: promo?.code ?? null }));
     const seatedZones: StandingLine[] = picked
       .filter((offer) => offer.kind === 'SEATED')
       .map((offer) => ({ zoneCode: offer.zoneCode, quantity: quantities[offer.zoneCode] }));
@@ -174,7 +267,11 @@ export default function BookingScreen() {
     }
 
     try {
-      const order = await placeOrder(api, { holdId: hold.holdId }, orderIdempotencyKey);
+      const order = await placeOrder(
+        api,
+        { holdId: hold.holdId, promotionCode: promo?.code },
+        orderIdempotencyKey,
+      );
       pendingHold.current = null;
       router.replace({
         pathname: '/checkout/[orderId]',
@@ -196,6 +293,8 @@ export default function BookingScreen() {
         orderKey.current = null;
         setReload((value) => value + 1);
       }
+      // Mã bị từ chối lúc chốt đơn (vừa hết lượt/hết hạn): bỏ mã để lần bấm sau không vấp lại.
+      if (error instanceof ApiError && error.code === 'PROMOTION_INVALID') setPromo(null);
       setFailure(errorMessage(error));
     } finally {
       setSubmitting(false);
@@ -207,7 +306,7 @@ export default function BookingScreen() {
       <SafeAreaView style={styles.screen}>
         <Header title={eventTitle} />
         <View style={styles.centerState}>
-          <ActivityIndicator color="#D5FF66" size="large" />
+          <ActivityIndicator color="#FFFFFF" size="large" />
           <Text style={styles.muted}>Đang tải tình trạng chỗ...</Text>
         </View>
       </SafeAreaView>
@@ -254,7 +353,16 @@ export default function BookingScreen() {
             {seatMapImageUrl ? (
               <Image source={{ uri: resolveMediaUrl(seatMapImageUrl) }} resizeMode="contain" style={styles.mapImage} />
             ) : canDrawFloorPlan && floorPlan ? (
-              <FloorPlanPreview plan={floorPlan} seats={map.seats} />
+              <FloorPlanPreview
+                plan={floorPlan}
+                seats={map.seats}
+                selected={new Set(picked.map((offer) => offer.zoneCode))}
+                onSelectZone={(zoneCode) => {
+                  // Bấm khu trên sơ đồ = chọn sẵn 1 vé, như web; khu đã có vé thì giữ nguyên số lượng.
+                  if (!offers.some((offer) => offer.zoneCode === zoneCode && offer.available > 0)) return;
+                  if ((quantities[zoneCode] ?? 0) === 0) updateQuantity(zoneCode, 1);
+                }}
+              />
             ) : (
               <View style={styles.mapFallback}>
                 <Text style={styles.fallbackTitle}>Sơ đồ đang được cập nhật</Text>
@@ -262,13 +370,13 @@ export default function BookingScreen() {
               </View>
             )}
             <View style={styles.legend}>
-              <Legend color="#3FAE74" label="Còn chỗ" />
-              <Legend color="#5E6B62" label="Đã giữ" />
-              <Legend color="#2B352E" label="Đã bán" />
+              <Legend color="#2FAE6D" label="Còn chỗ" />
+              <Legend color="#5A5A5A" label="Đã giữ" />
+              <Legend color="#222222" label="Đã bán" />
             </View>
             <View style={styles.zoneHeading}>
               <Text style={styles.sectionTitle}>Chọn khu và số vé</Text>
-              <Text style={styles.muted}>Cập nhật mỗi 5 giây</Text>
+              <Text style={styles.muted}>{live ? 'Cập nhật trực tiếp' : 'Cập nhật mỗi 5 giây'}</Text>
             </View>
           </>
         }
@@ -286,7 +394,60 @@ export default function BookingScreen() {
         }
         ListFooterComponent={
           <>
-            {allowance ? <Text style={styles.allowance}>Bạn còn mua được {allowance.remaining} vé cho suất này.</Text> : null}
+            <View style={styles.promo}>
+              {promo ? (
+                <View style={styles.promoApplied}>
+                  <Text style={styles.promoCode}>
+                    Mã <Text style={styles.promoCodeStrong}>{promo.code}</Text>
+                  </Text>
+                  <Text style={styles.promoDiscount}>−{formatVnd(discount)}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Bỏ mã ${promo.code}`} onPress={removePromo} style={styles.promoRemove}>
+                    <Text style={styles.promoRemoveText}>×</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.promoForm}>
+                  <TextInput
+                    value={promoInput}
+                    onChangeText={(value) => {
+                      setPromoInput(value.toUpperCase());
+                      setPromoError(null);
+                    }}
+                    onSubmitEditing={() => void applyPromo()}
+                    placeholder="Mã khuyến mãi"
+                    placeholderTextColor="#737373"
+                    accessibilityLabel="Mã khuyến mãi"
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={32}
+                    returnKeyType="done"
+                    style={styles.promoInput}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!promoInput.trim() || total === 0 || checkingPromo}
+                    onPress={() => void applyPromo()}
+                    style={[styles.promoButton, (!promoInput.trim() || total === 0 || checkingPromo) && styles.buttonDisabled]}>
+                    <Text style={styles.promoButtonText}>{checkingPromo ? 'Đang kiểm…' : 'Áp dụng'}</Text>
+                  </Pressable>
+                </View>
+              )}
+              {promoError ? <Text accessibilityRole="alert" style={styles.failure}>{promoError}</Text> : null}
+              {!promo && total === 0 && promoInput.trim() ? <Text style={styles.allowance}>Chọn vé trước rồi áp mã.</Text> : null}
+            </View>
+            {allowance ? (
+              <Text style={styles.allowance}>
+                {unitCount > 0
+                  ? `Sau lựa chọn này, bạn còn mua thêm được ${remainingAfterPick} vé cho suất này`
+                  : `Bạn còn mua được ${allowance.remaining} vé cho suất này`}
+                {allowance.used > 0 ? ` (đã mua ${allowance.used})` : ''}.
+              </Text>
+            ) : null}
+            {overAllowance ? (
+              <Text accessibilityRole="alert" style={styles.failure}>
+                Vượt quá số vé được mua cho suất này — bạn chỉ còn mua được {allowance?.remaining} vé.
+              </Text>
+            ) : null}
             {failure ? <Text accessibilityRole="alert" style={styles.failure}>{failure}</Text> : null}
             <Pressable
               accessibilityRole="checkbox"
@@ -296,22 +457,33 @@ export default function BookingScreen() {
               <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
                 {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
               </View>
-              <Text style={styles.termsText}>Tôi đồng ý với điều khoản mua vé và chính sách hoàn/đổi.</Text>
+              <Text style={styles.termsText}>
+                Tôi đã đọc và đồng ý với{' '}
+                <Text style={styles.termsLink} onPress={() => void Linking.openURL(termsUrl)}>
+                  Điều khoản sử dụng
+                </Text>{' '}
+                và{' '}
+                <Text style={styles.termsLink} onPress={() => void Linking.openURL(privacyUrl)}>
+                  Chính sách bảo mật
+                </Text>
+                , bao gồm quy định về hoàn và đổi vé.
+              </Text>
             </Pressable>
           </>
         }
       />
       <View style={styles.bottomBar}>
         <View>
-          <Text style={styles.muted}>{unitCount} vé đã chọn</Text>
-          <Text style={styles.total}>{formatPrice(total)}</Text>
+          <Text style={styles.muted}>{promo ? 'Tổng thanh toán' : 'Tạm tính'} · {unitCount} vé</Text>
+          <Text style={styles.total}>{formatVnd(total - discount)}</Text>
+          {promo ? <Text style={styles.strike}>{formatVnd(total)}</Text> : null}
         </View>
         <Pressable
           accessibilityRole="button"
           disabled={signedIn && (unitCount === 0 || overAllowance || !acceptedTerms || submitting)}
           onPress={() => void submit()}
           style={[styles.primaryButton, signedIn && (unitCount === 0 || overAllowance || !acceptedTerms || submitting) && styles.buttonDisabled]}>
-          <Text style={styles.primaryButtonText}>{submitting ? 'Đang giữ chỗ...' : signedIn ? 'Giữ chỗ & thanh toán' : 'Đăng nhập để tiếp tục'}</Text>
+          <Text style={styles.primaryButtonText}>{submitting ? 'Đang giữ chỗ…' : signedIn ? 'Giữ chỗ và thanh toán' : 'Đăng nhập để tiếp tục'}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -330,41 +502,52 @@ function Header({ title }: { title: string }) {
   );
 }
 
-function FloorPlanPreview({ plan, seats }: { plan: FloorPlan; seats: SeatMap['seats'] }) {
+function FloorPlanPreview({
+  plan,
+  seats,
+  selected,
+  onSelectZone,
+}: {
+  plan: FloorPlan;
+  seats: SeatMap['seats'];
+  selected: Set<string>;
+  onSelectZone: (zoneCode: string) => void;
+}) {
   const { bounds, stage, zones } = plan;
   const inset = 2;
   const viewBox = `${bounds.minX - inset} ${bounds.minY - inset} ${bounds.maxX - bounds.minX + inset * 2} ${bounds.maxY - bounds.minY + inset * 2}`;
   const colors: Record<string, string> = {
-    AVAILABLE: '#3FAE74',
-    HELD: '#5E6B62',
+    AVAILABLE: '#2FAE6D',
+    HELD: '#5A5A5A',
     RESERVED: '#D99A00',
-    SOLD: '#2B352E',
-    BLOCKED: '#1B231E',
+    SOLD: '#222222',
+    BLOCKED: '#141414',
   };
 
   return (
     <View style={styles.planFrame}>
       <Svg width="100%" height={230} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
         {stage.shape === 'CIRCLE' ? (
-          <Ellipse cx={stage.x + stage.width / 2} cy={stage.y + stage.height / 2} rx={stage.width / 2} ry={stage.height / 2} fill="#3B493F" />
+          <Ellipse cx={stage.x + stage.width / 2} cy={stage.y + stage.height / 2} rx={stage.width / 2} ry={stage.height / 2} fill="#333333" />
         ) : stage.shape === 'THRUST' ? (
-          <Path d={`M ${stage.x} ${stage.y} L ${stage.x + stage.width} ${stage.y} L ${stage.x + stage.width * 0.78} ${stage.y + stage.height} L ${stage.x + stage.width * 0.22} ${stage.y + stage.height} Z`} fill="#3B493F" />
+          <Path d={`M ${stage.x} ${stage.y} L ${stage.x + stage.width} ${stage.y} L ${stage.x + stage.width * 0.78} ${stage.y + stage.height} L ${stage.x + stage.width * 0.22} ${stage.y + stage.height} Z`} fill="#333333" />
         ) : (
-          <Rect x={stage.x} y={stage.y} width={stage.width} height={stage.height} rx={0.5} fill="#3B493F" />
+          <Rect x={stage.x} y={stage.y} width={stage.width} height={stage.height} rx={0.5} fill="#333333" />
         )}
-        <SvgText x={stage.x + stage.width / 2} y={stage.y + stage.height / 2} textAnchor="middle" alignmentBaseline="middle" fill="#F1F5F1" fontSize={1.1} fontWeight="700">SÂN KHẤU</SvgText>
+        <SvgText x={stage.x + stage.width / 2} y={stage.y + stage.height / 2} textAnchor="middle" alignmentBaseline="middle" fill="#FFFFFF" fontSize={1.1} fontWeight="700">SÂN KHẤU</SvgText>
         {zones.map((zone) => (
           <Polygon
             key={zone.zoneCode}
             points={zone.outline.map((point) => `${point.x},${point.y}`).join(' ')}
-            fill="#1F2A22"
-            fillOpacity={0.82}
-            stroke="#87938A"
-            strokeWidth={0.18}
+            fill={selected.has(zone.zoneCode) ? '#FFFFFF' : '#1C1C1C'}
+            fillOpacity={selected.has(zone.zoneCode) ? 0.18 : 0.82}
+            stroke={selected.has(zone.zoneCode) ? '#FFFFFF' : '#8A8A8A'}
+            strokeWidth={selected.has(zone.zoneCode) ? 0.35 : 0.18}
+            onPress={() => onSelectZone(zone.zoneCode)}
           />
         ))}
         {seats.map((seat) => seat.posX !== null && seat.posY !== null ? (
-          <Circle key={seat.id} cx={seat.posX} cy={seat.posY} r={0.22} fill={colors[seat.status] ?? '#5E6B62'} />
+          <Circle key={seat.id} cx={seat.posX} cy={seat.posY} r={0.22} fill={colors[seat.status] ?? '#5A5A5A'} pointerEvents="none" />
         ) : null)}
       </Svg>
       <Text style={styles.planCaption}>{plan.venueName}</Text>
@@ -387,10 +570,11 @@ function ZoneCard({ offer, quantity, onChange }: { offer: ZoneOffer; quantity: n
       <View style={styles.zoneInfo}>
         <Text style={styles.zoneName}>{offer.name}</Text>
         <Text style={styles.zoneMeta}>
+          {offer.tierName ? `${tierLabel(offer.tierName)} · ` : ''}
           {offer.available > 0 ? `Còn ${offer.available} ${offer.kind === 'SEATED' ? 'ghế' : 'chỗ'}` : 'Đã hết chỗ'}
-          {offer.kind === 'STANDING' ? ' · vé đứng' : ''}
+          {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
         </Text>
-        <Text style={styles.zonePrice}>{formatPrice(offer.priceVnd)}</Text>
+        <Text style={styles.zonePrice}>{formatVnd(offer.priceVnd)}</Text>
       </View>
       <View style={styles.quantityControl}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Bớt vé khu ${offer.name}`} disabled={quantity === 0} onPress={() => onChange(quantity - 1)} style={[styles.stepper, quantity === 0 && styles.stepperDisabled]}>
@@ -410,9 +594,11 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
   const names = new Map((floorPlan?.zones ?? []).map((zone) => [zone.zoneCode, zone.name]));
   const byZone = new Map<string, ZoneOffer>();
   for (const seat of map.seats) {
+    const name = names.get(seat.zoneCode) ?? seat.sectionLabel ?? seat.ticketTypeName ?? seat.zoneCode;
     const offer = byZone.get(seat.zoneCode) ?? {
       zoneCode: seat.zoneCode,
-      name: names.get(seat.zoneCode) ?? seat.sectionLabel ?? seat.ticketTypeName ?? seat.zoneCode,
+      name,
+      tierName: distinctTier(seat.ticketTypeName ?? null, name),
       kind: 'SEATED' as const,
       priceVnd: seat.priceVnd,
       available: 0,
@@ -421,15 +607,25 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
     byZone.set(seat.zoneCode, offer);
   }
   for (const zone of map.standingZones) {
+    const name = names.get(zone.zoneCode) ?? zone.ticketTypeName ?? zone.zoneCode;
     byZone.set(zone.zoneCode, {
       zoneCode: zone.zoneCode,
-      name: names.get(zone.zoneCode) ?? zone.ticketTypeName ?? zone.zoneCode,
+      name,
+      tierName: distinctTier(zone.ticketTypeName ?? null, name),
       kind: 'STANDING',
       priceVnd: zone.priceVnd,
       available: zone.available,
     });
   }
-  return [...byZone.values()].sort((first, second) => second.priceVnd - first.priceVnd || first.zoneCode.localeCompare(second.zoneCode));
+  // Cùng thứ tự với web: đắt trước, cùng giá thì theo tên khu tự nhiên ("Khu 2" trước "Khu 10").
+  return [...byZone.values()].sort(
+    (first, second) =>
+      second.priceVnd - first.priceVnd || first.name.localeCompare(second.name, 'vi', { numeric: true }),
+  );
+}
+
+function distinctTier(tierName: string | null, zoneName: string): string | null {
+  return tierName && tierName.trim() !== zoneName.trim() ? tierName : null;
 }
 
 function getKey(ref: { current: KeyForSelection | null }, signature: string) {
@@ -439,79 +635,74 @@ function getKey(ref: { current: KeyForSelection | null }, signature: string) {
   return ref.current.key;
 }
 
+/**
+ * Cùng từ điển lỗi với web (`@nexaticket/ui/errors`) — một mã, một câu, trên mọi nền tảng. Bản cũ
+ * tự viết riêng và còn hiện câu kỹ thuật cho khách khi hết phiên ("Issuer của token Keycloak…").
+ */
 function errorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 401 || error.code === 'UNAUTHENTICATED') {
-      return 'Backend từ chối phiên đăng nhập. Issuer của token Keycloak có thể chưa khớp cấu hình backend.';
-    }
-    if (error.status === 403 || error.code === 'FORBIDDEN') {
-      return 'Tài khoản hiện không được phép giữ chỗ cho suất diễn này.';
-    }
-    if (error.code === 'HOLD_LIMIT_EXCEEDED' || error.code === 'CUSTOMER_LIMIT_EXCEEDED') return 'Số vé đã chọn vượt giới hạn mua.';
-    if (error.code === 'SALES_CLOSED') return 'Suất diễn chưa mở bán hoặc đã đóng bán.';
-    if (error.code === 'CHECKOUT_UNAVAILABLE') {
-      return 'Đã giữ được chỗ nhưng chưa mở được thanh toán. Chỗ đã được trả lại, vui lòng thử lại sau.';
-    }
-    if (error.code === 'HOLD_EXPIRED' || error.code === 'HOLD_NOT_FOUND') return 'Lượt giữ chỗ đã hết hiệu lực. Vui lòng bấm giữ chỗ lại.';
-    if (error.code === 'ZONE_SOLD_OUT') return 'Khu vực này đã hết vé.';
-    if (error.code === 'SESSION_NOT_FOUND') return 'Không tìm thấy suất diễn.';
-    if (error.code === 'INVENTORY_UNAVAILABLE') return 'Hệ thống giữ chỗ đang bận. Vui lòng thử lại sau ít phút.';
-    if (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT') return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
-    if (error.code === 'SEAT_UNAVAILABLE' || error.status === 409) return 'Vừa có người khác chọn chỗ này. Tình trạng chỗ đã được làm mới.';
-  }
-  return 'Không thể giữ chỗ lúc này. Vui lòng thử lại.';
-}
-
-function formatPrice(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(value)}đ`;
+  if (error instanceof ApiError) return sharedErrorMessage(error);
+  return 'Không giữ được chỗ vừa chọn. Số chỗ còn trống đã được làm mới, mời bạn chọn lại.';
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
-  header: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#344238' },
+  screen: { flex: 1, backgroundColor: '#090909' },
+  header: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#262626' },
   backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { color: '#F1F5F1', fontSize: 36, lineHeight: 40 },
-  headerTitle: { maxWidth: '72%', color: '#F1F5F1', fontSize: 13, fontWeight: '700' },
+  backGlyph: { color: '#FFFFFF', fontSize: 36, fontFamily: 'Inter_400Regular', lineHeight: 40 },
+  headerTitle: { maxWidth: '72%', color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
   listContent: { paddingHorizontal: 16, paddingBottom: 20 },
-  signInNotice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 13, marginTop: 14, borderRadius: 10, backgroundColor: '#1F2A22' },
-  noticeText: { flex: 1, color: '#C4CEC5', fontSize: 12 },
-  noticeLink: { color: '#D5FF66', fontSize: 12, fontWeight: '800' },
+  signInNotice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 13, marginTop: 14, borderRadius: 10, backgroundColor: '#1C1C1C' },
+  noticeText: { flex: 1, color: '#CCCCCC', fontSize: 12, fontFamily: 'Inter_400Regular' },
+  noticeLink: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
   intro: { marginTop: 23, marginBottom: 13 },
-  eyebrow: { color: '#D5FF66', fontSize: 9, fontWeight: '900', letterSpacing: 1.2, marginBottom: 5 },
-  sectionTitle: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
-  muted: { color: '#A6B1A8', fontSize: 11, lineHeight: 17, marginTop: 4 },
-  mapImage: { width: '100%', height: 220, borderRadius: 13, backgroundColor: '#19221B' },
-  planFrame: { padding: 9, borderRadius: 13, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  planCaption: { color: '#A6B1A8', fontSize: 10, textAlign: 'center', marginTop: 5 },
-  mapFallback: { minHeight: 104, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 13, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  fallbackTitle: { color: '#F1F5F1', fontSize: 13, fontWeight: '700' },
+  eyebrow: { color: '#FFFFFF', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 1.2, marginBottom: 5 },
+  sectionTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  muted: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17, marginTop: 4 },
+  mapImage: { width: '100%', height: 220, borderRadius: 13, backgroundColor: '#141414' },
+  planFrame: { padding: 9, borderRadius: 13, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  planCaption: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular', textAlign: 'center', marginTop: 5 },
+  mapFallback: { minHeight: 104, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 13, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  fallbackTitle: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
   legend: { flexDirection: 'row', gap: 14, marginTop: 12, marginBottom: 22 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
-  legendText: { color: '#A6B1A8', fontSize: 10 },
+  legendText: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular' },
   zoneHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 },
-  zoneCard: { minHeight: 90, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9, padding: 13, marginBottom: 9, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  zoneCardSelected: { borderColor: '#D5FF66' },
+  zoneCard: { minHeight: 90, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9, padding: 13, marginBottom: 9, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  zoneCardSelected: { borderColor: '#FFFFFF' },
   zoneInfo: { flex: 1, minWidth: 0 },
-  zoneName: { color: '#F1F5F1', fontSize: 13, fontWeight: '800' },
-  zoneMeta: { color: '#A6B1A8', fontSize: 10, marginTop: 4 },
-  zonePrice: { color: '#D5FF66', fontSize: 12, fontWeight: '800', marginTop: 7 },
+  zoneName: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
+  zoneMeta: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular', marginTop: 4 },
+  zonePrice: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold', marginTop: 7 },
   quantityControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepper: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#3B493F', backgroundColor: '#1F2A22' },
+  stepper: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#333333', backgroundColor: '#1C1C1C' },
   stepperDisabled: { opacity: 0.4 },
-  stepperText: { color: '#F1F5F1', fontSize: 21, lineHeight: 24 },
-  quantity: { width: 19, color: '#F1F5F1', fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  allowance: { color: '#A6B1A8', fontSize: 11, marginTop: 3 },
-  failure: { color: '#FF8C79', fontSize: 12, lineHeight: 18, marginTop: 10 },
+  stepperText: { color: '#FFFFFF', fontSize: 21, fontFamily: 'Inter_400Regular', lineHeight: 24 },
+  quantity: { width: 19, color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold', textAlign: 'center' },
+  allowance: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 3 },
+  failure: { color: '#FF8A80', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 10 },
   terms: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 18 },
-  checkbox: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: '#87938A' },
-  checkboxChecked: { borderColor: '#D5FF66', backgroundColor: '#D5FF66' },
-  checkmark: { color: '#17210D', fontSize: 14, fontWeight: '900' },
-  termsText: { flex: 1, color: '#A6B1A8', fontSize: 11, lineHeight: 17 },
-  bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#344238', backgroundColor: '#19221B' },
-  total: { color: '#D5FF66', fontSize: 15, fontWeight: '900', marginTop: 3 },
-  primaryButton: { minHeight: 47, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 15, borderRadius: 10, backgroundColor: '#D5FF66' },
+  checkbox: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderRadius: 5, borderWidth: 1, borderColor: '#8A8A8A' },
+  checkboxChecked: { borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
+  checkmark: { color: '#000000', fontSize: 14, fontFamily: 'Inter_900Black' },
+  termsText: { flex: 1, color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17 },
+  termsLink: { color: '#FFFFFF', textDecorationLine: 'underline' },
+  promo: { gap: 8, marginTop: 6, marginBottom: 10 },
+  promoForm: { flexDirection: 'row', gap: 8 },
+  promoInput: { flex: 1, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_400Regular', letterSpacing: 0.5 },
+  promoButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: '#FFFFFF' },
+  promoButtonText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
+  promoApplied: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  promoCode: { flex: 1, color: '#CCCCCC', fontSize: 12, fontFamily: 'Inter_400Regular' },
+  promoCodeStrong: { color: '#FFFFFF', fontFamily: 'Inter_800ExtraBold' },
+  promoDiscount: { color: '#4ADE80', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
+  promoRemove: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  promoRemoveText: { color: '#999999', fontSize: 18, fontFamily: 'Inter_400Regular' },
+  strike: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', textDecorationLine: 'line-through', marginTop: 2 },
+  bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#262626', backgroundColor: '#141414' },
+  total: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_900Black', marginTop: 3 },
+  primaryButton: { minHeight: 47, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 15, borderRadius: 10, backgroundColor: '#FFFFFF' },
   buttonDisabled: { opacity: 0.48 },
-  primaryButtonText: { color: '#17210D', fontSize: 12, fontWeight: '900' },
+  primaryButtonText: { color: '#000000', fontSize: 12, fontFamily: 'Inter_900Black' },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, padding: 24 },
 });

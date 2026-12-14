@@ -90,7 +90,7 @@ export default function AssignedEventsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#D5FF66"
+            tintColor="#FFFFFF"
             onRefresh={() => {
               setRefreshing(true);
               void load().finally(() => setRefreshing(false));
@@ -103,7 +103,7 @@ export default function AssignedEventsScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {context === null && !error ? (
-          <View style={styles.loading}><ActivityIndicator color="#D5FF66" size="large" /></View>
+          <View style={styles.loading}><ActivityIndicator color="#FFFFFF" size="large" /></View>
         ) : null}
 
         {context !== null && context.assignedOnly && assignments.length === 0 ? (
@@ -192,37 +192,37 @@ function AssignmentCard({ assignment, sessions }: { assignment: ScannerAssignmen
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   scrollView: { flex: 1 },
   topline: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: '#26312A' },
-  brand: { color: '#E6EEE8', fontSize: 12, fontWeight: '900', letterSpacing: 1.4 },
+  brand: { color: '#E6EEE8', fontSize: 12, fontFamily: 'Inter_900Black', letterSpacing: 1.4 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
-  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#D5FF66' },
-  statusText: { color: '#A8B4AA', fontSize: 10, fontWeight: '800' },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FFFFFF' },
+  statusText: { color: '#A8B4AA', fontSize: 10, fontFamily: 'Inter_800ExtraBold' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  signOut: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: '#3B493F' },
+  signOut: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 7, borderWidth: 1, borderColor: '#333333' },
   signOutPressed: { borderColor: '#B8624C', backgroundColor: '#2A201D' },
-  signOutText: { color: '#A6B1A8', fontSize: 13, fontWeight: '700' },
+  signOutText: { color: '#999999', fontSize: 13, fontFamily: 'Inter_700Bold' },
   content: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 32, gap: 14 },
-  title: { color: '#F1F5F1', fontSize: 34, lineHeight: 40, fontWeight: '900' },
-  subtitle: { color: '#A6B1A8', fontSize: 14, lineHeight: 21 },
+  title: { color: '#FFFFFF', fontSize: 34, lineHeight: 40, fontFamily: 'Inter_900Black' },
+  subtitle: { color: '#999999', fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21 },
   loading: { paddingVertical: 40, alignItems: 'center' },
-  error: { color: '#FF8C79', fontSize: 13, lineHeight: 19 },
-  empty: { padding: 18, borderRadius: 10, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  emptyTitle: { color: '#F1F5F1', fontSize: 16, fontWeight: '800' },
-  emptyCopy: { color: '#A6B1A8', fontSize: 13, marginTop: 6 },
-  card: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B', gap: 6 },
+  error: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
+  empty: { padding: 18, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  emptyTitle: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_800ExtraBold' },
+  emptyCopy: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', marginTop: 6 },
+  card: { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', gap: 6 },
   cardActive: { borderColor: '#77B44A', backgroundColor: '#1D2B1E' },
-  cardOrg: { color: '#95A298', fontSize: 9, fontWeight: '900', letterSpacing: 1.4 },
-  cardTitle: { color: '#F1F5F1', fontSize: 18, fontWeight: '900' },
-  cardMeta: { color: '#A6B1A8', fontSize: 13 },
-  cardStatus: { color: '#A6B1A8', fontSize: 10, fontWeight: '900', letterSpacing: 1.2, marginTop: 2 },
-  cardStatusActive: { color: '#D5FF66' },
-  primary: { minHeight: 52, marginTop: 6, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#D5FF66', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  primaryText: { color: '#17210D', fontSize: 15, fontWeight: '700' },
-  arrow: { color: '#17210D', fontSize: 22, fontWeight: '700' },
+  cardOrg: { color: '#95A298', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 1.4 },
+  cardTitle: { color: '#FFFFFF', fontSize: 18, fontFamily: 'Inter_900Black' },
+  cardMeta: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular' },
+  cardStatus: { color: '#999999', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 1.2, marginTop: 2 },
+  cardStatusActive: { color: '#FFFFFF' },
+  primary: { minHeight: 52, marginTop: 6, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  primaryText: { color: '#000000', fontSize: 15, fontFamily: 'Inter_700Bold' },
+  arrow: { color: '#000000', fontSize: 22, fontFamily: 'Inter_700Bold' },
   pressed: { opacity: 0.8 },
   picker: { marginTop: 12, gap: 8 },
-  kicker: { color: '#D5FF66', fontSize: 10, fontWeight: '900', letterSpacing: 2 },
-  pickerCopy: { color: '#A6B1A8', fontSize: 13, lineHeight: 19 },
+  kicker: { color: '#FFFFFF', fontSize: 10, fontFamily: 'Inter_900Black', letterSpacing: 2 },
+  pickerCopy: { color: '#999999', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
 });

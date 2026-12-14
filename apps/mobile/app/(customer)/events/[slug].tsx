@@ -16,6 +16,7 @@ import { publicApi } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { resolveMediaUrl } from '@/lib/media-url';
 import { SaveEventButton } from '@/components/SaveEventButton';
+import { formatVnd } from '@nexaticket/ui/format';
 
 export default function EventDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -56,7 +57,7 @@ export default function EventDetailScreen() {
       <SafeAreaView style={styles.screen}>
         <Header />
         <View style={styles.centerState}>
-          <ActivityIndicator color="#D5FF66" size="large" />
+          <ActivityIndicator color="#FFFFFF" size="large" />
           <Text style={styles.muted}>Đang tải thông tin sự kiện...</Text>
         </View>
       </SafeAreaView>
@@ -87,7 +88,7 @@ export default function EventDetailScreen() {
         <Text style={styles.category}>{event.category.replaceAll('-', ' ').toUpperCase()}</Text>
         <Text style={styles.title}>{event.title}</Text>
         <View style={styles.infoRow}>
-          <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }} tintColor="#D5FF66" size={17} />
+          <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }} tintColor="#FFFFFF" size={17} />
           <Text style={styles.infoText}>{[event.venueName, event.city].filter(Boolean).join(' · ') || 'Địa điểm sẽ được cập nhật'}</Text>
         </View>
 
@@ -100,7 +101,7 @@ export default function EventDetailScreen() {
           }
           style={({ pressed }) => [styles.askButton, pressed && styles.askPressed]}
         >
-          <SymbolView name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} tintColor="#D5FF66" size={16} />
+          <SymbolView name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} tintColor="#FFFFFF" size={16} />
           <Text style={styles.askText}>Hỏi trợ lý về sự kiện này</Text>
         </Pressable>
 
@@ -143,7 +144,7 @@ export default function EventDetailScreen() {
                         : event.venueName ?? event.city ?? 'Địa điểm sẽ cập nhật'}
                   </Text>
                 </View>
-                <Text style={styles.price}>{sessionPrice === null ? '—' : formatPrice(sessionPrice)}</Text>
+                <Text style={styles.price}>{sessionPrice === null ? '—' : formatVnd(sessionPrice)}</Text>
               </Pressable>
             );
           })
@@ -159,7 +160,7 @@ export default function EventDetailScreen() {
       <View style={styles.bottomAction}>
         <View>
           <Text style={styles.muted}>Giá vé từ</Text>
-          <Text style={styles.priceLarge}>{fromPrice === null ? 'Chọn suất diễn' : formatPrice(fromPrice)}</Text>
+          <Text style={styles.priceLarge}>{fromPrice === null ? 'Chọn suất diễn' : formatVnd(fromPrice)}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -205,7 +206,7 @@ function Header() {
   return (
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => router.back()} style={styles.backButton}>
-        <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor="#F1F5F1" size={20} />
+        <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor="#FFFFFF" size={20} />
       </Pressable>
       <Text style={styles.headerTitle}>Chi tiết sự kiện</Text>
       <View style={styles.backButton} />
@@ -213,48 +214,45 @@ function Header() {
   );
 }
 
-function formatPrice(value: number) {
-  return `${new Intl.NumberFormat('vi-VN').format(value)}đ`;
-}
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#111713' },
+  screen: { flex: 1, backgroundColor: '#090909' },
   header: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18 },
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#F1F5F1', fontSize: 14, fontWeight: '700' },
+  headerTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold' },
   content: { paddingHorizontal: 18, paddingBottom: 26 },
-  hero: { width: '100%', aspectRatio: 1.7, overflow: 'hidden', borderRadius: 16, marginTop: 5, marginBottom: 21, backgroundColor: '#19221B' },
+  hero: { width: '100%', aspectRatio: 1.7, overflow: 'hidden', borderRadius: 16, marginTop: 5, marginBottom: 21, backgroundColor: '#141414' },
   heroImage: { width: '100%', height: '100%' },
   heroFallback: { flex: 1, justifyContent: 'flex-end', padding: 21, backgroundColor: '#44272A' },
-  heroKicker: { color: '#D5FF66', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  heroFallbackTitle: { color: '#FFF8EB', fontSize: 28, fontWeight: '900', marginTop: 8 },
-  category: { color: '#D5FF66', fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  title: { color: '#F1F5F1', fontSize: 26, lineHeight: 32, fontWeight: '800', marginTop: 7 },
+  heroKicker: { color: '#FFFFFF', fontSize: 11, fontFamily: 'Inter_800ExtraBold', textTransform: 'uppercase' },
+  heroFallbackTitle: { color: '#FFF8EB', fontSize: 28, fontFamily: 'Inter_900Black', marginTop: 8 },
+  category: { color: '#FFFFFF', fontSize: 10, fontFamily: 'Inter_800ExtraBold', letterSpacing: 1.2 },
+  title: { color: '#FFFFFF', fontSize: 26, lineHeight: 32, fontFamily: 'Inter_800ExtraBold', marginTop: 7 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 13 },
-  infoText: { color: '#C4CEC5', fontSize: 12, flex: 1 },
-  summary: { color: '#C4CEC5', fontSize: 13, lineHeight: 21, marginTop: 17 },
-  askButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 42, marginTop: 16, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#3B493F' },
-  askPressed: { borderColor: '#D5FF66' },
-  askText: { color: '#D5FF66', fontSize: 13, fontWeight: '800' },
+  infoText: { color: '#CCCCCC', fontSize: 12, fontFamily: 'Inter_400Regular', flex: 1 },
+  summary: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 21, marginTop: 17 },
+  askButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 42, marginTop: 16, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#333333' },
+  askPressed: { borderColor: '#FFFFFF' },
+  askText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 28, marginBottom: 12 },
-  sectionTitle: { color: '#F1F5F1', fontSize: 17, fontWeight: '800', marginBottom: 12 },
-  muted: { color: '#A6B1A8', fontSize: 12 },
-  emptySession: { minHeight: 70, justifyContent: 'center', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#344238' },
-  session: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 12, marginBottom: 9, borderRadius: 12, borderWidth: 1, borderColor: '#344238', backgroundColor: '#19221B' },
-  sessionSelected: { borderColor: '#D5FF66' },
+  sectionTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold', marginBottom: 12 },
+  muted: { color: '#999999', fontSize: 12, fontFamily: 'Inter_400Regular' },
+  emptySession: { minHeight: 70, justifyContent: 'center', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#262626' },
+  session: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 12, marginBottom: 9, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  sessionSelected: { borderColor: '#FFFFFF' },
   sessionDisabled: { opacity: 0.45 },
-  sessionDate: { width: 46, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#1F2A22' },
-  sessionDay: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
-  sessionMonth: { color: '#A6B1A8', fontSize: 10, textTransform: 'uppercase' },
+  sessionDate: { width: 46, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#1C1C1C' },
+  sessionDay: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
+  sessionMonth: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular', textTransform: 'uppercase' },
   sessionInfo: { flex: 1, gap: 5 },
-  sessionTime: { color: '#F1F5F1', fontSize: 14, fontWeight: '700' },
-  price: { color: '#D5FF66', fontSize: 12, fontWeight: '800' },
-  description: { color: '#C4CEC5', fontSize: 13, lineHeight: 21, marginTop: 2 },
-  bottomAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 13, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#344238', backgroundColor: '#19221B' },
-  priceLarge: { color: '#D5FF66', fontSize: 16, fontWeight: '800', marginTop: 3 },
-  continueButton: { minHeight: 48, minWidth: 142, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 10, backgroundColor: '#D5FF66' },
-  continueDisabled: { backgroundColor: '#3B493F' },
-  continueText: { color: '#17210D', fontSize: 14, fontWeight: '800' },
+  sessionTime: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold' },
+  price: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
+  description: { color: '#CCCCCC', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 21, marginTop: 2 },
+  bottomAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 13, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#262626', backgroundColor: '#141414' },
+  priceLarge: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_800ExtraBold', marginTop: 3 },
+  continueButton: { minHeight: 48, minWidth: 142, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  continueDisabled: { backgroundColor: '#333333' },
+  continueText: { color: '#000000', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
-  stateTitle: { color: '#F1F5F1', fontSize: 17, fontWeight: '800' },
+  stateTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
 });

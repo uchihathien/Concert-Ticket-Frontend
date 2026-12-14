@@ -2,10 +2,40 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import 'react-native-reanimated';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  Inter_900Black,
+  useFonts,
+} from '@expo-google-fonts/inter';
 import { isStaffApp } from '@/lib/app-variant';
 import { MobileAuthProvider, useMobileAuth } from '@/lib/auth-context';
 
+/** Cả hai bản app theo tông Framer đen/trắng của web. */
+const SCREEN_BG = '#090909';
+const ACCENT = '#FFFFFF';
+
 export default function RootLayout() {
+  // Inter như web (`next/font`). Mỗi độ đậm là một họ riêng (`Inter_700Bold`…) vì Android không tự
+  // chọn mặt chữ theo `fontWeight` với font nạp lúc chạy. Lỗi nạp font thì vẫn mở app bằng font hệ thống.
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    Inter_900Black,
+  });
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={ACCENT} size="large" />
+      </View>
+    );
+  }
   return (
     <MobileAuthProvider>
       <StatusBar style="light" />
@@ -28,7 +58,7 @@ function RootNavigator() {
   if (!ready) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#D5FF66" size="large" />
+        <ActivityIndicator color={ACCENT} size="large" />
       </View>
     );
   }
@@ -67,7 +97,7 @@ function RootNavigator() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#111713' } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: SCREEN_BG } }}>
       <Stack.Protected guard={!isStaffApp && mode === 'customer'}>
         <Stack.Screen name="(customer)" />
       </Stack.Protected>
@@ -85,13 +115,13 @@ function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#111713', paddingHorizontal: 26 },
-  brand: { color: '#D5FF66', fontSize: 11, fontWeight: '900', letterSpacing: 2 },
-  title: { color: '#F1F5F1', fontSize: 24, fontWeight: '800', marginTop: 14, textAlign: 'center' },
-  copy: { color: '#A6B1A8', fontSize: 14, lineHeight: 21, marginTop: 10, marginBottom: 24, textAlign: 'center' },
-  primary: { minHeight: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#D5FF66' },
-  primaryText: { color: '#17210D', fontSize: 14, fontWeight: '800' },
-  secondary: { minHeight: 46, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: '#3B493F' },
-  secondaryText: { color: '#FF8C79', fontSize: 14, fontWeight: '700' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: SCREEN_BG, paddingHorizontal: 26 },
+  brand: { color: ACCENT, fontSize: 11, fontFamily: 'Inter_900Black', letterSpacing: 2 },
+  title: { color: '#FFFFFF', fontSize: 24, fontFamily: 'Inter_800ExtraBold', marginTop: 14, textAlign: 'center' },
+  copy: { color: '#999999', fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21, marginTop: 10, marginBottom: 24, textAlign: 'center' },
+  primary: { minHeight: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFFFFF' },
+  primaryText: { color: '#000000', fontSize: 14, fontFamily: 'Inter_800ExtraBold' },
+  secondary: { minHeight: 46, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: '#333333' },
+  secondaryText: { color: '#FF8A80', fontSize: 14, fontFamily: 'Inter_700Bold' },
   pressed: { opacity: 0.8 },
 });

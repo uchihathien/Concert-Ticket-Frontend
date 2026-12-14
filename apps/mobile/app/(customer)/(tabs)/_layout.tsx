@@ -6,15 +6,15 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#D5FF66',
-        tabBarInactiveTintColor: '#A6B1A8',
+        tabBarActiveTintColor: '#FFFFFF',
+        tabBarInactiveTintColor: '#999999',
         tabBarStyle: {
-          backgroundColor: '#19221B',
-          borderTopColor: '#344238',
+          backgroundColor: '#141414',
+          borderTopColor: '#262626',
           height: 62,
           paddingTop: 7,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
       }}>
       <Tabs.Screen
         name="index"

@@ -20,6 +20,15 @@ export const redirectUri =
   (isStaffApp ? process.env.EXPO_PUBLIC_STAFF_OIDC_REDIRECT_URI : process.env.EXPO_PUBLIC_OIDC_REDIRECT_URI) ||
   AuthSession.makeRedirectUri({ scheme: isStaffApp ? 'nexaticket-staff' : 'nexaticket', path: 'auth' });
 
+/**
+ * Cùng client, cùng PKCE, chỉ khác điểm vào: `/registrations` mở thẳng trang tạo tài khoản của
+ * Keycloak — đúng như web (`packages/auth`, provider `keycloak-register`).
+ */
+export const registrationDiscovery: AuthSession.DiscoveryDocument = {
+  authorizationEndpoint: `${issuer}/protocol/openid-connect/registrations`,
+  tokenEndpoint: `${issuer}/protocol/openid-connect/token`,
+};
+
 export const discovery: AuthSession.DiscoveryDocument = {
   authorizationEndpoint: `${issuer}/protocol/openid-connect/auth`,
   tokenEndpoint: `${issuer}/protocol/openid-connect/token`,

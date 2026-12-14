@@ -62,6 +62,30 @@
   }
 }
 
+/*
+ * Khung chat nền SÁNG trên trang tối. Nền tối cũ chìm vào trang phía sau, khó nhận ra đâu là khung.
+ * Đổi biến màu ngay tại khung để mọi thứ bên trong (bong bóng, ô nhập, nút, thẻ đặt vé) tự theo —
+ * không phải sửa từng thành phần.
+ */
+.panel {
+  --nt-bg: #ffffff;
+  --nt-bg-subtle: #f3f4f6;
+  --nt-surface: #ffffff;
+  --nt-elevated: #e8ebf0;
+  --nt-hover: #eef0f3;
+  --nt-border: #dfe2e7;
+  --nt-text: #16181d;
+  --nt-text-muted: #5b6270;
+  --nt-primary: #16181d;
+  --nt-primary-hover: #2b2f38;
+  --nt-primary-ink: #ffffff;
+  --nt-accent: #16181d;
+  --nt-accent-text: #16181d;
+  --nt-focus: 0 0 0 2px #ffffff, 0 0 0 4px #0099ff;
+  color: var(--nt-text);
+  color-scheme: light;
+}
+
 .panel {
   position: fixed;
   z-index: 29;
@@ -134,12 +158,18 @@
   box-shadow: var(--nt-focus);
 }
 
-/* Cuộn nằm ở ĐÂY, không ở cả khung: phần đầu có tiêu đề và nút đóng phải luôn nhìn thấy. */
+/*
+ * Thân khung: cao đúng phần còn lại dưới tiêu đề. Cuộn nằm TRONG danh sách tin nhắn (SupportChat
+ * với `inPanel`), không ở cả thân — trước đây thân và danh sách cùng cuộn, hai thanh cuộn lồng nhau
+ * và ô nhập trôi theo tin nhắn. `overflow-y: auto` giữ lại cho màn chờ đăng nhập.
+ */
 .panelBody {
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   overflow-y: auto;
-  padding: var(--nt-space-3);
+  padding: var(--nt-space-3) var(--nt-space-3) var(--nt-space-4);
 }
 
 /*
