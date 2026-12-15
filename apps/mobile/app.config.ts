@@ -25,11 +25,19 @@ const icon = isStaff && existsSync(`${process.cwd()}/${staffIcon}`) ? staffIcon 
 
 const bundleId = isStaff ? 'com.nexaticket.staff' : 'com.nexaticket.customer';
 
+/**
+ * Phiên bản do workflow phát hành APK đặt từ git tag (`v1.2.3` → `APP_VERSION=1.2.3`,
+ * `ANDROID_VERSION_CODE=10203`). Chạy dev hay build EAS không đặt hai biến này nên giữ nguyên như cũ:
+ * EAS lấy số phiên bản từ máy chủ (`appVersionSource: remote` trong eas.json).
+ */
+const appVersion = process.env.APP_VERSION || '1.0.0';
+const versionCode = Number(process.env.ANDROID_VERSION_CODE) || undefined;
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: isStaff ? 'NexaTicket Staff' : 'NexaTicket',
   slug: 'nexaticket-mobile',
-  version: '1.0.0',
+  version: appVersion,
   orientation: 'portrait',
   icon,
   scheme: isStaff ? 'nexaticket-staff' : 'nexaticket',
@@ -43,6 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: bundleId,
+    ...(versionCode ? { versionCode } : {}),
     // Chỉ bản staff quét vé. Thư viện camera vẫn được liên kết vào cả hai bản (chung mã nguồn),
     // nên bản khách phải CHẶN quyền camera mà manifest của thư viện tự khai — không chỉ là không
     // xin thêm.
