@@ -222,9 +222,9 @@ describe('SeatMapCanvas', () => {
     expect(container.querySelectorAll('path[d^="M "]').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('nhãn khu nói số chỗ còn trống, để chọn khu trước khi phóng to', () => {
+  it('số chỗ còn trống có ở <title> và tooltip, KHÔNG in lên sơ đồ', async () => {
     const plan = planWith(10);
-    render(
+    const { container } = render(
       <SeatMapCanvas
         floorPlan={plan}
         seatMarks={allAvailable(plan)}
@@ -232,9 +232,22 @@ describe('SeatMapCanvas', () => {
       />,
     );
 
-    // Hai chỗ cùng nói con số này, và cả hai đều cần: nhãn vẽ trên sơ đồ, và <title> cho con trỏ
-    // lẫn trình đọc màn hình.
-    expect(screen.getAllByText(/còn 12/).length).toBeGreaterThanOrEqual(2);
+    // Trên sơ đồ chỉ có tên khu: số chỗ và giá in thêm là dòng tràn khỏi khu hẹp đầu tiên. Con số
+    // vẫn ở <title> (con trỏ, trình đọc màn hình) và ở tooltip khi rê chuột vào khu.
+    expect(container.querySelector('text')?.textContent ?? '').not.toMatch(/còn 12/);
+    expect(screen.getAllByText(/còn 12/).length).toBe(1);
+
+    await userEvent.hover(container.querySelector('[data-zone-code="A"]')!);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/Còn 12\/\d+ ghế/);
+  });
+
+  it('khu hết vé nói bằng chữ trên nhãn, không chỉ bằng màu', () => {
+    const plan = planWith(10);
+    const { container } = render(
+      <SeatMapCanvas floorPlan={plan} availableByZone={new Map([['A', 0]])} />,
+    );
+    const label = [...container.querySelectorAll('text')].map((t) => t.textContent).join(' ');
+    expect(label).toMatch(/Hết vé/);
   });
 
   it('ghế không có trong tồn kho vẫn vẽ được — màn xem trước của ban tổ chức chưa có tồn kho nào', async () => {

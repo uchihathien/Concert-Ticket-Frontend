@@ -31,6 +31,7 @@ import { ApiErrorState } from './ApiErrorState';
 import styles from './booking.module.css';
 import { VENUE_3D_PANEL_ID, Venue3DPanel, Venue3DZoneButton } from './venue-3d/Venue3DPanel';
 import { tierLabel } from '@nexaticket/ui';
+import { zoneColorsByPrice, type ZonePrice } from '@nexaticket/ui/zone-pricing';
 
 export interface SeatPickerProps {
   eventSessionId: string;
@@ -153,6 +154,30 @@ export function SeatPicker({
 
   const availableByZone = useMemo(
     () => new Map(offers.map((offer) => [offer.zoneCode, offer.available])),
+    [offers],
+  );
+
+  /**
+   * Màu hạng vé và giá theo khu — cùng quy tắc với trang chi tiết sự kiện và mô hình 3D
+   * (`zoneColorsByPrice`), để khách thấy cùng một khu mang cùng một màu ở cả hai trang. Giá hiện
+   * trong tooltip trên sơ đồ.
+   */
+  const zonePrices = useMemo(
+    () =>
+      new Map<string, ZonePrice>(
+        offers.map((offer) => [
+          offer.zoneCode,
+          { name: offer.name, min: offer.priceVnd, max: offer.priceVnd, tiers: [] },
+        ]),
+      ),
+    [offers],
+  );
+  const zoneColors = useMemo(
+    () => (floorPlan ? zoneColorsByPrice(floorPlan.zones, zonePrices) : new Map<string, string>()),
+    [floorPlan, zonePrices],
+  );
+  const zoneCaptions = useMemo(
+    () => new Map(offers.map((offer) => [offer.zoneCode, formatVnd(offer.priceVnd)])),
     [offers],
   );
 
@@ -357,6 +382,10 @@ export function SeatPicker({
               seatPositions={seatPositions}
               availableByZone={availableByZone}
               highlightedZones={pickedZones}
+              zoneColors={zoneColors}
+              zoneCaptions={zoneCaptions}
+              viewerControls
+              note="Sơ đồ minh hoạ vị trí các khu"
               hint="Bấm vào một khu để thêm 1 vé ở khu đó. Khu bạn đã chọn vé được tô màu."
               onSelectZone={(zoneCode) => {
                 // Bấm thẳng lên sơ đồ là chọn khu: thêm 1 vé nếu khu chưa có vé nào, rồi đưa khách
@@ -427,6 +456,7 @@ export function SeatPicker({
                         <ZoneRow
                           key={offer.zoneCode}
                           offer={offer}
+                          color={zoneColors.get(offer.zoneCode)}
                           quantity={quantities[offer.zoneCode] ?? 0}
                           onChange={(next) => setQuantity(offer.zoneCode, next)}
                           onPreview={
@@ -447,6 +477,7 @@ export function SeatPicker({
                 <ZoneRow
                   key={offer.zoneCode}
                   offer={offer}
+                  color={zoneColors.get(offer.zoneCode)}
                   quantity={quantities[offer.zoneCode] ?? 0}
                   onChange={(next) => setQuantity(offer.zoneCode, next)}
                   onPreview={
@@ -725,8 +756,11 @@ function ZoneRow({
   quantity,
   onChange,
   onPreview,
+  color,
 }: {
   offer: ZoneOffer;
+  /** Màu hạng vé của khu — cùng màu khu đó trên sơ đồ. */
+  color?: string;
   quantity: number;
   onChange: (next: number) => void;
   /** Có thì hiện nút "Xem góc nhìn 3D"; để trống khi khu không có trên mặt bằng. */
@@ -742,7 +776,16 @@ function ZoneRow({
     >
       <header className={styles.zoneHead}>
         <div>
-          <h3 className={styles.zoneName}>{offer.name}</h3>
+          <h3 className={styles.zoneName}>
+            {color ? (
+              <span
+                className={styles.zoneSwatch}
+                style={{ background: color }}
+                aria-hidden="true"
+              />
+            ) : null}
+            {offer.name}
+          </h3>
           <p className={styles.zoneMeta}>
             {offer.tierName ? `${tierLabel(offer.tierName)} · ` : ''}
             {offer.available > 0 ? `Còn ${formatNumber(offer.available)} ${unit}` : `Hết ${unit}`}

@@ -3,7 +3,7 @@
 import { usePublicFloorPlan, type PublicSession } from '@nexaticket/ts-sdk';
 import { MoneyText, SeatMapCanvas, Skeleton, formatVnd } from '@nexaticket/ui';
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import styles from './seat-map-preview.module.css';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
 import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
@@ -15,6 +15,7 @@ import {
   extraTierLabels,
   sortedZonePrices,
   summarizeZonePrices,
+  zoneColorsByPrice,
   type ZonePrice,
 } from '@nexaticket/ui/zone-pricing';
 
@@ -103,7 +104,10 @@ export function EventSeatMapPreview({
   const [zone2d, setZone2d] = useState<string | null>(null);
   const toggle2d = (code: string | null) => setZone2d((prev) => (prev === code ? null : code));
 
-  /** Giá in ngay trên từng khu, để khách không phải dò qua lại giữa sơ đồ và bảng giá. */
+  /**
+   * Giá từng khu cho tooltip trên sơ đồ. Không in thẳng lên sơ đồ nữa: bảng giá bên cạnh đã có, in
+   * hai nơi là đọc một con số hai lần, và dòng giá là thứ tràn khỏi dải cung mỏng đầu tiên.
+   */
   const captions = useMemo(
     () =>
       new Map(
@@ -120,10 +124,19 @@ export function EventSeatMapPreview({
    * Màu hạng vé theo khu — đọc từ chính mô hình 3D, nên chấm màu ở bảng giá, nền khu trên sơ đồ
    * 2D và khối khu trong 3D luôn trùng nhau. Không có mô hình thì không tô (không đoán màu).
    */
-  const zoneColors = useMemo(
-    () => (binding ? zoneColorsOf(binding, priceByZone.keys()) : new Map<string, string>()),
-    [binding, priceByZone],
-  );
+  const zoneColors = useMemo(() => {
+    // Màu theo hạng giá, cùng quy tắc với mô hình 3D tự dựng và với app mobile — dùng khi chưa có
+    // mô hình, để sơ đồ không bao giờ là một khối xám đồng màu. Mô hình (nhất là bản dựng tay) có
+    // màu riêng thì màu ấy đè lên.
+    const colors = floorPlan
+      ? zoneColorsByPrice(floorPlan.zones, priceByZone)
+      : new Map<string, string>();
+    if (binding) {
+      for (const [code, color] of zoneColorsOf(binding, priceByZone.keys()))
+        colors.set(code, color);
+    }
+    return colors;
+  }, [floorPlan, binding, priceByZone]);
 
   let figure: ReactNode;
   if (show3d) {
@@ -156,6 +169,10 @@ export function EventSeatMapPreview({
           onSelectZone={toggle2d}
           zoneColors={zoneColors}
           viewerControls
+          hint="Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn"
+          // Hình này hệ thống tự vẽ từ cấu hình khu (vị trí, số hàng) — không phải bản vẽ thật của
+          // khán phòng. Nói rõ để khách không coi hình dạng là cam kết.
+          note="Sơ đồ minh hoạ vị trí các khu"
         />
       </div>
     );
@@ -226,12 +243,9 @@ export function EventSeatMapPreview({
             onPick={show3d ? setZone3d : toggle2d}
             colors={showColors ? zoneColors : null}
           />
-          {drawsCanvas && !picked2d ? (
-            <p className={styles.pickHint}>
-              {figure
-                ? 'Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn.'
-                : 'Bấm một hạng vé để chọn.'}
-            </p>
+          {/* Có sơ đồ thì gợi ý đã nằm ở thanh dưới sơ đồ; chỉ nhắc ở đây khi không có hình. */}
+          {drawsCanvas && !picked2d && !figure ? (
+            <p className={styles.pickHint}>Bấm một hạng vé để chọn.</p>
           ) : null}
         </div>
       </div>
@@ -309,6 +323,8 @@ function ZonePrices({
             <button
               type="button"
               className={`${styles.priceRow} ${styles.priceButton}`}
+              // Dòng đang chọn viền bằng đúng màu khu trên sơ đồ — hai nơi cùng một tín hiệu.
+              style={color ? ({ '--zone-color': color } as CSSProperties) : undefined}
               aria-pressed={picked === zoneCode}
               onClick={() => onPick(picked === zoneCode ? null : zoneCode)}
             >

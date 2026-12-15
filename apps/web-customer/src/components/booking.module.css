@@ -905,3 +905,15 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Chấm màu hạng vé cạnh tên khu — cùng màu khu đó trên sơ đồ. */
+.zoneSwatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+}

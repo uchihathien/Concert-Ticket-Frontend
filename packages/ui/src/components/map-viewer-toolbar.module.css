@@ -55,7 +55,31 @@
   stroke-linejoin: round;
 }
 
-/* Ô phần trăm rộng cố định để thanh không giật khi số đổi từ 100% sang 1200%. */
+/* Ô phần trăm rộng cố định để thanh không giật khi số đổi từ 100% sang 1200%. Chỉ để đọc. */
 .percent {
-  min-width: 52px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-text-muted);
+  user-select: none;
+}
+
+/* Vạch ngăn giữa các nhóm nút. */
+.divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--nt-border);
+}
+
+/* Điện thoại: nút 36px cho ngón tay, ô % gọn lại. */
+@media (pointer: coarse) {
+  .button {
+    min-width: 36px;
+    height: 36px;
+  }
 }

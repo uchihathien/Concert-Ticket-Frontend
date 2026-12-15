@@ -130,6 +130,7 @@ export function ZoomableMapImage({ src, alt }: { src: string; alt: string }) {
         onZoomIn={() => zoomTo(zoom * STEP)}
         onZoomOut={() => zoomTo(zoom / STEP)}
         onReset={reset}
+        canReset={zoom > 1}
         onToggleFullscreen={fullscreen.supported ? fullscreen.toggle : undefined}
         fullscreen={fullscreen.active}
       />
