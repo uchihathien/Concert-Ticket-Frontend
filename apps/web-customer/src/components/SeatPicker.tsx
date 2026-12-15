@@ -459,7 +459,11 @@ export function SeatPicker({
         </section>
       </div>
 
-      <aside className={styles.summary} aria-label="Vé đã chọn">
+      <aside
+        className={styles.summary}
+        data-empty={unitCount === 0 ? 'true' : undefined}
+        aria-label="Vé đã chọn"
+      >
         <div className={styles.summaryHead}>
           <h2 className={styles.summaryTitle}>{eventTitle}</h2>
           {unitCount > 0 ? (

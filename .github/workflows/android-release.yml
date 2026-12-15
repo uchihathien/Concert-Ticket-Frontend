@@ -1,0 +1,318 @@
+# Build APK Android (bản Release, đã ký) và tạo GitHub Release mỗi khi đẩy một tag `v*`.
+#
+# App mobile là Expo managed: không có thư mục android/ trong repo. Workflow tự sinh nó bằng
+# `expo prebuild` rồi build bằng Gradle ngay trên runner — không cần tài khoản EAS, không cần deploy
+# backend. Hai biến thể từ cùng mã nguồn (APP_VARIANT):
+#   customer → NexaTicket-<version>.apk        (com.nexaticket.customer)
+#   staff    → NexaTicket-Staff-<version>.apk  (com.nexaticket.staff)
+#
+# Cần cấu hình trên GitHub (Settings → Secrets and variables → Actions):
+#   Secrets:   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   Variables: EXPO_PUBLIC_API_BASE_URL, EXPO_PUBLIC_KEYCLOAK_ISSUER (bắt buộc, https, không localhost)
+#              EXPO_PUBLIC_MEDIA_BASE_URL, EXPO_PUBLIC_WEB_URL, EXPO_PUBLIC_REALTIME_URL,
+#              EXPO_PUBLIC_STAFF_LOGIN_DOMAIN, EXPO_PUBLIC_SUPPORT_EMAIL, EXPO_PUBLIC_SUPPORT_HOTLINE (tuỳ chọn)
+#
+# Release chỉ được tạo khi MỌI bản build đã ký và kiểm tra xong: job `release` phụ thuộc `build`, nên một
+# biến thể hỏng là không có Release nào — không bao giờ phát hành nửa vời hay APK chưa ký.
+name: Android Release
+
+on:
+  push:
+    tags: ['v*']
+
+# Hai lần đẩy cùng một tag không chạy chồng lên nhau; tag khác nhau thì chạy song song được.
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # `EXPO_PUBLIC_*` được NHÚNG vào bundle JS lúc build, không đọc lúc chạy. Thiếu thì app quay về
+  # http://localhost:8080 — trên điện thoại thật đó là chính cái điện thoại, không phải máy chủ.
+  EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+  EXPO_PUBLIC_KEYCLOAK_ISSUER: ${{ vars.EXPO_PUBLIC_KEYCLOAK_ISSUER }}
+  EXPO_PUBLIC_MEDIA_BASE_URL: ${{ vars.EXPO_PUBLIC_MEDIA_BASE_URL }}
+  EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+  EXPO_PUBLIC_REALTIME_URL: ${{ vars.EXPO_PUBLIC_REALTIME_URL }}
+  EXPO_PUBLIC_STAFF_LOGIN_DOMAIN: ${{ vars.EXPO_PUBLIC_STAFF_LOGIN_DOMAIN }}
+  EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL }}
+  EXPO_PUBLIC_SUPPORT_HOTLINE: ${{ vars.EXPO_PUBLIC_SUPPORT_HOTLINE }}
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  # Kiểm tra mọi điều kiện rẻ TRƯỚC khi bỏ ra ~30 phút build: tag đúng dạng, đủ secret, URL dùng được
+  # trên máy thật. Sai ở đây thì dừng ngay với thông báo nói rõ phải sửa gì.
+  preflight:
+    name: Kiểm tra tag, secret và cấu hình
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Đọc phiên bản từ tag
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Tag sai định dạng::'$TAG' không phải dạng vMAJOR.MINOR.PATCH (vd v1.0.0, v1.2.0-beta.1)."
+            exit 1
+          fi
+          MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          if (( MINOR > 99 || PATCH > 99 || MAJOR > 2000 )); then
+            echo "::error title=Phiên bản quá lớn::MINOR và PATCH phải ≤ 99 để tính versionCode."
+            exit 1
+          fi
+          # versionCode phải TĂNG theo từng bản để Android cho cài đè: 1.2.3 → 10203.
+          VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          PRERELEASE=false; [[ -n "${BASH_REMATCH[4]}" ]] && PRERELEASE=true
+          {
+            echo "version=${TAG#v}"
+            echo "version_code=${VERSION_CODE}"
+            echo "prerelease=${PRERELEASE}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Phiên bản ${TAG#v}, versionCode ${VERSION_CODE}, prerelease=${PRERELEASE}"
+
+      - name: Đủ secret ký APK
+        shell: bash
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "$KS" ]] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [[ -n "$KS_PASS" ]] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [[ -n "$KEY_ALIAS" ]] || missing+=(ANDROID_KEY_ALIAS)
+          [[ -n "$KEY_PASS" ]] || missing+=(ANDROID_KEY_PASSWORD)
+          if (( ${#missing[@]} )); then
+            echo "::error title=Thiếu secret ký APK::Chưa khai: ${missing[*]} (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Địa chỉ API dùng được trên thiết bị thật
+        shell: bash
+        run: |
+          fail=0
+          check() {  # $1 = tên biến, $2 = giá trị, $3 = bắt buộc?
+            local name="$1" value="$2" required="$3"
+            if [[ -z "$value" ]]; then
+              if [[ "$required" == yes ]]; then
+                echo "::error title=Thiếu biến $name::Khai Variable $name (vd https://api.example.com). Thiếu thì app gọi localhost."
+                fail=1
+              fi
+              return
+            fi
+            local host; host=$(sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#' <<<"$value")
+            case "$host" in
+              localhost|127.*|0.0.0.0|10.0.2.2|::1)
+                echo "::error title=$name trỏ vào máy local::'$value' — trên điện thoại thật địa chỉ này là chính điện thoại."
+                fail=1 ;;
+            esac
+            # Bản Release Android 9+ chặn HTTP thường (cleartext); chỉ bản debug mới được phép.
+            if [[ "$value" != https://* && "$value" != wss://* ]]; then
+              echo "::error title=$name không dùng HTTPS::'$value' — APK Release chặn kết nối http://, app sẽ không gọi được."
+              fail=1
+            fi
+          }
+          check EXPO_PUBLIC_API_BASE_URL "$EXPO_PUBLIC_API_BASE_URL" yes
+          check EXPO_PUBLIC_KEYCLOAK_ISSUER "$EXPO_PUBLIC_KEYCLOAK_ISSUER" yes
+          check EXPO_PUBLIC_MEDIA_BASE_URL "$EXPO_PUBLIC_MEDIA_BASE_URL" no
+          check EXPO_PUBLIC_WEB_URL "$EXPO_PUBLIC_WEB_URL" no
+          check EXPO_PUBLIC_REALTIME_URL "$EXPO_PUBLIC_REALTIME_URL" no
+          exit $fail
+
+  build:
+    name: Build APK (${{ matrix.variant }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      # Một biến thể hỏng thì dừng biến thể kia luôn: dù sao cũng không phát hành.
+      fail-fast: true
+      matrix:
+        include:
+          - variant: customer
+            apk_prefix: NexaTicket
+            package: com.nexaticket.customer
+          - variant: staff
+            apk_prefix: NexaTicket-Staff
+            package: com.nexaticket.staff
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+      APP_VERSION: ${{ needs.preflight.outputs.version }}
+      ANDROID_VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
+      APK_NAME: ${{ matrix.apk_prefix }}-${{ needs.preflight.outputs.version }}.apk
+    steps:
+      - uses: actions/checkout@v4
+
+      # Phiên bản pnpm lấy từ "packageManager" trong package.json (giống ci.yml).
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      # React Native 0.8x / Android Gradle Plugin 8.x cần JDK 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      # Cache thư mục Gradle. Mặc định setup-gradle chỉ GHI cache trên nhánh mặc định; workflow này
+      # chỉ chạy trên tag nên phải mở ghi, không thì không bao giờ có cache để dùng.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Cài dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sinh project Android (expo prebuild)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --clean --no-install
+
+      - name: Build APK Release
+        working-directory: apps/mobile/android
+        # arm64-v8a + armeabi-v7a cho điện thoại thật, x86_64 cho máy ảo; bỏ x86 32-bit để build nhanh hơn.
+        run: >
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      # Ký bằng keystore phát hành. Gradle của template Expo ký bản release bằng khoá DEBUG; apksigner ký
+      # lại toàn bộ (v1–v3) bằng khoá thật. Mật khẩu đi qua biến môi trường (`env:`), không nằm trên
+      # dòng lệnh và không ghi ra file.
+      - name: Ký APK bằng keystore phát hành
+        shell: bash
+        env:
+          KS_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/release.keystore"
+          echo "$KS_BASE64" | base64 --decode > "$KEYSTORE"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
+
+          UNSIGNED=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          [[ -f "$UNSIGNED" ]] || { echo "::error::Không thấy $UNSIGNED sau khi build."; exit 1; }
+          mkdir -p dist
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" --ks-pass env:KS_PASS \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out "dist/$APK_NAME" "$UNSIGNED"
+
+          # Vân tay chứng chỉ của keystore — để bước kiểm tra so khớp với chữ ký trong APK.
+          keytool -list -v -keystore "$KEYSTORE" -storepass:env KS_PASS -alias "$KEY_ALIAS" \
+            | sed -n 's/.*SHA256: *//p' | tr -d ':' | tr 'A-F' 'a-f' > "$RUNNER_TEMP/expected-cert.txt"
+
+      - name: Kiểm tra APK trước khi phát hành
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="dist/$APK_NAME"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/verify.txt"
+          # Định dạng dòng khác nhau theo phiên bản build-tools: "Signer #1 certificate SHA-256 digest: …"
+          # (cũ) hay "V3.0 Signer: certificate SHA-256 digest: …" (mới). Lấy mọi dòng, bắt buộc TẤT CẢ
+          # trùng vân tay keystore.
+          ACTUAL=$(sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: *//p' "$RUNNER_TEMP/verify.txt" | sort -u)
+          EXPECTED=$(cat "$RUNNER_TEMP/expected-cert.txt")
+          if [[ -z "$ACTUAL" || "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error title=Chữ ký APK không khớp keystore::APK ký bằng '$ACTUAL', keystore là '$EXPECTED'."
+            exit 1
+          fi
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/verify.txt"; then
+            echo "::error title=APK ký bằng khoá debug::Không phát hành APK ký bằng khoá debug."
+            exit 1
+          fi
+
+          # Ghi ra file rồi mới lọc: `aapt2 … | head -1` hay `unzip … | grep -q` dưới `pipefail` thì lệnh
+          # bên trái nhận SIGPIPE khi bên phải đóng sớm, cả ống báo lỗi 141 — job dừng không một dòng
+          # giải thích, hoặc một chuỗi CÓ trong bundle bị báo là không thấy.
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          "$BUILD_TOOLS/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
+          unzip -p "$APK" assets/index.android.bundle > "$RUNNER_TEMP/index.android.bundle"
+          BADGING=$(sed -n 1p "$RUNNER_TEMP/badging.txt")
+          echo "$BADGING"
+          grep -q "name='${{ matrix.package }}'" <<<"$BADGING" \
+            || { echo "::error::Package không phải ${{ matrix.package }}."; exit 1; }
+          grep -q "versionName='$APP_VERSION'" <<<"$BADGING" \
+            || { echo "::error::versionName không phải $APP_VERSION."; exit 1; }
+          grep -q "versionCode='$ANDROID_VERSION_CODE'" <<<"$BADGING" \
+            || { echo "::error::versionCode không phải $ANDROID_VERSION_CODE."; exit 1; }
+          if grep -q 'debuggable.*=true' "$RUNNER_TEMP/manifest.txt"; then
+            echo "::error::APK đang ở chế độ debuggable."; exit 1
+          fi
+
+          # Địa chỉ API phải thật sự nằm trong bundle JS (chuỗi trong bytecode Hermes vẫn đọc được).
+          if ! grep -aqF "$EXPO_PUBLIC_API_BASE_URL" "$RUNNER_TEMP/index.android.bundle"; then
+            echo "::error title=Bundle không chứa địa chỉ API::Không thấy '$EXPO_PUBLIC_API_BASE_URL' trong assets/index.android.bundle."
+            exit 1
+          fi
+          echo "APK hợp lệ: ký đúng khoá phát hành, $APP_VERSION ($ANDROID_VERSION_CODE), API $EXPO_PUBLIC_API_BASE_URL"
+
+      - name: Xoá keystore khỏi runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/expected-cert.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.variant }}
+          path: dist/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Tạo GitHub Release
+    needs: [preflight, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: dist
+          merge-multiple: true
+
+      - name: Tính checksum
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: NexaTicket ${{ github.ref_name }}
+          prerelease: ${{ needs.preflight.outputs.prerelease == 'true' }}
+          # Ghi chú phát hành tự sinh từ PR/commit kể từ tag trước, nối sau phần hướng dẫn cài đặt.
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## Tải và cài đặt trên Android
+
+            | Ứng dụng | Dành cho | File |
+            |---|---|---|
+            | NexaTicket | Khách mua vé | `NexaTicket-${{ needs.preflight.outputs.version }}.apk` |
+            | NexaTicket Staff | Ban tổ chức, nhân viên soát vé | `NexaTicket-Staff-${{ needs.preflight.outputs.version }}.apk` |
+
+            1. Mở trang này trên điện thoại Android, bấm vào file `.apk` trong mục **Assets** để tải.
+            2. Mở file vừa tải; nếu được hỏi, cho phép trình duyệt **cài ứng dụng không rõ nguồn gốc**.
+            3. Bản mới cài đè lên bản cũ (cùng khoá ký), dữ liệu đăng nhập được giữ.
+
+            Kiểm tra tính toàn vẹn: so `sha256sum` của file đã tải với `SHA256SUMS.txt`.
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt

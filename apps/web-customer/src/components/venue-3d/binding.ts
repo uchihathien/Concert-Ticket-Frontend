@@ -88,3 +88,23 @@ export function bindHandBuiltVenue(
     zoneCodeOf: (zoneId) => (zoneId === null ? null : (codeByZone.get(zoneId) ?? null)),
   };
 }
+
+/**
+ * Màu hạng vé của từng khu tồn kho, đọc thẳng từ mô hình 3D đã dựng.
+ *
+ * Lấy từ mô hình chứ không tự chia màu lại: đó là cách DUY NHẤT để chấm màu ở bảng giá, nền khu
+ * trên sơ đồ 2D và khối khu trong góc nhìn 3D luôn cùng một màu — kể cả mô hình dựng tay, nơi màu
+ * do người dựng chọn chứ không theo bảng màu mặc định. Khu không có trong mô hình thì không có màu.
+ */
+export function zoneColorsOf(binding: Venue3DBinding, zoneCodes: Iterable<string>): Map<string, string> {
+  const zoneById = new Map(binding.venue.zones.map((zone) => [zone.id, zone]));
+  const colorOf = new Map(binding.venue.categories.map((category) => [category.id, category.color]));
+  const colors = new Map<string, string>();
+  for (const code of zoneCodes) {
+    const id = binding.zoneIdFor(code);
+    const categoryId = id ? zoneById.get(id)?.categoryId : null;
+    const color = categoryId ? colorOf.get(categoryId) : undefined;
+    if (color) colors.set(code, color);
+  }
+  return colors;
+}

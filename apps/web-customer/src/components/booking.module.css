@@ -654,7 +654,28 @@
     box-shadow: 0 -12px 32px rgb(0 0 0 / 45%);
   }
 
+  /* "N vé đã chọn" và nút "Bỏ hết" chung MỘT hàng (trước đây mỗi thứ một hàng, phí chỗ). Chưa chọn
+     vé thì phần đầu chỉ còn tên sự kiện (đã ẩn) — bỏ hẳn để khỏi tốn một khoảng trống. */
   .summaryHead {
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .summary[data-empty='true'] .summaryHead {
+    display: none;
+  }
+
+  .pickedCount {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+
+  /* BUG-11: khối mã khuyến mãi không được gán cột nên rơi vào ô hẹp của lưới hai cột — ô nhập bị
+     bóp còn ~26px. Cho nó chiếm trọn một hàng. */
+  .promo {
     grid-column: 1 / -1;
   }
 
@@ -746,6 +767,18 @@
 
   .allowance {
     display: none;
+  }
+
+  /* BUG-11: thanh dính đáy từng cao ~1/3 màn 375px. Chưa chọn vé thì nút "Áp dụng" vốn bị khoá,
+     ô mã chỉ chiếm chỗ của sơ đồ — ẩn đi, chọn vé rồi mới hiện. */
+  .summary[data-empty='true'] .promo {
+    display: none;
+  }
+
+  /* `.summary` phía trước để thắng luật `.consent` gốc, vốn viết SAU khối @media này. */
+  .summary .consent {
+    font-size: 12px;
+    line-height: 1.4;
   }
 }
 
