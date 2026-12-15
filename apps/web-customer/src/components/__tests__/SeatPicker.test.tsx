@@ -64,6 +64,20 @@ function routes(overrides: Partial<Record<string, FakeRoute>> = {}): FakeRoute {
     const override = overrides[key];
     if (override) return override(call);
     if (key === 'GET /v1/sessions/s1/seats') return { status: 200, body: SEAT_MAP };
+    // Những lần làm mới sau chỉ hỏi phần thay đổi; mặc định là không có gì đổi.
+    if (key.startsWith('GET /v1/sessions/s1/seats/changes?since=')) {
+      return {
+        status: 200,
+        body: {
+          eventSessionId: 's1',
+          availabilityVersion: SEAT_MAP.availabilityVersion,
+          resync: false,
+          seats: [],
+          standingZones: null,
+          purchaseAllowance: SEAT_MAP.purchaseAllowance,
+        },
+      };
+    }
     // Mặt bằng hỏng không được chặn việc mua vé.
     if (key === 'GET /v1/events/show/floor-plan')
       return { status: 404, body: { code: 'NOT_FOUND' } };
@@ -224,8 +238,9 @@ describe('SeatPicker', () => {
     // Không đặt đơn khi giữ chỗ hỏng.
     expect(calls.some((c) => c.path === '/v1/orders')).toBe(false);
     await waitFor(() =>
-      expect(calls.filter((c) => c.path === '/v1/sessions/s1/seats').length).toBeGreaterThanOrEqual(
-        2,
+      // Lần đầu tải bản đầy đủ, lần làm mới sau khi giữ hỏng chỉ hỏi phần thay đổi.
+      expect(calls.some((c) => c.path.startsWith('/v1/sessions/s1/seats/changes?since='))).toBe(
+        true,
       ),
     );
   });

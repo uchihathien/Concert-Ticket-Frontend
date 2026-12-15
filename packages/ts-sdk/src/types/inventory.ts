@@ -55,6 +55,24 @@ export interface SeatMap {
   purchaseAllowance: PurchaseAllowance | null;
 }
 
+/**
+ * `GET /v1/sessions/{id}/seats/changes?since=V` — chỉ những chỗ đổi sau version `V`.
+ *
+ * Client tải {@link SeatMap} đầy đủ một lần, sau đó chỉ hỏi phần thay đổi và gộp vào: thay ghế
+ * theo `id`, thay `standingZones` khi khác `null`, lấy `availabilityVersion` mới làm `since` cho
+ * lần sau. `resync = true` (client đi trước server, ví dụ sau khi dựng lại tồn kho) thì tải lại
+ * bản đầy đủ.
+ */
+export interface SeatMapChanges {
+  eventSessionId: string;
+  availabilityVersion: number;
+  resync: boolean;
+  seats: Seat[];
+  /** `null` = vé đứng không đổi, giữ nguyên bản đang có. */
+  standingZones: StandingZone[] | null;
+  purchaseAllowance: PurchaseAllowance | null;
+}
+
 export interface StandingLine {
   zoneCode: string;
   quantity: number;
