@@ -5,6 +5,8 @@ import '@testing-library/jest-dom/vitest';
  * thì là `undefined`) và nó che mất `localStorage` của jsdom. Thay bằng một Storage trong bộ nhớ
  * để test chạy giống trình duyệt trên mọi phiên bản Node.
  */
+// Kiểm môi trường test có Storage chưa, không phải mã ứng dụng đọc token — luật plan §4 vẫn áp cho src/.
+// eslint-disable-next-line no-restricted-properties
 if (typeof window !== 'undefined' && !window.localStorage) {
   const data = new Map<string, string>();
   const storage: Storage = {
