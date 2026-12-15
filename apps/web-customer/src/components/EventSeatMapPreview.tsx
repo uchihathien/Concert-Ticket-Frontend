@@ -1,16 +1,7 @@
 'use client';
 
 import { usePublicFloorPlan, type PublicSession } from '@nexaticket/ts-sdk';
-import { MoneyText, SeatMapCanvas, Skeleton, formatVnd } from '@nexaticket/ui';
-import Link from 'next/link';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import styles from './seat-map-preview.module.css';
-import type { ZonePricing } from './venue-3d/fromFloorPlan';
-import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
-import { VenueMap2D } from './venue-3d/VenueMap2D';
-import { zoneColorsOf } from './venue-3d/binding';
-import { ZoomableMapImage } from './ZoomableMapImage';
-import { tierLabel } from '@nexaticket/ui';
+import { MoneyText, SeatMapCanvas, Skeleton, formatVnd, tierLabel } from '@nexaticket/ui';
 import {
   extraTierLabels,
   sortedZonePrices,
@@ -18,6 +9,15 @@ import {
   zoneColorsByPrice,
   type ZonePrice,
 } from '@nexaticket/ui/zone-pricing';
+import Link from 'next/link';
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import styles from './seat-map-preview.module.css';
+import { SEAT_MAP_VIEW_LABEL, resolveSeatMapViews, type SeatMapView } from './seat-map-views';
+import type { ZonePricing } from './venue-3d/fromFloorPlan';
+import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
+import { VenueMap2D } from './venue-3d/VenueMap2D';
+import { zoneColorsOf } from './venue-3d/binding';
+import { ZoomableMapImage } from './ZoomableMapImage';
 
 export interface EventSeatMapPreviewProps {
   eventSlug: string;
@@ -26,64 +26,51 @@ export interface EventSeatMapPreviewProps {
   /**
    * Sơ đồ ban tổ chức tải lên, backend đã giải sẵn ưu tiên sự kiện → địa điểm.
    *
-   * Có thì dùng thay cho bản hệ thống tự vẽ. Đó là tấm họ đã dùng để bán vé ngoài đời: có lối
-   * vào, có hướng sân khấu, nhiều khi in sẵn cả giá — những thứ hình học trong database không
-   * biết. Vẽ đè cả hai lên nhau thì khách phải tự đoán tấm nào mới đúng.
+   * Có thì nó là cách xem mặc định và không bao giờ bị hình hệ thống tự vẽ thay thế: đó là tấm họ
+   * đã dùng để bán vé ngoài đời — có lối vào, hướng sân khấu, nhiều khi in sẵn cả giá.
    */
   seatMapImageUrl?: string | null;
 }
 
+/** Từ bao nhiêu hạng vé thì hiện ô tìm khu. Dưới mức này cả bảng đã nằm gọn trong một màn hình. */
+const SEARCH_FROM = 12;
+/** Ở bố cục một cột (điện thoại), bảng dài thu lại còn chừng này dòng cho tới khi khách mở ra. */
+const COLLAPSED_ROWS = 8;
+
 /**
  * Sơ đồ khán phòng kèm giá từng khu, trên trang chi tiết sự kiện.
  *
- * <h3>Vì sao nó thuộc về trang này, không chỉ trang chọn chỗ</h3>
+ * <h3>Cách xem nào hiện là do dữ liệu quyết định</h3>
  *
- * Trang chi tiết là nơi khách quyết định <b>có mua hay không</b>. Câu hỏi của họ ở bước đó là "chỗ
- * nào nhìn rõ sân khấu, và nó bao nhiêu tiền" — bảng hạng vé trả lời được nửa sau, còn nửa trước
- * thì phải nhìn thấy hình khán phòng. Bắt họ bấm "Chọn chỗ" mới thấy được sơ đồ nghĩa là bắt cam
- * kết vào một suất cụ thể trước khi biết mình đang mua chỗ ngồi ở đâu.
+ * `resolveSeatMapViews` đọc ảnh sơ đồ, mặt bằng và mô hình dựng tay rồi trả về những cách xem có
+ * dữ liệu thật: "Sơ đồ tĩnh" (ảnh), "Sơ đồ 2D" (vẽ từ toạ độ khu), "Góc nhìn 3D". Không có cách nào
+ * thì chỉ còn bảng giá cùng một dòng nói rõ sự kiện chưa có sơ đồ vị trí — không vẽ hình giả định.
  *
- * <h3>Chỉ để XEM, không chọn được</h3>
+ * <h3>Một lựa chọn cho cả khối</h3>
  *
- * Không truyền `onToggleSeat` và không truyền `seatMarks`: trang công khai không có tồn kho (nó
- * được cache và dùng chung cho mọi người), nên sơ đồ ở đây nói về <b>hình dạng khán phòng</b> chứ
- * không nói ghế nào còn. Vẽ ghế "còn trống" bằng dữ liệu không có thật sẽ là một lời hứa mà trang
- * chọn chỗ phải rút lại vài giây sau.
+ * Khu đang chọn là MỘT trạng thái dùng chung: chọn ở bảng giá, trên sơ đồ 2D hay trên mô hình 3D
+ * đều là nó, và đổi cách xem không làm mất lựa chọn. Nút mua bên dưới luôn đi theo khu đó.
  *
- * <h3>Giá gộp theo khu, lấy khoảng thấp–cao</h3>
+ * <h3>Chỉ để XEM, không chọn ghế</h3>
  *
- * Một khu có thể mang giá khác nhau giữa các suất (suất cuối tuần đắt hơn). Hiện giá của riêng suất
- * đầu là nói sai với người đang xem suất khác, nên khu nào có nhiều mức thì hiện khoảng.
+ * Trang công khai không có tồn kho (được cache, dùng chung cho mọi người), nên ở đây không có trạng
+ * thái "còn/hết" — hiện nó bằng dữ liệu không có thật là một lời hứa trang chọn chỗ phải rút lại.
  *
- * <h3>Hai cách xem: sơ đồ tĩnh và góc nhìn 3D</h3>
+ * <h3>Mặt bằng hỏng thì không báo lỗi</h3>
  *
- * Sơ đồ tĩnh trả lời "khu đó nằm ở đâu"; nó không trả lời "ngồi đó thì thấy sân khấu thế nào".
- * Sự kiện nào có mặt bằng vẽ được thì có thêm nút chuyển sang mô hình 3D dựng từ chính mặt bằng
- * ấy, và bảng giá bên cạnh thành danh sách bấm được để ngồi thử từng khu. Mặc định vẫn là sơ đồ
- * tĩnh: thư viện 3D chỉ tải khi khách bấm sang, nên người chỉ lướt qua trang không phải trả giá.
- *
- * Sự kiện có mô hình dựng tay (sân Mỹ Đình) thì sơ đồ tĩnh cũng vẽ từ chính mô hình đó, không từ
- * mặt bằng: mặt bằng của nó chỉ có mười dải hạng vé xếp chồng, còn mô hình mới có hình sân thật.
- * Ảnh do ban tổ chức tải lên vẫn được ưu tiên hơn cả hai.
- *
- * <h3>Mặt bằng hỏng thì khối này biến mất</h3>
- *
- * Không có `ErrorState`, không có ô báo lỗi. Sơ đồ là thông tin thêm; một sự kiện chưa khai hình
- * học vẫn bán vé bình thường, và một khung lỗi đỏ ở giữa trang chỉ làm khách nghĩ sự kiện có vấn đề.
+ * Sơ đồ là thông tin thêm; sự kiện chưa khai hình học vẫn bán vé bình thường qua bảng giá.
  */
 export function EventSeatMapPreview({
   eventSlug,
   sessions,
   seatMapImageUrl,
 }: EventSeatMapPreviewProps) {
-  const { data: floorPlan, isPending, isError } = usePublicFloorPlan(eventSlug);
+  const { data: floorPlan, isPending } = usePublicFloorPlan(eventSlug);
 
   /** Khoảng giá của từng khu, gộp qua mọi suất (logic dùng chung với app mobile). */
   const priceByZone = useMemo(() => summarizeZonePrices(sessions), [sessions]);
   const zones = sortedZonePrices(priceByZone);
 
-  // Giá thấp nhất của khu là giá chia màu trong mô hình: một khu chỉ mang một màu, và "từ … đồng"
-  // là con số khách dùng để so các khu với nhau.
   const pricing = useMemo<ZonePricing[]>(
     () =>
       (floorPlan?.zones ?? []).flatMap((zone) => {
@@ -93,21 +80,25 @@ export function EventSeatMapPreview({
     [floorPlan, priceByZone],
   );
   const modelled = useEventVenue3D(eventSlug, floorPlan?.venueName ?? '', floorPlan, pricing);
-  const standingOnly = floorPlan?.zones.every((zone) => zone.kind === 'STANDING') ?? false;
-  // Mô hình 3D tự sinh từ một mặt bằng toàn vé đứng cũng giả như hình 2D của nó; chỉ mô hình dựng
-  // tay mới đáng mời xem.
-  const binding = standingOnly && modelled?.source !== 'hand-built' ? null : modelled;
+  const handBuilt = modelled?.source === 'hand-built';
+  const { views, illustrative } = resolveSeatMapViews({
+    seatMapImageUrl,
+    floorPlan,
+    handBuilt,
+  });
+  const binding = views.includes('3d') ? modelled : null;
+  const available = views.filter((option) => option !== '3d' || binding !== null);
 
-  const [mode, setMode] = useState<'static' | '3d'>('static');
-  const [zone3d, setZone3d] = useState<string | null>(null);
-  /** Khu khách bấm trên sơ đồ tĩnh (hoặc ở bảng giá) — tô trên sơ đồ, tô ở bảng, và mở nút mua. */
-  const [zone2d, setZone2d] = useState<string | null>(null);
-  const toggle2d = (code: string | null) => setZone2d((prev) => (prev === code ? null : code));
+  const [chosenView, setChosenView] = useState<SeatMapView | null>(null);
+  const view = chosenView && available.includes(chosenView) ? chosenView : (available[0] ?? null);
 
-  /**
-   * Giá từng khu cho tooltip trên sơ đồ. Không in thẳng lên sơ đồ nữa: bảng giá bên cạnh đã có, in
-   * hai nơi là đọc một con số hai lần, và dòng giá là thứ tràn khỏi dải cung mỏng đầu tiên.
-   */
+  /** Khu đang chọn — chung cho bảng giá, sơ đồ 2D và mô hình 3D. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const toggle = (code: string | null) => setSelected((prev) => (prev === code ? null : code));
+
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
+
+  /** Giá từng khu cho tooltip trên sơ đồ — không in lên sơ đồ, bảng giá bên cạnh đã có. */
   const captions = useMemo(
     () =>
       new Map(
@@ -118,16 +109,13 @@ export function EventSeatMapPreview({
       ),
     [priceByZone],
   );
-  const highlighted = useMemo(() => new Set(zone2d ? [zone2d] : []), [zone2d]);
-  const show3d = mode === '3d' && binding !== null;
+  const highlighted = useMemo(() => new Set(selected ? [selected] : []), [selected]);
+
   /**
-   * Màu hạng vé theo khu — đọc từ chính mô hình 3D, nên chấm màu ở bảng giá, nền khu trên sơ đồ
-   * 2D và khối khu trong 3D luôn trùng nhau. Không có mô hình thì không tô (không đoán màu).
+   * Màu hạng vé theo khu: cùng quy tắc với mô hình 3D và app mobile, nên chấm màu ở bảng giá, nền
+   * khu trên sơ đồ 2D và khối khu trong 3D trùng nhau. Mô hình dựng tay có màu riêng thì đè lên.
    */
   const zoneColors = useMemo(() => {
-    // Màu theo hạng giá, cùng quy tắc với mô hình 3D tự dựng và với app mobile — dùng khi chưa có
-    // mô hình, để sơ đồ không bao giờ là một khối xám đồng màu. Mô hình (nhất là bản dựng tay) có
-    // màu riêng thì màu ấy đè lên.
     const colors = floorPlan
       ? zoneColorsByPrice(floorPlan.zones, priceByZone)
       : new Map<string, string>();
@@ -138,27 +126,16 @@ export function EventSeatMapPreview({
     return colors;
   }, [floorPlan, binding, priceByZone]);
 
-  let figure: ReactNode;
-  if (show3d) {
-    figure = <Venue3DSeatView binding={binding} selectedZone={zone3d} onSelectZone={setZone3d} />;
-  } else if (seatMapImageUrl) {
-    // Có ảnh của ban tổ chức thì không cần chờ mặt bằng: ảnh đã là câu trả lời, và chờ một lời
-    // gọi mạng nữa chỉ để rồi bỏ kết quả đi là làm khối này hiện muộn hơn cần thiết.
-    figure = <ZoomableMapImage src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" />;
-  } else if (binding?.source === 'hand-built') {
-    figure = <VenueMap2D venue={binding.venue} />;
-  } else if (isPending) {
-    return <Skeleton lines={6} />;
-  } else if (isError || !floorPlan || floorPlan.zones.length === 0) {
-    // Toạ độ ghế không nằm trong mặt bằng công khai, nên khối này chỉ vẽ hình dạng khán phòng.
-    // Vẫn phải hỏi: một mặt bằng không có khu nào thì không có gì để xem.
-    return null;
-  } else if (standingOnly) {
-    // Toàn vé đứng thì không có mặt bằng thật: hình vẽ chỉ là các hộp tự xếp chồng trước một
-    // "SÂN KHẤU" — "Cự ly 42 km" hay "Suất 09:00" bị vẽ thành khu đứng, khách tưởng là vị trí.
-    // Bảng giá bên cạnh đã đủ, và vẫn chọn được hạng vé ở đó.
-    figure = null;
-  } else {
+  if (!seatMapImageUrl && isPending) return <Skeleton lines={6} />;
+
+  let figure: ReactNode = null;
+  if (view === 'image' && seatMapImageUrl) {
+    figure = (
+      <ZoomableMapImage src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" onRatio={setImageRatio} />
+    );
+  } else if (view === '2d' && handBuilt && modelled) {
+    figure = <VenueMap2D venue={modelled.venue} />;
+  } else if (view === '2d' && floorPlan) {
     figure = (
       <div className={styles.canvas}>
         <SeatMapCanvas
@@ -166,93 +143,91 @@ export function EventSeatMapPreview({
           label={`Sơ đồ khán phòng ${floorPlan.venueName}`}
           zoneCaptions={captions}
           highlightedZones={highlighted}
-          onSelectZone={toggle2d}
+          onSelectZone={toggle}
           zoneColors={zoneColors}
           viewerControls
           hint="Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn"
-          // Hình này hệ thống tự vẽ từ cấu hình khu (vị trí, số hàng) — không phải bản vẽ thật của
-          // khán phòng. Nói rõ để khách không coi hình dạng là cam kết.
-          note="Sơ đồ minh hoạ vị trí các khu"
+          // Hình hệ thống vẽ từ cấu hình khu — không phải bản vẽ thật của khán phòng.
+          note={illustrative ? 'Sơ đồ minh hoạ vị trí các khu' : undefined}
         />
       </div>
     );
+  } else if (view === '3d' && binding) {
+    figure = (
+      <Venue3DSeatView
+        binding={binding}
+        selectedZone={selected && binding.zoneIdFor(selected) ? selected : null}
+        onSelectZone={setSelected}
+      />
+    );
   }
 
-  const drawsCanvas = !show3d && !seatMapImageUrl && binding?.source !== 'hand-built';
-  const pickable = show3d
-    ? new Set(zones.map(([zoneCode]) => zoneCode).filter((code) => binding.zoneIdFor(code)))
-    : drawsCanvas
-      ? new Set(zones.map(([zoneCode]) => zoneCode))
-      : null;
-  const picked2d = drawsCanvas ? zone2d : null;
-  const pickedName = picked2d ? priceByZone.get(picked2d)?.name : undefined;
+  const selectedName = selected ? priceByZone.get(selected)?.name : undefined;
   // Một suất có bán khu này thì vào thẳng trang chọn chỗ với khu đã chọn; nhiều suất thì khách
   // phải chọn suất trước, ở mục "Thông tin vé".
-  const sessionsWithZone = picked2d
-    ? sessions.filter((s) => s.tiers.some((tier) => tier.zoneCode === picked2d))
+  const sessionsWithZone = selected
+    ? sessions.filter((s) => s.tiers.some((tier) => tier.zoneCode === selected))
     : [];
   const buyHref =
-    picked2d && sessionsWithZone.length === 1
-      ? `/booking/${sessionsWithZone[0]!.id}?event=${encodeURIComponent(eventSlug)}&zone=${encodeURIComponent(picked2d)}`
+    selected && sessionsWithZone.length === 1
+      ? `/booking/${sessionsWithZone[0]!.id}?event=${encodeURIComponent(eventSlug)}&zone=${encodeURIComponent(selected)}`
       : '#thong-tin-ve';
-  // Nút chung khi chưa chọn khu: một suất thì vào thẳng trang chọn chỗ của suất đó, nhiều suất thì
-  // xuống mục "Thông tin vé" để chọn suất — cùng hai đích mà các nút mua khác trên trang đang dùng.
   const onlySession = sessions.length === 1 ? sessions[0] : undefined;
   const bookHref = onlySession
     ? `/booking/${onlySession.id}?event=${encodeURIComponent(eventSlug)}`
     : '#thong-tin-ve';
-  // Ảnh do ban tổ chức tải lên tự tô màu theo ý họ; hệ thống không biết màu nào là hạng nào, nên
-  // khi đang xem ảnh thì không hiện chấm màu (một chấm sai màu còn tệ hơn không có chấm).
-  const showColors = show3d || !seatMapImageUrl;
+  // Ảnh do ban tổ chức tải lên tự tô màu theo ý họ; hệ thống không biết màu nào trên ảnh là hạng
+  // nào, nên khi đang xem ảnh thì không hiện chấm màu (một chấm sai màu còn tệ hơn không có chấm).
+  const showColors = view === '2d' || view === '3d';
+  const portrait = view === 'image' && imageRatio !== null && imageRatio < 0.95;
 
   return (
     <div className={styles.block}>
-      {binding ? (
+      {available.length > 1 ? (
         <div className={styles.modes} role="group" aria-label="Cách xem sơ đồ">
-          <button
-            type="button"
-            className={styles.mode}
-            aria-pressed={!show3d}
-            onClick={() => setMode('static')}
-          >
-            Sơ đồ tĩnh
-          </button>
-          <button
-            type="button"
-            className={styles.mode}
-            aria-pressed={show3d}
-            onClick={() => setMode('3d')}
-          >
-            Góc nhìn 3D
-          </button>
+          {available.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={styles.mode}
+              aria-pressed={view === option}
+              onClick={() => setChosenView(option)}
+            >
+              {SEAT_MAP_VIEW_LABEL[option]}
+            </button>
+          ))}
         </div>
       ) : null}
 
-      <div className={figure ? styles.layout : undefined}>
+      <div
+        className={figure ? styles.layout : undefined}
+        data-shape={portrait ? 'portrait' : undefined}
+      >
         {figure ? <div className={styles.figure}>{figure}</div> : null}
         <div className={styles.side}>
-          {show3d ? (
+          {!figure && zones.length > 0 ? (
+            <p className={styles.noMap}>
+              Sự kiện chưa có sơ đồ vị trí các khu. Chọn hạng vé ở bảng dưới đây.
+            </p>
+          ) : null}
+          {view === '3d' ? (
             <p className={styles.pickHint}>
-              Bấm một khu bên dưới hoặc ngay trên mô hình để ngồi thử chỗ đó.
+              Bấm một khu bên dưới hoặc ngay trên mô hình để xem minh hoạ góc nhìn từ khu đó.
             </p>
           ) : null}
           <ZonePrices
             zones={zones}
-            pickable={pickable}
-            picked={show3d ? zone3d : picked2d}
-            onPick={show3d ? setZone3d : toggle2d}
+            picked={selected}
+            onPick={toggle}
             colors={showColors ? zoneColors : null}
+            scrolls={figure !== null}
           />
-          {/* Có sơ đồ thì gợi ý đã nằm ở thanh dưới sơ đồ; chỉ nhắc ở đây khi không có hình. */}
-          {drawsCanvas && !picked2d && !figure ? (
-            <p className={styles.pickHint}>Bấm một hạng vé để chọn.</p>
-          ) : null}
         </div>
       </div>
 
-      {picked2d && pickedName ? (
+      {selected && selectedName ? (
         <Link className={styles.buyZone} href={buyHref}>
-          {sessionsWithZone.length === 1 ? `Chọn vé ${pickedName}` : 'Chọn suất diễn để mua'}
+          {sessionsWithZone.length === 1 ? `Chọn vé ${selectedName}` : 'Chọn suất diễn để mua'}
         </Link>
       ) : (
         <Link className={styles.buyZone} href={bookHref}>
@@ -263,80 +238,138 @@ export function EventSeatMapPreview({
   );
 }
 
-/** Bảng giá theo khu. Tách ra vì cả hai cách hiển thị sơ đồ đều kèm đúng bảng này. */
+/**
+ * Bỏ dấu, chữ thường, dấu câu thành khoảng trắng — để "hop tam d2" tìm ra "HỢP TÂM - D2".
+ */
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * Bảng giá theo khu.
+ *
+ * Không gộp các khu thành nhóm: dữ liệu không có trường phân nhóm hạng vé, và gộp theo giá hay theo
+ * tiền tố tên là đoán — hai khu cùng giá ở hai phía sân khấu vẫn là hai lựa chọn khác nhau. Thay
+ * vào đó bảng dài có ô tìm khu, cuộn trong khung cao bằng sơ đồ (màn rộng) hoặc thu gọn (màn hẹp).
+ */
 function ZonePrices({
   zones,
-  pickable,
   picked,
   onPick,
   colors,
+  scrolls,
 }: {
   zones: Array<[string, ZonePrice]>;
-  /** Màu hạng vé theo khu; `null` khi không có màu đáng tin để hiện. */
-  colors: ReadonlyMap<string, string> | null;
-  /** Các khu ngồi thử được trong mô hình 3D; `null` khi đang xem sơ đồ tĩnh. */
-  pickable: Set<string> | null;
   picked: string | null;
   onPick: (zoneCode: string | null) => void;
+  /** Màu hạng vé theo khu; `null` khi không có màu đáng tin để hiện. */
+  colors: ReadonlyMap<string, string> | null;
+  /** Có sơ đồ bên cạnh: bảng cuộn trong khung cao bằng sơ đồ thay vì kéo dài cả trang. */
+  scrolls: boolean;
 }) {
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const searchId = useId();
   if (zones.length === 0) return null;
 
-  return (
-    <ul className={styles.prices} aria-label="Hạng vé">
-      {zones.map(([zoneCode, price]) => {
-        const color = colors?.get(zoneCode);
-        // Dòng phụ chỉ khi tên hạng vé nói thêm điều gì so với tên khu. "Diamond" kèm "Hạng
-        // DIAMOND", hay "Hạng 3.5 Triệu" kèm "Hạng 3.5 Triệu", là đọc cùng một chữ hai lần.
-        const extra = extraTierLabels(price);
-        const row = (
-          <>
-            <span className={styles.zoneName}>
-              <span className={styles.zoneTitle}>
-                {color ? (
-                  <span
-                    className={styles.swatch}
-                    style={{ background: color }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {price.name}
-              </span>
-              {extra.length > 0 ? (
-                <span className={styles.zoneCode}>{extra.map(tierLabel).join(' · ')}</span>
-              ) : null}
-            </span>
-            <span className={styles.zonePrice}>
-              {price.min === price.max ? (
-                <MoneyText amountVnd={price.min} strong />
-              ) : (
-                <>
-                  <MoneyText amountVnd={price.min} strong /> – <MoneyText amountVnd={price.max} />
-                </>
-              )}
-            </span>
-          </>
-        );
+  const needle = fold(query);
+  // Mọi từ khách gõ đều phải có mặt (không cần liền nhau): "hop d2" vẫn ra "HỢP TÂM - D2".
+  const words = needle ? needle.split(' ') : [];
+  const shown = needle
+    ? zones.filter(([code, price]) => {
+        const haystack = fold([price.name, code, ...price.tiers.map(tierLabel)].join(' '));
+        return words.every((word) => haystack.includes(word));
+      })
+    : zones;
+  const pickedIndex = shown.findIndex(([code]) => code === picked);
+  // Thu gọn chỉ khi không tìm kiếm và khu đang chọn không nằm trong phần bị ẩn.
+  const collapsible = !needle && shown.length > COLLAPSED_ROWS + 2;
+  const collapsed = collapsible && !expanded && pickedIndex < COLLAPSED_ROWS;
 
-        // Bấm lại khu đang ngồi là đứng dậy về toàn cảnh — cùng một nút, không cần nút "bỏ chọn".
-        return pickable?.has(zoneCode) ? (
-          <li key={zoneCode}>
-            <button
-              type="button"
-              className={`${styles.priceRow} ${styles.priceButton}`}
-              // Dòng đang chọn viền bằng đúng màu khu trên sơ đồ — hai nơi cùng một tín hiệu.
-              style={color ? ({ '--zone-color': color } as CSSProperties) : undefined}
-              aria-pressed={picked === zoneCode}
-              onClick={() => onPick(picked === zoneCode ? null : zoneCode)}
-            >
-              {row}
-            </button>
-          </li>
-        ) : (
-          <li key={zoneCode} className={styles.priceRow}>
-            {row}
-          </li>
-        );
-      })}
-    </ul>
+  return (
+    <div className={styles.priceBox} data-scrolls={scrolls ? 'true' : undefined}>
+      {zones.length >= SEARCH_FROM ? (
+        <div className={styles.search}>
+          <label className={styles.srOnly} htmlFor={searchId}>
+            Tìm khu hoặc hạng vé
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            className={styles.searchInput}
+            placeholder={`Tìm trong ${zones.length} khu…`}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      ) : null}
+      <ul
+        className={styles.prices}
+        aria-label="Hạng vé"
+        data-collapsed={collapsed ? 'true' : undefined}
+      >
+        {shown.map(([zoneCode, price]) => {
+          const color = colors?.get(zoneCode);
+          // Dòng phụ chỉ khi tên hạng vé nói thêm điều gì so với tên khu.
+          const extra = extraTierLabels(price);
+          return (
+            <li key={zoneCode}>
+              <button
+                type="button"
+                className={styles.priceRow}
+                // Dòng đang chọn viền bằng đúng màu khu trên sơ đồ — hai nơi cùng một tín hiệu.
+                style={color ? ({ '--zone-color': color } as CSSProperties) : undefined}
+                aria-pressed={picked === zoneCode}
+                onClick={() => onPick(zoneCode)}
+              >
+                <span className={styles.zoneName}>
+                  <span className={styles.zoneTitle}>
+                    {color ? (
+                      <span
+                        className={styles.swatch}
+                        style={{ background: color }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    {price.name}
+                  </span>
+                  {extra.length > 0 ? (
+                    <span className={styles.zoneCode}>{extra.map(tierLabel).join(' · ')}</span>
+                  ) : null}
+                </span>
+                <span className={styles.zonePrice}>
+                  {price.min === price.max ? (
+                    <MoneyText amountVnd={price.min} strong />
+                  ) : (
+                    <>
+                      <MoneyText amountVnd={price.min} strong /> –{' '}
+                      <MoneyText amountVnd={price.max} />
+                    </>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 ? (
+          <li className={styles.empty}>Không có khu nào khớp “{query}”.</li>
+        ) : null}
+      </ul>
+      {collapsible ? (
+        <button
+          type="button"
+          className={styles.more}
+          aria-expanded={!collapsed}
+          onClick={() => setExpanded(collapsed)}
+        >
+          {collapsed ? `Xem tất cả ${shown.length} khu` : 'Thu gọn'}
+        </button>
+      ) : null}
+    </div>
   );
 }

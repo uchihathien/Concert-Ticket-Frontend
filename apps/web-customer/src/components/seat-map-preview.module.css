@@ -1,18 +1,19 @@
 /* Sơ đồ khán phòng + giá theo khu, trên trang chi tiết sự kiện. */
 
 .block {
-  /* Trần chiều cao dùng chung cho khung sơ đồ và cột hạng vé, để hai cột cao bằng nhau. */
+  /* Trần chiều cao dùng chung cho khung sơ đồ (2D, ảnh) — cột hạng vé cao đúng bằng khung đó. */
   --map-max-h: min(70vh, 620px);
   display: grid;
   gap: var(--nt-space-4);
 }
 
 /*
- * Nút chuyển sơ đồ tĩnh / góc nhìn 3D. Hai nút `aria-pressed` chứ không phải tab: cả hai cách xem
- * dùng chung bảng giá bên cạnh, nên không có "bảng nội dung" riêng nào để một tab trỏ tới.
+ * Nút chuyển cách xem. `aria-pressed` chứ không phải tab: mọi cách xem dùng chung bảng giá bên
+ * cạnh, nên không có "bảng nội dung" riêng nào để một tab trỏ tới.
  */
 .modes {
   display: inline-flex;
+  flex-wrap: wrap;
   justify-self: start;
   gap: 2px;
   padding: 3px;
@@ -44,7 +45,9 @@
 }
 
 .mode:focus-visible,
-.priceButton:focus-visible {
+.priceRow:focus-visible,
+.more:focus-visible,
+.searchInput:focus-visible {
   outline: none;
   box-shadow: var(--nt-focus);
 }
@@ -56,30 +59,60 @@
 }
 
 .side {
-  display: grid;
-  /* Một cột co được: thiếu dòng này thì cột lưới rộng theo dòng chữ dài nhất và cả bảng giá tràn
-     ra ngoài khung. */
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--nt-space-2);
-  align-content: start;
 }
 
-.pickHint {
+.pickHint,
+.noMap {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--nt-text-muted);
 }
 
+.noMap {
+  padding: var(--nt-space-3);
+  background: var(--nt-bg-subtle);
+  border: 1px dashed var(--nt-border);
+  border-radius: var(--nt-radius);
+}
+
 /*
- * Hai cột ~65:35. Cột hạng vé có sàn 260px: hẹp hơn thì "1.200.000 ₫" và tên khu dài xuống dòng
- * vụn vặt. Cột sơ đồ lấy phần còn lại.
+ * Hai cột ~65:35 — sơ đồ là thứ khách nhìn, bảng giá là thứ khách bấm. Cột hạng vé có sàn 280px:
+ * hẹp hơn thì "12.997.997 ₫" và tên khu dài xuống dòng vụn vặt.
  */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 65fr) minmax(260px, 35fr);
+  grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr);
   gap: var(--nt-space-5);
   align-items: start;
+}
+
+/*
+ * Ảnh sơ đồ dọc: khung ảnh ôm sát ảnh nên ở cột 65% nó chỉ chiếm nửa cột, để lại hai mảng trống.
+ * Cho ảnh cao hơn (đọc được chữ trên ảnh) và chia lại cột theo đúng bề ngang ảnh đó.
+ */
+.layout[data-shape='portrait'] {
+  --map-image-max-h: min(82vh, 780px);
+  grid-template-columns: minmax(0, 11fr) minmax(300px, 9fr);
+}
+
+@media (min-width: 901px) {
+  /*
+   * Cột hạng vé cao ĐÚNG bằng sơ đồ: `height: 0` để nó không góp vào chiều cao hàng lưới, rồi
+   * `min-height` kéo nó cao bằng hàng (chính là chiều cao sơ đồ). Bảng dài thì cuộn bên trong —
+   * 34 khu không còn kéo cả mục xuống hai màn hình, và sơ đồ luôn nằm cạnh để đối chiếu.
+   */
+  .layout {
+    align-items: stretch;
+  }
+
+  .layout .side {
+    height: 0;
+    min-height: max(100%, 320px);
+  }
 }
 
 /*
@@ -87,19 +120,15 @@
  * một cột giá 120px thì "1.200.000đ" xuống hai dòng, và khoảng giá xuống ba.
  */
 @media (max-width: 900px) {
-  .layout {
+  .layout,
+  .layout[data-shape='portrait'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /*
- * Trần chiều cao cho sơ đồ. Không có nó thì một khán phòng dọc (tỷ lệ cao) chiếm gần hết màn hình
- * và đẩy bảng hạng vé xuống dưới tầm nhìn — trong khi ở trang này sơ đồ là thông tin phụ.
- *
- * Trần đặt lên chính <svg>, KHÔNG phải cắt khung bọc. Bản trước đặt `max-height: 460px; overflow:
- * hidden` lên khung này trong khi SVG cao tới 60vh: khu ở cuối khán phòng và cả thanh nút phóng
- * to/thu nhỏ bị cắt mất. SVG dùng `viewBox` (mặc định `meet`), nên thu chiều cao lại thì cả sơ đồ
- * co vừa khung — không khu nào bị giấu, cùng nguyên tắc `contain` của ảnh sơ đồ bên dưới.
+ * Trần chiều cao cho sơ đồ, đặt lên chính <svg> chứ KHÔNG cắt khung bọc: SVG dùng `viewBox`
+ * (`meet`), nên thu chiều cao lại thì cả sơ đồ co vừa khung — không khu nào bị giấu.
  */
 .canvas {
   border-radius: var(--nt-radius-lg);
@@ -109,22 +138,59 @@
   max-height: var(--map-max-h);
 }
 
-/*
- * Danh sách hạng vé. Dài hơn chiều cao sơ đồ thì cuộn trong chính nó (chỉ ở bố cục hai cột), để
- * mười mấy hạng vé không đẩy nút đặt vé xuống tận cuối trang. Ở một cột thì trải hết — cuộn lồng
- * cuộn trên điện thoại là thứ khách hay kẹt nhất.
- */
+/* --- Bảng hạng vé ------------------------------------------------------------------------- */
+
+.priceBox {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--nt-space-2);
+  min-height: 0;
+}
+
+.search {
+  flex: none;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--nt-text);
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius);
+}
+
+.searchInput::placeholder {
+  color: var(--nt-text-muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .prices {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--nt-space-2);
+  align-content: start;
+  gap: 6px;
 }
 
 @media (min-width: 901px) {
-  .prices {
-    max-height: var(--map-max-h);
+  /* Cuộn trong chính nó, trong khung cao bằng sơ đồ (xem `.layout .side`). */
+  .priceBox[data-scrolls='true'] .prices {
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 4px;
@@ -133,15 +199,55 @@
   }
 }
 
+/* Thu gọn bảng dài ở bố cục một cột (và khi không có sơ đồ bên cạnh). */
+.prices[data-collapsed='true'] > li:nth-child(n + 9) {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .priceBox[data-scrolls='true'] .prices > li:nth-child(n + 9) {
+    display: block;
+  }
+
+  .priceBox[data-scrolls='true'] .more {
+    display: none;
+  }
+}
+
 .priceRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--nt-space-3);
-  padding: var(--nt-space-3);
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
   background: var(--nt-surface);
   border: 1px solid var(--nt-border);
   border-radius: var(--nt-radius);
+  transition:
+    background var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
+}
+
+.priceRow:hover {
+  background: var(--nt-hover);
+}
+
+.priceRow[aria-pressed='true'] {
+  border-color: var(--zone-color, var(--nt-primary));
+  background: color-mix(in srgb, var(--zone-color, var(--nt-primary)) 14%, var(--nt-surface));
+  box-shadow: inset 0 0 0 1px var(--zone-color, var(--nt-primary));
+}
+
+/* Dòng đang chọn mà nhận focus thì giữ cả viền chọn lẫn vòng focus — hai `box-shadow` đè nhau. */
+.priceRow[aria-pressed='true']:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--zone-color, var(--nt-primary)),
+    var(--nt-focus);
 }
 
 /* Tên khu và chấm màu hạng vé trên cùng một dòng. */
@@ -162,7 +268,6 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
 }
 
-/* Mã khu xuống dòng dưới tên. Đặt cạnh tên thì ở cột 260px nó bóp tên khu còn một chữ mỗi dòng. */
 .zoneName {
   flex: 1 1 auto;
   display: flex;
@@ -174,8 +279,7 @@
   min-width: 0;
 }
 
-/* Dòng phụ dưới tên khu: tên hạng vé (hoặc mã khu khi không có). Tên hạng vé có thể dài cả câu
-   ("Hạng VIP (Không dành cho trẻ em dưới 8 tuổi)") nên phải xuống dòng được. */
+/* Dòng phụ dưới tên khu: tên hạng vé khi nó nói thêm điều gì. Có thể dài cả câu nên xuống dòng được. */
 .zoneCode {
   font-size: 12px;
   color: var(--nt-text-muted);
@@ -187,37 +291,34 @@
   font-size: 14px;
   color: var(--nt-text);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Ở chế độ 3D mỗi dòng giá là một nút "ngồi thử khu này". */
-.priceButton {
-  width: 100%;
+.empty {
+  padding: var(--nt-space-3);
+  font-size: 13px;
+  color: var(--nt-text-muted);
+}
+
+.more {
+  flex: none;
+  align-self: center;
+  padding: 6px 14px;
   font: inherit;
-  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nt-text);
   cursor: pointer;
-  transition:
-    background var(--nt-motion-ui),
-    border-color var(--nt-motion-ui);
+  background: transparent;
+  border: 1px solid var(--nt-border);
+  border-radius: 999px;
 }
 
-.priceButton:hover {
+.more:hover {
   background: var(--nt-hover);
 }
 
-.priceButton[aria-pressed='true'] {
-  border-color: var(--zone-color, var(--nt-primary));
-  background: color-mix(in srgb, var(--zone-color, var(--nt-primary)) 14%, var(--nt-surface));
-  box-shadow: inset 0 0 0 1px var(--zone-color, var(--nt-primary));
-}
-
-/* Dòng đang chọn mà nhận focus thì giữ cả viền chọn lẫn vòng focus — hai `box-shadow` đè nhau. */
-.priceButton[aria-pressed='true']:focus-visible {
-  box-shadow:
-    inset 0 0 0 1px var(--zone-color, var(--nt-primary)),
-    var(--nt-focus);
-}
-
-/* Nút đặt vé ngang hết khối, dưới cả sơ đồ lẫn bảng giá — cùng một chỗ ở cả sơ đồ tĩnh và 3D. */
+/* Nút đặt vé ngang hết khối, dưới cả sơ đồ lẫn bảng giá — cùng một chỗ ở mọi cách xem. */
 .buyZone {
   display: block;
   padding: var(--nt-space-3) var(--nt-space-4);

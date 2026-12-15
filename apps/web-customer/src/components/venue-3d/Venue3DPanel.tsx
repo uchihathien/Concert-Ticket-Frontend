@@ -2,6 +2,7 @@
 
 import type { FloorPlan } from '@nexaticket/ts-sdk';
 import { useMemo, useState } from 'react';
+import { resolveSeatMapViews } from '../seat-map-views';
 import { bindFloorPlanVenue, bindHandBuiltVenue, type Venue3DBinding } from './binding';
 import { getVenueEvent3D } from './events';
 import { venueFromFloorPlan, type ZonePricing } from './fromFloorPlan';
@@ -52,14 +53,14 @@ export function Venue3DPanel({
   const binding = useEventVenue3D(eventId, title, floorPlan, zones);
 
   if (!binding) return null;
-  // Mặt bằng toàn vé đứng không có hình thật: mô hình tự sinh chỉ là các hộp xếp chồng trước sân
-  // khấu ("Cự ly 42 km", "Suất 09:00"…). Chỉ mô hình dựng tay mới đáng mời xem.
-  if (
-    binding.source !== 'hand-built' &&
-    floorPlan.zones.every((zone) => zone.kind === 'STANDING')
-  ) {
-    return null;
-  }
+  // Cùng quy tắc với trang sự kiện (`resolveSeatMapViews`): toàn vé đứng, hoặc toạ độ khu do
+  // backend tự xếp thành một cột, thì mô hình tự sinh là hình giả định — không mời xem. Mô hình
+  // dựng tay luôn được.
+  const { views } = resolveSeatMapViews({
+    floorPlan,
+    handBuilt: binding.source === 'hand-built',
+  });
+  if (!views.includes('3d')) return null;
 
   return (
     <section id={VENUE_3D_PANEL_ID} className={styles.panel} aria-label="Góc nhìn 3D từ chỗ ngồi">
@@ -182,11 +183,12 @@ export function Venue3DSeatView({
           <>
             <strong>{zone.name}</strong> — cách sân khấu khoảng {Math.round(view.distanceM)} m.{' '}
             {view.summary}{' '}
+            Góc nhìn minh hoạ từ một vị trí đại diện của khu, không phải từ từng ghế.{' '}
           </>
         ) : null}
         {binding.source === 'hand-built'
           ? 'Mô hình dựng theo sơ đồ chỗ của chương trình: khoảng cách và tầm nhìn là ước lượng.'
-          : 'Mô hình dựng từ mặt bằng khán phòng: khoảng cách là ước lượng, độ dốc khán đài là giả định.'}
+          : 'Mô hình minh hoạ dựng từ toạ độ các khu: khoảng cách là ước lượng, độ dốc khán đài là giả định — không phải bản vẽ thật của địa điểm.'}
       </p>
     </>
   );

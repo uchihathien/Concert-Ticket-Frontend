@@ -1,21 +1,37 @@
 /*
- * Khung ảnh sơ đồ ban tổ chức.
+ * Khung ảnh sơ đồ ban tổ chức + hàng nút bên dưới.
  *
- * Trần chiều cao `--map-max-h`; chiều rộng = min(100% cột, trần × tỷ lệ ảnh), nên khung luôn ôm sát
- * ảnh: sơ đồ ngang rộng hết cột, sơ đồ dọc thu hẹp lại và đứng giữa — không còn mảng trống hai bên
- * bên trong khung viền.
+ * Trần chiều cao `--map-image-max-h` (nơi chứa nới ra cho ảnh dọc) tính cho CẢ khung ảnh lẫn hàng
+ * nút; chiều rộng = min(100% cột, (trần − hàng nút) × tỷ lệ ảnh), nên khung luôn ôm sát ảnh: sơ đồ
+ * ngang rộng hết cột, sơ đồ dọc thu hẹp lại và đứng giữa — không có mảng trống trong khung viền.
+ *
+ * `overflow: hidden` ở đây chỉ cắt phần ảnh ĐÃ PHÓNG tràn khỏi khung (đang phóng thì đó là ý muốn);
+ * ở mức 100% ảnh vừa khít khung theo `contain`, không gì bị cắt.
  */
-.frame {
-  --map-max-h: min(70vh, 620px);
-  position: relative;
+.viewer {
+  --bar-h: 44px;
+  --frame-max-h: var(--map-image-max-h, min(70vh, 620px));
+  display: flex;
+  flex-direction: column;
   margin-inline: auto;
-  width: min(100%, calc(var(--map-max-h) * var(--map-ratio, 1.4)));
+  width: min(100%, calc((var(--frame-max-h) - var(--bar-h)) * var(--map-ratio, 1.4)));
+}
+
+.viewer:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+  border-radius: var(--nt-radius-lg);
+}
+
+.frame {
+  position: relative;
+  width: 100%;
   aspect-ratio: var(--map-ratio, 1.4);
-  max-height: var(--map-max-h);
   overflow: hidden;
   background: var(--nt-surface);
   border: 1px solid var(--nt-border);
   border-radius: var(--nt-radius-lg);
+  /* Cuộn dọc trang vẫn đi qua khung; chụm hai ngón là của khung (phóng ảnh), không phải của trang. */
   touch-action: pan-y;
 }
 
@@ -36,21 +52,96 @@
   transform-origin: center;
   transition: transform 120ms ease-out;
   user-select: none;
+  -webkit-user-drag: none;
+}
+
+.frame[data-state='loading'] .image {
+  opacity: 0;
+}
+
+/* Đang tải / lỗi: phủ giữa khung, không đổi kích thước khung (không xô lệch bố cục). */
+.state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: var(--nt-space-2);
+  justify-items: center;
+  padding: var(--nt-space-4);
+  font-size: 14px;
+  text-align: center;
+  color: var(--nt-text-muted);
+}
+
+.state p {
+  margin: 0;
+}
+
+.retry {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nt-text);
+  cursor: pointer;
+  background: var(--nt-elevated, var(--nt-surface));
+  border: 1px solid var(--nt-border);
+  border-radius: 999px;
+}
+
+.retry:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nt-space-2);
+  min-height: var(--bar-h);
+  padding-top: 6px;
+}
+
+.barHint {
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+
+@media (pointer: coarse) {
+  .barHint {
+    visibility: hidden;
+  }
 }
 
 .toolbar {
-  position: absolute;
-  top: var(--nt-space-2);
-  right: var(--nt-space-2);
+  margin-left: auto;
 }
 
-/* Toàn màn hình: ảnh vừa khít màn hình, giữ tỷ lệ. */
-.frame:fullscreen {
+/* Toàn màn hình (Fullscreen API) và lightbox CSS (trình duyệt không có API đó): ảnh vừa khít phần
+   màn hình còn lại trên hàng nút, giữ tỷ lệ. */
+.viewer:fullscreen,
+.viewer[data-lightbox='true'] {
   width: 100vw;
-  max-height: none;
   height: 100vh;
+  height: 100dvh;
+  padding: var(--nt-space-3);
+  background: var(--nt-bg);
+}
+
+.viewer:fullscreen .frame,
+.viewer[data-lightbox='true'] .frame {
+  flex: 1 1 auto;
+  min-height: 0;
   aspect-ratio: auto;
   border: 0;
   border-radius: 0;
-  background: var(--nt-bg);
+  background: transparent;
+}
+
+.viewer[data-lightbox='true'] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  margin: 0;
 }
