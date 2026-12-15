@@ -79,10 +79,40 @@
   pointer-events: none;
 }
 
+/*
+ * Khu tô theo màu hạng vé. Pha với nền tối thay vì dùng nguyên màu: nguyên màu vàng/xanh lá trên
+ * trang tối chói và nuốt mất chữ. Viền dùng nguyên màu để khu vẫn nhận ra được ở mức thu nhỏ.
+ */
+.zoneTinted {
+  fill: color-mix(in srgb, var(--zone-color) 62%, var(--nt-surface));
+  stroke: var(--zone-color);
+  stroke-width: 0.16;
+}
+
+.zoneTinted:hover {
+  fill: color-mix(in srgb, var(--zone-color) 82%, var(--nt-surface));
+}
+
+/* Chữ trên nền màu: viền tối mảnh quanh chữ để đọc được trên cả vàng nhạt lẫn xanh đậm. */
+.zoneLabelOnTint {
+  paint-order: stroke;
+  stroke: rgb(0 0 0 / 0.6);
+  stroke-width: 0.14;
+  stroke-linejoin: round;
+}
+
 .zoneHighlighted {
   fill: color-mix(in srgb, var(--nt-accent) 28%, var(--nt-surface));
   stroke: var(--nt-accent);
   stroke-width: 0.22;
+}
+
+/* Khu đã chọn mà có màu hạng: giữ màu hạng, chỉ làm đậm và viền sáng — đổi sang màu nhấn là khách
+   mất dấu khu đó thuộc hạng nào. */
+.zoneTinted.zoneHighlighted {
+  fill: var(--zone-color);
+  stroke: var(--nt-text);
+  stroke-width: 0.3;
 }
 
 .zoneLabelHighlighted {
@@ -243,4 +273,27 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Thanh khung xem: nổi ở góc trên phải sơ đồ. */
+.viewerToolbar {
+  position: absolute;
+  top: var(--nt-space-2);
+  right: var(--nt-space-2);
+  z-index: 1;
+}
+
+/* Toàn màn hình: sơ đồ chiếm hết chiều cao, thanh gợi ý vẫn ở đáy. */
+.wrap:fullscreen {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: var(--nt-bg);
+}
+
+.wrap:fullscreen .canvas {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
 }

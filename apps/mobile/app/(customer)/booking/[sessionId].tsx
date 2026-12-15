@@ -24,16 +24,18 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FloorPlanPreview, SEAT_COLORS, type ZoneSummary } from '@/components/booking/FloorPlanPreview';
+import { ZoomableMapImage } from '@/components/map/ZoomableMapImage';
 import { api, publicApi } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { resolveMediaUrl } from '@/lib/media-url';
@@ -60,16 +62,24 @@ interface KeyForSelection {
 }
 
 export default function BookingScreen() {
-  const { sessionId, eventSlug, eventTitle, seatMapImageUrl } = useLocalSearchParams<{
+  const { sessionId, eventSlug, eventTitle, seatMapImageUrl, zone: initialZone } = useLocalSearchParams<{
     sessionId: string;
     eventSlug: string;
     eventTitle: string;
     seatMapImageUrl?: string;
+    /** Khu chọn sẵn 1 vé khi vào trang (bấm khu trên sơ đồ ở trang sự kiện) — như `initialZone` của web. */
+    zone?: string;
   }>();
   const { signedIn } = useMobileAuth();
+  const insets = useSafeAreaInsets();
+  const listRef = useRef<FlatList<ZoneOffer>>(null);
   const [snapshot, setSnapshot] = useState<{ data: SeatMap; etag: string | null } | null>(null);
   const [floorPlan, setFloorPlan] = useState<FloorPlan | null>(null);
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, number>>(() =>
+    initialZone ? { [initialZone]: 1 } : {},
+  );
+  /** Đang kéo/chụm trên sơ đồ thì khoá cuộn danh sách, để cử chỉ không bị giành mất. */
+  const [mapGesture, setMapGesture] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mapError, setMapError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -163,6 +173,13 @@ export default function BookingScreen() {
   /** Còn mua được bao nhiêu SAU lựa chọn đang có — cùng câu chữ với web. */
   const remainingAfterPick = allowance !== null ? Math.max(0, allowance.remaining - unitCount) : 0;
   const discount = promo ? Math.min(promo.discountVnd, total) : 0;
+  /** Đã chạm giới hạn vé được mua của suất: mọi nút "+" khoá lại, như nút trên sơ đồ. */
+  const atAllowance = allowance !== null && unitCount >= allowance.remaining;
+  // Tên và số chỗ còn trên sơ đồ lấy từ đúng danh sách hạng vé bên dưới — hai nơi không thể lệch nhau.
+  const zoneSummaries = new Map<string, ZoneSummary>(
+    offers.map((offer) => [offer.zoneCode, { name: offer.name, available: offer.available }]),
+  );
+  const submitBlocked = signedIn && (unitCount === 0 || overAllowance || !acceptedTerms || submitting);
 
   // Tạm tính đổi thì số giảm cũng đổi (mã phần trăm, đơn tối thiểu): hỏi lại Catalog.
   const appliedCode = promo?.code ?? null;
@@ -330,162 +347,190 @@ export default function BookingScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <Header title={eventTitle} />
-      <FlatList
-        data={offers}
-        keyExtractor={(offer) => offer.zoneCode}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <>
-            {!signedIn ? (
-              <View style={styles.signInNotice}>
-                <Text style={styles.noticeText}>Đăng nhập để giữ chỗ và thanh toán.</Text>
-                <Link href="/login" asChild>
-                  <Pressable><Text style={styles.noticeLink}>Đăng nhập</Text></Pressable>
-                </Link>
-              </View>
-            ) : null}
-            <View style={styles.intro}>
-              <Text style={styles.eyebrow}>CHỌN KHU VỰC</Text>
-              <Text style={styles.sectionTitle}>Sơ đồ khán phòng</Text>
-              <Text style={styles.muted}>Sơ đồ để xem vị trí; chọn khu và số vé bên dưới.</Text>
-            </View>
-            {seatMapImageUrl ? (
-              <Image source={{ uri: resolveMediaUrl(seatMapImageUrl) }} resizeMode="contain" style={styles.mapImage} />
-            ) : canDrawFloorPlan && floorPlan ? (
-              <FloorPlanPreview
-                plan={floorPlan}
-                seats={map.seats}
-                selected={new Set(picked.map((offer) => offer.zoneCode))}
-                onSelectZone={(zoneCode) => {
-                  // Bấm khu trên sơ đồ = chọn sẵn 1 vé, như web; khu đã có vé thì giữ nguyên số lượng.
-                  if (!offers.some((offer) => offer.zoneCode === zoneCode && offer.available > 0)) return;
-                  if ((quantities[zoneCode] ?? 0) === 0) updateQuantity(zoneCode, 1);
-                }}
-              />
-            ) : (
-              <View style={styles.mapFallback}>
-                <Text style={styles.fallbackTitle}>Sơ đồ đang được cập nhật</Text>
-                <Text style={styles.muted}>Các khu và tình trạng chỗ bên dưới vẫn được cập nhật trực tiếp.</Text>
-              </View>
-            )}
-            <View style={styles.legend}>
-              <Legend color="#2FAE6D" label="Còn chỗ" />
-              <Legend color="#5A5A5A" label="Đã giữ" />
-              <Legend color="#222222" label="Đã bán" />
-            </View>
-            <View style={styles.zoneHeading}>
-              <Text style={styles.sectionTitle}>Chọn khu và số vé</Text>
-              <Text style={styles.muted}>{live ? 'Cập nhật trực tiếp' : 'Cập nhật mỗi 5 giây'}</Text>
-            </View>
-          </>
-        }
-        renderItem={({ item }) => (
-          <ZoneCard
-            offer={item}
-            quantity={quantities[item.zoneCode] ?? 0}
-            onChange={(value) => updateQuantity(item.zoneCode, value)}
-          />
-        )}
-        ListEmptyComponent={
-          <View style={styles.mapFallback}>
-            <Text style={styles.muted}>Suất diễn chưa có hạng vé nào để chọn.</Text>
-          </View>
-        }
-        ListFooterComponent={
-          <>
-            <View style={styles.promo}>
-              {promo ? (
-                <View style={styles.promoApplied}>
-                  <Text style={styles.promoCode}>
-                    Mã <Text style={styles.promoCodeStrong}>{promo.code}</Text>
-                  </Text>
-                  <Text style={styles.promoDiscount}>−{formatVnd(discount)}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Bỏ mã ${promo.code}`} onPress={removePromo} style={styles.promoRemove}>
-                    <Text style={styles.promoRemoveText}>×</Text>
-                  </Pressable>
+      {/*
+        Bàn phím mở (ô mã khuyến mãi) thì danh sách và thanh thanh toán cùng co lên, thay vì bàn phím
+        che ô đang gõ. iOS đệm bằng padding; Android đổi chiều cao — cùng cách màn trợ lý đang dùng.
+      */}
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <FlatList
+          ref={listRef}
+          scrollEnabled={!mapGesture}
+          style={styles.flex}
+          data={offers}
+          keyExtractor={(offer) => offer.zoneCode}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          // Bấm "Áp dụng" khi bàn phím đang mở phải áp mã ngay, không phải chỉ đóng bàn phím.
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          ListHeaderComponent={
+            <>
+              {!signedIn ? (
+                <View style={styles.signInNotice}>
+                  <Text style={styles.noticeText}>Đăng nhập để giữ chỗ và thanh toán.</Text>
+                  <Link href="/login" asChild>
+                    <Pressable><Text style={styles.noticeLink}>Đăng nhập</Text></Pressable>
+                  </Link>
                 </View>
+              ) : null}
+              <View style={styles.intro}>
+                <Text style={styles.eyebrow}>CHỌN KHU VỰC</Text>
+                <Text style={styles.sectionTitle}>Sơ đồ khán phòng</Text>
+                <Text style={styles.muted}>Sơ đồ để xem vị trí; chọn khu và số vé bên dưới.</Text>
+              </View>
+              {seatMapImageUrl ? (
+                <ZoomableMapImage uri={resolveMediaUrl(seatMapImageUrl) ?? seatMapImageUrl} onGestureActive={setMapGesture} />
+              ) : canDrawFloorPlan && floorPlan ? (
+                <FloorPlanPreview
+                  plan={floorPlan}
+                  seats={map.seats}
+                  zoneSummaries={zoneSummaries}
+                  selected={new Set(picked.map((offer) => offer.zoneCode))}
+                  onGestureActive={setMapGesture}
+                  onSelectZone={(zoneCode) => {
+                    // Bấm khu trên sơ đồ = chọn sẵn 1 vé, như web; khu đã có vé thì giữ nguyên số lượng.
+                    if (!offers.some((offer) => offer.zoneCode === zoneCode && offer.available > 0)) return;
+                    if ((quantities[zoneCode] ?? 0) === 0 && !atAllowance && !submitting) updateQuantity(zoneCode, 1);
+                  }}
+                />
               ) : (
-                <View style={styles.promoForm}>
-                  <TextInput
-                    value={promoInput}
-                    onChangeText={(value) => {
-                      setPromoInput(value.toUpperCase());
-                      setPromoError(null);
-                    }}
-                    onSubmitEditing={() => void applyPromo()}
-                    placeholder="Mã khuyến mãi"
-                    placeholderTextColor="#737373"
-                    accessibilityLabel="Mã khuyến mãi"
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    maxLength={32}
-                    returnKeyType="done"
-                    style={styles.promoInput}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!promoInput.trim() || total === 0 || checkingPromo}
-                    onPress={() => void applyPromo()}
-                    style={[styles.promoButton, (!promoInput.trim() || total === 0 || checkingPromo) && styles.buttonDisabled]}>
-                    <Text style={styles.promoButtonText}>{checkingPromo ? 'Đang kiểm…' : 'Áp dụng'}</Text>
-                  </Pressable>
+                <View style={styles.mapFallback}>
+                  <Text style={styles.fallbackTitle}>Sơ đồ đang được cập nhật</Text>
+                  <Text style={styles.muted}>Các khu và tình trạng chỗ bên dưới vẫn được cập nhật trực tiếp.</Text>
                 </View>
               )}
-              {promoError ? <Text accessibilityRole="alert" style={styles.failure}>{promoError}</Text> : null}
-              {!promo && total === 0 && promoInput.trim() ? <Text style={styles.allowance}>Chọn vé trước rồi áp mã.</Text> : null}
-            </View>
-            {allowance ? (
-              <Text style={styles.allowance}>
-                {unitCount > 0
-                  ? `Sau lựa chọn này, bạn còn mua thêm được ${remainingAfterPick} vé cho suất này`
-                  : `Bạn còn mua được ${allowance.remaining} vé cho suất này`}
-                {allowance.used > 0 ? ` (đã mua ${allowance.used})` : ''}.
-              </Text>
-            ) : null}
-            {overAllowance ? (
-              <Text accessibilityRole="alert" style={styles.failure}>
-                Vượt quá số vé được mua cho suất này — bạn chỉ còn mua được {allowance?.remaining} vé.
-              </Text>
-            ) : null}
-            {failure ? <Text accessibilityRole="alert" style={styles.failure}>{failure}</Text> : null}
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: acceptedTerms }}
-              onPress={() => setAcceptedTerms((value) => !value)}
-              style={styles.terms}>
-              <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
-                {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
+              <View style={styles.legend}>
+                <Legend color={SEAT_COLORS.AVAILABLE} label="Còn chỗ" />
+                <Legend color={SEAT_COLORS.HELD} label="Đang được giữ" />
+                <Legend color={SEAT_COLORS.SOLD} label="Đã bán" />
               </View>
-              <Text style={styles.termsText}>
-                Tôi đã đọc và đồng ý với{' '}
-                <Text style={styles.termsLink} onPress={() => void Linking.openURL(termsUrl)}>
-                  Điều khoản sử dụng
-                </Text>{' '}
-                và{' '}
-                <Text style={styles.termsLink} onPress={() => void Linking.openURL(privacyUrl)}>
-                  Chính sách bảo mật
+              <View style={styles.zoneHeading}>
+                <Text style={styles.sectionTitle}>Chọn khu và số vé</Text>
+                <Text style={styles.muted}>{live ? 'Cập nhật trực tiếp' : 'Cập nhật mỗi 5 giây'}</Text>
+              </View>
+            </>
+          }
+          renderItem={({ item }) => (
+            <ZoneCard
+              offer={item}
+              quantity={quantities[item.zoneCode] ?? 0}
+              canAdd={!atAllowance && !submitting}
+              canRemove={!submitting}
+              onChange={(value) => updateQuantity(item.zoneCode, value)}
+            />
+          )}
+          ListEmptyComponent={
+            <View style={styles.mapFallback}>
+              <Text style={styles.muted}>Suất diễn chưa có hạng vé nào để chọn.</Text>
+            </View>
+          }
+          ListFooterComponent={
+            <>
+              <View style={styles.promo}>
+                {promo ? (
+                  <View style={styles.promoApplied}>
+                    <Text style={styles.promoCode}>
+                      Mã <Text style={styles.promoCodeStrong}>{promo.code}</Text>
+                    </Text>
+                    <Text style={styles.promoDiscount}>−{formatVnd(discount)}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Bỏ mã ${promo.code}`} onPress={removePromo} style={styles.promoRemove}>
+                      <Text style={styles.promoRemoveText}>×</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.promoForm}>
+                    <TextInput
+                      value={promoInput}
+                      onChangeText={(value) => {
+                        setPromoInput(value.toUpperCase());
+                        setPromoError(null);
+                      }}
+                      onSubmitEditing={() => void applyPromo()}
+                      // Ô nằm cuối danh sách: chờ bàn phím mở xong rồi cuộn xuống để ô hiện trọn phía trên.
+                      onFocus={() => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 250)}
+                      placeholder="Mã khuyến mãi"
+                      placeholderTextColor="#737373"
+                      accessibilityLabel="Mã khuyến mãi"
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={32}
+                      returnKeyType="done"
+                      style={styles.promoInput}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !promoInput.trim() || total === 0 || checkingPromo, busy: checkingPromo }}
+                      disabled={!promoInput.trim() || total === 0 || checkingPromo}
+                      onPress={() => void applyPromo()}
+                      style={[styles.promoButton, (!promoInput.trim() || total === 0 || checkingPromo) && styles.buttonDisabled]}>
+                      <Text style={styles.promoButtonText}>{checkingPromo ? 'Đang kiểm…' : 'Áp dụng'}</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {promoError ? <Text accessibilityRole="alert" style={styles.failure}>{promoError}</Text> : null}
+                {!promo && total === 0 && promoInput.trim() ? <Text style={styles.allowance}>Chọn vé trước rồi áp mã.</Text> : null}
+              </View>
+              {allowance ? (
+                <Text style={styles.allowance}>
+                  {unitCount > 0
+                    ? `Sau lựa chọn này, bạn còn mua thêm được ${remainingAfterPick} vé cho suất này`
+                    : `Bạn còn mua được ${allowance.remaining} vé cho suất này`}
+                  {allowance.used > 0 ? ` (đã mua ${allowance.used})` : ''}.
                 </Text>
-                , bao gồm quy định về hoàn và đổi vé.
-              </Text>
-            </Pressable>
-          </>
-        }
-      />
-      <View style={styles.bottomBar}>
-        <View>
-          <Text style={styles.muted}>{promo ? 'Tổng thanh toán' : 'Tạm tính'} · {unitCount} vé</Text>
-          <Text style={styles.total}>{formatVnd(total - discount)}</Text>
-          {promo ? <Text style={styles.strike}>{formatVnd(total)}</Text> : null}
+              ) : null}
+              {overAllowance ? (
+                <Text accessibilityRole="alert" style={styles.failure}>
+                  Vượt quá số vé được mua cho suất này — bạn chỉ còn mua được {allowance?.remaining} vé.
+                </Text>
+              ) : null}
+              {failure ? <Text accessibilityRole="alert" style={styles.failure}>{failure}</Text> : null}
+              {atAllowance && !overAllowance && unitCount > 0 ? (
+                <Text style={styles.allowance}>Bạn đã chọn đủ số vé tối đa được mua cho suất này.</Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: acceptedTerms }}
+                onPress={() => setAcceptedTerms((value) => !value)}
+                style={styles.terms}>
+                <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
+                  {acceptedTerms ? <Text style={styles.checkmark}>✓</Text> : null}
+                </View>
+                <Text style={styles.termsText}>
+                  Tôi đã đọc và đồng ý với{' '}
+                  <Text style={styles.termsLink} onPress={() => void Linking.openURL(termsUrl)}>
+                    Điều khoản sử dụng
+                  </Text>{' '}
+                  và{' '}
+                  <Text style={styles.termsLink} onPress={() => void Linking.openURL(privacyUrl)}>
+                    Chính sách bảo mật
+                  </Text>
+                  , bao gồm quy định về hoàn và đổi vé.
+                </Text>
+              </Pressable>
+              {signedIn && unitCount > 0 && !acceptedTerms ? (
+                <Text style={styles.termsHint}>Đánh dấu đồng ý điều khoản để giữ chỗ.</Text>
+              ) : null}
+            </>
+          }
+        />
+        {/* Thanh dưới tự cộng vùng an toàn (thanh Home của iPhone, thanh điều hướng Android). */}
+        <View style={[styles.bottomBar, { paddingBottom: Math.max(12, insets.bottom) }]}>
+          <View style={styles.totalBlock}>
+            <Text style={styles.muted}>{promo ? 'Tổng thanh toán' : 'Tạm tính'} · {unitCount} vé</Text>
+            <Text style={styles.total}>{formatVnd(total - discount)}</Text>
+            {promo ? <Text style={styles.strike}>{formatVnd(total)}</Text> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: submitBlocked, busy: submitting }}
+            disabled={submitBlocked}
+            onPress={() => void submit()}
+            style={[styles.primaryButton, styles.submitButton, submitBlocked && styles.buttonDisabled]}>
+            {submitting ? <ActivityIndicator color="#000000" size="small" /> : null}
+            <Text style={styles.primaryButtonText}>{submitting ? 'Đang giữ chỗ…' : signedIn ? 'Giữ chỗ và thanh toán' : 'Đăng nhập để tiếp tục'}</Text>
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          disabled={signedIn && (unitCount === 0 || overAllowance || !acceptedTerms || submitting)}
-          onPress={() => void submit()}
-          style={[styles.primaryButton, signedIn && (unitCount === 0 || overAllowance || !acceptedTerms || submitting) && styles.buttonDisabled]}>
-          <Text style={styles.primaryButtonText}>{submitting ? 'Đang giữ chỗ…' : signedIn ? 'Giữ chỗ và thanh toán' : 'Đăng nhập để tiếp tục'}</Text>
-        </Pressable>
-      </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -502,59 +547,6 @@ function Header({ title }: { title: string }) {
   );
 }
 
-function FloorPlanPreview({
-  plan,
-  seats,
-  selected,
-  onSelectZone,
-}: {
-  plan: FloorPlan;
-  seats: SeatMap['seats'];
-  selected: Set<string>;
-  onSelectZone: (zoneCode: string) => void;
-}) {
-  const { bounds, stage, zones } = plan;
-  const inset = 2;
-  const viewBox = `${bounds.minX - inset} ${bounds.minY - inset} ${bounds.maxX - bounds.minX + inset * 2} ${bounds.maxY - bounds.minY + inset * 2}`;
-  const colors: Record<string, string> = {
-    AVAILABLE: '#2FAE6D',
-    HELD: '#5A5A5A',
-    RESERVED: '#D99A00',
-    SOLD: '#222222',
-    BLOCKED: '#141414',
-  };
-
-  return (
-    <View style={styles.planFrame}>
-      <Svg width="100%" height={230} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-        {stage.shape === 'CIRCLE' ? (
-          <Ellipse cx={stage.x + stage.width / 2} cy={stage.y + stage.height / 2} rx={stage.width / 2} ry={stage.height / 2} fill="#333333" />
-        ) : stage.shape === 'THRUST' ? (
-          <Path d={`M ${stage.x} ${stage.y} L ${stage.x + stage.width} ${stage.y} L ${stage.x + stage.width * 0.78} ${stage.y + stage.height} L ${stage.x + stage.width * 0.22} ${stage.y + stage.height} Z`} fill="#333333" />
-        ) : (
-          <Rect x={stage.x} y={stage.y} width={stage.width} height={stage.height} rx={0.5} fill="#333333" />
-        )}
-        <SvgText x={stage.x + stage.width / 2} y={stage.y + stage.height / 2} textAnchor="middle" alignmentBaseline="middle" fill="#FFFFFF" fontSize={1.1} fontWeight="700">SÂN KHẤU</SvgText>
-        {zones.map((zone) => (
-          <Polygon
-            key={zone.zoneCode}
-            points={zone.outline.map((point) => `${point.x},${point.y}`).join(' ')}
-            fill={selected.has(zone.zoneCode) ? '#FFFFFF' : '#1C1C1C'}
-            fillOpacity={selected.has(zone.zoneCode) ? 0.18 : 0.82}
-            stroke={selected.has(zone.zoneCode) ? '#FFFFFF' : '#8A8A8A'}
-            strokeWidth={selected.has(zone.zoneCode) ? 0.35 : 0.18}
-            onPress={() => onSelectZone(zone.zoneCode)}
-          />
-        ))}
-        {seats.map((seat) => seat.posX !== null && seat.posY !== null ? (
-          <Circle key={seat.id} cx={seat.posX} cy={seat.posY} r={0.22} fill={colors[seat.status] ?? '#5A5A5A'} pointerEvents="none" />
-        ) : null)}
-      </Svg>
-      <Text style={styles.planCaption}>{plan.venueName}</Text>
-    </View>
-  );
-}
-
 function Legend({ color, label }: { color: string; label: string }) {
   return (
     <View style={styles.legendItem}>
@@ -564,25 +556,56 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-function ZoneCard({ offer, quantity, onChange }: { offer: ZoneOffer; quantity: number; onChange: (value: number) => void }) {
+function ZoneCard({
+  offer,
+  quantity,
+  canAdd,
+  canRemove,
+  onChange,
+}: {
+  offer: ZoneOffer;
+  quantity: number;
+  /** Sai khi đã chạm giới hạn vé của suất hoặc đang giữ chỗ — ngoài giới hạn chỗ còn của khu. */
+  canAdd: boolean;
+  canRemove: boolean;
+  onChange: (value: number) => void;
+}) {
+  const removeDisabled = quantity === 0 || !canRemove;
+  const addDisabled = quantity >= offer.available || !canAdd;
+  const soldOut = offer.available === 0;
   return (
-    <View style={[styles.zoneCard, quantity > 0 && styles.zoneCardSelected]}>
+    <View style={[styles.zoneCard, quantity > 0 && styles.zoneCardSelected, soldOut && styles.zoneCardSoldOut]}>
       <View style={styles.zoneInfo}>
-        <Text style={styles.zoneName}>{offer.name}</Text>
-        <Text style={styles.zoneMeta}>
-          {offer.tierName ? `${tierLabel(offer.tierName)} · ` : ''}
-          {offer.available > 0 ? `Còn ${offer.available} ${offer.kind === 'SEATED' ? 'ghế' : 'chỗ'}` : 'Đã hết chỗ'}
+        <Text numberOfLines={2} style={styles.zoneName}>{offer.name}</Text>
+        {/* Hạng vé một dòng riêng, tình trạng chỗ một dòng riêng: hạng dài không đẩy số chỗ xuống giữa câu. */}
+        {offer.tierName ? <Text numberOfLines={2} style={styles.zoneMeta}>{tierLabel(offer.tierName)}</Text> : null}
+        <Text style={[styles.zoneMeta, soldOut && styles.zoneSoldOut]}>
+          {soldOut ? 'Đã hết chỗ' : `Còn ${offer.available} ${offer.kind === 'SEATED' ? 'ghế' : 'chỗ'}`}
           {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
         </Text>
         <Text style={styles.zonePrice}>{formatVnd(offer.priceVnd)}</Text>
       </View>
       <View style={styles.quantityControl}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Bớt vé khu ${offer.name}`} disabled={quantity === 0} onPress={() => onChange(quantity - 1)} style={[styles.stepper, quantity === 0 && styles.stepperDisabled]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bớt vé khu ${offer.name}`}
+          accessibilityState={{ disabled: removeDisabled }}
+          disabled={removeDisabled}
+          hitSlop={4}
+          onPress={() => onChange(quantity - 1)}
+          style={[styles.stepper, removeDisabled && styles.stepperDisabled]}>
           <Text style={styles.stepperText}>−</Text>
         </Pressable>
-        <Text style={styles.quantity}>{quantity}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Thêm vé khu ${offer.name}`} disabled={quantity >= offer.available} onPress={() => onChange(quantity + 1)} style={[styles.stepper, quantity >= offer.available && styles.stepperDisabled]}>
-          <Text style={styles.stepperText}>+</Text>
+        <Text accessibilityLabel={`${quantity} vé`} style={styles.quantity}>{quantity}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Thêm vé khu ${offer.name}`}
+          accessibilityState={{ disabled: addDisabled }}
+          disabled={addDisabled}
+          hitSlop={4}
+          onPress={() => onChange(quantity + 1)}
+          style={[styles.stepper, !addDisabled && styles.stepperActive, addDisabled && styles.stepperDisabled]}>
+          <Text style={[styles.stepperText, !addDisabled && styles.stepperTextActive]}>+</Text>
         </Pressable>
       </View>
     </View>
@@ -646,11 +669,12 @@ function errorMessage(error: unknown) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#090909' },
+  flex: { flex: 1 },
   header: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#262626' },
   backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   backGlyph: { color: '#FFFFFF', fontSize: 36, fontFamily: 'Inter_400Regular', lineHeight: 40 },
   headerTitle: { maxWidth: '72%', color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
-  listContent: { paddingHorizontal: 16, paddingBottom: 20 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 28 },
   signInNotice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 13, marginTop: 14, borderRadius: 10, backgroundColor: '#1C1C1C' },
   noticeText: { flex: 1, color: '#CCCCCC', fontSize: 12, fontFamily: 'Inter_400Regular' },
   noticeLink: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
@@ -658,27 +682,28 @@ const styles = StyleSheet.create({
   eyebrow: { color: '#FFFFFF', fontSize: 9, fontFamily: 'Inter_900Black', letterSpacing: 1.2, marginBottom: 5 },
   sectionTitle: { color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter_800ExtraBold' },
   muted: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17, marginTop: 4 },
-  mapImage: { width: '100%', height: 220, borderRadius: 13, backgroundColor: '#141414' },
-  planFrame: { padding: 9, borderRadius: 13, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
-  planCaption: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular', textAlign: 'center', marginTop: 5 },
   mapFallback: { minHeight: 104, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 13, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
   fallbackTitle: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_700Bold' },
-  legend: { flexDirection: 'row', gap: 14, marginTop: 12, marginBottom: 22 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6, marginTop: 12, marginBottom: 22 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 9, height: 9, borderRadius: 5 },
-  legendText: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular' },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { color: '#BDBDBD', fontSize: 11, fontFamily: 'Inter_400Regular' },
   zoneHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 },
-  zoneCard: { minHeight: 90, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9, padding: 13, marginBottom: 9, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
-  zoneCardSelected: { borderColor: '#FFFFFF' },
-  zoneInfo: { flex: 1, minWidth: 0 },
-  zoneName: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
-  zoneMeta: { color: '#999999', fontSize: 10, fontFamily: 'Inter_400Regular', marginTop: 4 },
-  zonePrice: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold', marginTop: 7 },
-  quantityControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepper: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#333333', backgroundColor: '#1C1C1C' },
-  stepperDisabled: { opacity: 0.4 },
-  stepperText: { color: '#FFFFFF', fontSize: 21, fontFamily: 'Inter_400Regular', lineHeight: 24 },
-  quantity: { width: 19, color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_700Bold', textAlign: 'center' },
+  zoneCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
+  zoneCardSelected: { borderColor: '#FFFFFF', backgroundColor: '#1C1C1C' },
+  zoneCardSoldOut: { opacity: 0.6 },
+  zoneInfo: { flex: 1, minWidth: 0, gap: 3 },
+  zoneName: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold', lineHeight: 19 },
+  zoneMeta: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 15 },
+  zoneSoldOut: { color: '#FF8A80' },
+  zonePrice: { color: '#FFFFFF', fontSize: 14, fontFamily: 'Inter_800ExtraBold', marginTop: 4 },
+  quantityControl: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepper: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: '#333333', backgroundColor: '#1C1C1C' },
+  stepperActive: { borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
+  stepperDisabled: { opacity: 0.35 },
+  stepperText: { color: '#FFFFFF', fontSize: 20, fontFamily: 'Inter_400Regular', lineHeight: 23 },
+  stepperTextActive: { color: '#000000' },
+  quantity: { minWidth: 26, color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_700Bold', textAlign: 'center', fontVariant: ['tabular-nums'] },
   allowance: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 3 },
   failure: { color: '#FF8A80', fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 10 },
   terms: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 18 },
@@ -687,6 +712,7 @@ const styles = StyleSheet.create({
   checkmark: { color: '#000000', fontSize: 14, fontFamily: 'Inter_900Black' },
   termsText: { flex: 1, color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 17 },
   termsLink: { color: '#FFFFFF', textDecorationLine: 'underline' },
+  termsHint: { color: '#FBBF24', fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: -8 },
   promo: { gap: 8, marginTop: 6, marginBottom: 10 },
   promoForm: { flexDirection: 'row', gap: 8 },
   promoInput: { flex: 1, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414', color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_400Regular', letterSpacing: 0.5 },
@@ -699,7 +725,9 @@ const styles = StyleSheet.create({
   promoRemove: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   promoRemoveText: { color: '#999999', fontSize: 18, fontFamily: 'Inter_400Regular' },
   strike: { color: '#999999', fontSize: 11, fontFamily: 'Inter_400Regular', textDecorationLine: 'line-through', marginTop: 2 },
-  bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#262626', backgroundColor: '#141414' },
+  bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#262626', backgroundColor: '#141414' },
+  totalBlock: { flexShrink: 1 },
+  submitButton: { flexDirection: 'row', gap: 8, borderRadius: 100, paddingHorizontal: 20 },
   total: { color: '#FFFFFF', fontSize: 15, fontFamily: 'Inter_900Black', marginTop: 3 },
   primaryButton: { minHeight: 47, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 15, borderRadius: 10, backgroundColor: '#FFFFFF' },
   buttonDisabled: { opacity: 0.48 },

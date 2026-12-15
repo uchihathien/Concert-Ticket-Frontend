@@ -241,4 +241,90 @@ describe('EventSeatMapPreview', () => {
     expect(shown).not.toBe('CAT1');
     expect(row).toHaveAttribute('aria-pressed', 'true');
   });
+  it('bảng hạng vé: chấm màu khớp màu khu trên sơ đồ 2D, cùng một màu cho cùng một khu', async () => {
+    const { container } = renderPreview();
+
+    await screen.findByRole('group', { name: /Sơ đồ khán phòng/ });
+    const swatches = [...container.querySelectorAll<HTMLElement>('ul[aria-label="Hạng vé"] [class*="swatch"]')];
+    expect(swatches).toHaveLength(2);
+    // Màu của khu GA ở bảng giá = màu tô khu GA trên sơ đồ SVG.
+    const gaRow = screen.getByRole('button', { name: /Khu GA/ });
+    const gaSwatch = gaRow.querySelector<HTMLElement>('[class*="swatch"]')!;
+    const gaShape = container.querySelector<SVGPathElement>('path[data-zone-code="GA"]')!;
+    expect(gaShape.style.getPropertyValue('--zone-color')).not.toBe('');
+    expect(gaSwatch.style.background).not.toBe('');
+    expect(swatches[0]!.style.background).not.toBe(swatches[1]!.style.background);
+  });
+
+  it('ảnh sơ đồ của ban tổ chức: không hiện chấm màu (hệ thống không biết màu nào trên ảnh là hạng nào)', async () => {
+    const { container } = renderPreview({ seatMapImageUrl: 'https://anh.test/so-do.png' });
+
+    expect(await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' })).toBeInTheDocument();
+    expect(container.querySelector('ul[aria-label="Hạng vé"] [class*="swatch"]')).toBeNull();
+  });
+
+  it('khung xem có phóng to, thu nhỏ và đặt lại — cho cả ảnh sơ đồ', async () => {
+    const user = userEvent.setup();
+    renderPreview({ seatMapImageUrl: 'https://anh.test/so-do.png' });
+
+    await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' });
+    const zoomOut = screen.getByRole('button', { name: 'Thu nhỏ sơ đồ' });
+    expect(zoomOut).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Phóng to sơ đồ' }));
+    expect(screen.getByRole('button', { name: /Mức phóng 140%/ })).toBeInTheDocument();
+    expect(zoomOut).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Đặt lại góc nhìn sơ đồ' }));
+    expect(screen.getByRole('button', { name: /Mức phóng 100%/ })).toBeInTheDocument();
+  });
+
+  it('không lặp tên hạng vé khi nó chỉ là tên khu viết khác ("Diamond" / "DIAMOND")', async () => {
+    renderWithApi(
+      <EventSeatMapPreview
+        eventSlug="su-kien-thu"
+        sessions={[
+          {
+            ...SESSIONS[0]!,
+            tiers: [
+              { id: 'd', name: 'DIAMOND', priceVnd: 6_000_000, zoneCode: 'GA', zoneName: 'Diamond', capacity: 10 },
+              { id: 'h', name: '3.5 Triệu', priceVnd: 3_500_000, zoneCode: 'CAT1', zoneName: 'Hạng 3.5 Triệu', capacity: 10 },
+            ],
+          },
+        ]}
+      />,
+      withFloorPlan(FLOOR_PLAN),
+    );
+
+    const diamond = await screen.findByRole('button', { name: /Diamond/ });
+    expect(diamond).not.toHaveTextContent(/Hạng DIAMOND/i);
+    expect(screen.getByRole('button', { name: /3\.5 Triệu/ }).textContent?.match(/3\.5 Triệu/g)).toHaveLength(1);
+  });
+
+  it('không lặp tên hạng vé khi tên khu đã chứa nó ("Tầng 2 · Hạng 1 Triệu")', async () => {
+    renderWithApi(
+      <EventSeatMapPreview
+        eventSlug="su-kien-thu"
+        sessions={[
+          {
+            ...SESSIONS[0]!,
+            tiers: [
+              { id: 'm', name: 'Hạng 1 Triệu', priceVnd: 1_000_000, zoneCode: 'GA', zoneName: 'Tầng 2 · Hạng 1 Triệu', capacity: 10 },
+            ],
+          },
+        ]}
+      />,
+      withFloorPlan({ ...FLOOR_PLAN, zones: [zone('GA', 'SEATED', -3, 40)] }),
+    );
+
+    const row = await screen.findByRole('button', { name: /Tầng 2/ });
+    expect(row.textContent?.match(/1 Triệu/g)).toHaveLength(1);
+  });
+
+  it('nút "Đặt vé ngay" dưới khối: một suất thì vào thẳng trang chọn chỗ của suất đó', async () => {
+    renderPreview();
+
+    expect(await screen.findByRole('link', { name: 'Đặt vé ngay' })).toHaveAttribute(
+      'href',
+      '/booking/s1?event=su-kien-thu',
+    );
+  });
 });

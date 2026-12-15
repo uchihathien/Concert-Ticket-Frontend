@@ -8,7 +8,15 @@ import styles from './seat-map-preview.module.css';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
 import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
 import { VenueMap2D } from './venue-3d/VenueMap2D';
+import { zoneColorsOf } from './venue-3d/binding';
+import { ZoomableMapImage } from './ZoomableMapImage';
 import { tierLabel } from '@nexaticket/ui';
+import {
+  extraTierLabels,
+  sortedZonePrices,
+  summarizeZonePrices,
+  type ZonePrice,
+} from '@nexaticket/ui/zone-pricing';
 
 export interface EventSeatMapPreviewProps {
   eventSlug: string;
@@ -69,35 +77,9 @@ export function EventSeatMapPreview({
 }: EventSeatMapPreviewProps) {
   const { data: floorPlan, isPending, isError } = usePublicFloorPlan(eventSlug);
 
-  /** Khoảng giá của từng khu, gộp qua mọi suất. */
-  const priceByZone = useMemo(() => {
-    const byZone = new Map<string, { name: string; min: number; max: number; tiers: string[] }>();
-    for (const session of sessions) {
-      for (const tier of session.tiers) {
-        const current = byZone.get(tier.zoneCode);
-        if (!current) {
-          byZone.set(tier.zoneCode, {
-            name: tier.zoneName,
-            min: tier.priceVnd,
-            max: tier.priceVnd,
-            tiers: tier.name !== tier.zoneName ? [tier.name] : [],
-          });
-          continue;
-        }
-        if (tier.name !== tier.zoneName && !current.tiers.includes(tier.name)) {
-          current.tiers.push(tier.name);
-        }
-        current.min = Math.min(current.min, tier.priceVnd);
-        current.max = Math.max(current.max, tier.priceVnd);
-      }
-    }
-    return byZone;
-  }, [sessions]);
-
-  // Cùng thứ tự với bảng "Thông tin vé": đắt trước, cùng giá thì theo tên khu.
-  const zones = [...priceByZone.entries()].sort(
-    (a, b) => b[1].min - a[1].min || a[1].name.localeCompare(b[1].name, 'vi', { numeric: true }),
-  );
+  /** Khoảng giá của từng khu, gộp qua mọi suất (logic dùng chung với app mobile). */
+  const priceByZone = useMemo(() => summarizeZonePrices(sessions), [sessions]);
+  const zones = sortedZonePrices(priceByZone);
 
   // Giá thấp nhất của khu là giá chia màu trong mô hình: một khu chỉ mang một màu, và "từ … đồng"
   // là con số khách dùng để so các khu với nhau.
@@ -134,6 +116,14 @@ export function EventSeatMapPreview({
   );
   const highlighted = useMemo(() => new Set(zone2d ? [zone2d] : []), [zone2d]);
   const show3d = mode === '3d' && binding !== null;
+  /**
+   * Màu hạng vé theo khu — đọc từ chính mô hình 3D, nên chấm màu ở bảng giá, nền khu trên sơ đồ
+   * 2D và khối khu trong 3D luôn trùng nhau. Không có mô hình thì không tô (không đoán màu).
+   */
+  const zoneColors = useMemo(
+    () => (binding ? zoneColorsOf(binding, priceByZone.keys()) : new Map<string, string>()),
+    [binding, priceByZone],
+  );
 
   let figure: ReactNode;
   if (show3d) {
@@ -141,13 +131,7 @@ export function EventSeatMapPreview({
   } else if (seatMapImageUrl) {
     // Có ảnh của ban tổ chức thì không cần chờ mặt bằng: ảnh đã là câu trả lời, và chờ một lời
     // gọi mạng nữa chỉ để rồi bỏ kết quả đi là làm khối này hiện muộn hơn cần thiết.
-    figure = (
-      <figure className={styles.imageFigure}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- ảnh từ kho vật thể, tên miền
-            cấu hình lúc chạy nên không khai trước được cho next/image. */}
-        <img className={styles.image} src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" />
-      </figure>
-    );
+    figure = <ZoomableMapImage src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" />;
   } else if (binding?.source === 'hand-built') {
     figure = <VenueMap2D venue={binding.venue} />;
   } else if (isPending) {
@@ -170,6 +154,8 @@ export function EventSeatMapPreview({
           zoneCaptions={captions}
           highlightedZones={highlighted}
           onSelectZone={toggle2d}
+          zoneColors={zoneColors}
+          viewerControls
         />
       </div>
     );
@@ -192,6 +178,15 @@ export function EventSeatMapPreview({
     picked2d && sessionsWithZone.length === 1
       ? `/booking/${sessionsWithZone[0]!.id}?event=${encodeURIComponent(eventSlug)}&zone=${encodeURIComponent(picked2d)}`
       : '#thong-tin-ve';
+  // Nút chung khi chưa chọn khu: một suất thì vào thẳng trang chọn chỗ của suất đó, nhiều suất thì
+  // xuống mục "Thông tin vé" để chọn suất — cùng hai đích mà các nút mua khác trên trang đang dùng.
+  const onlySession = sessions.length === 1 ? sessions[0] : undefined;
+  const bookHref = onlySession
+    ? `/booking/${onlySession.id}?event=${encodeURIComponent(eventSlug)}`
+    : '#thong-tin-ve';
+  // Ảnh do ban tổ chức tải lên tự tô màu theo ý họ; hệ thống không biết màu nào là hạng nào, nên
+  // khi đang xem ảnh thì không hiện chấm màu (một chấm sai màu còn tệ hơn không có chấm).
+  const showColors = show3d || !seatMapImageUrl;
 
   return (
     <div className={styles.block}>
@@ -229,12 +224,9 @@ export function EventSeatMapPreview({
             pickable={pickable}
             picked={show3d ? zone3d : picked2d}
             onPick={show3d ? setZone3d : toggle2d}
+            colors={showColors ? zoneColors : null}
           />
-          {picked2d && pickedName ? (
-            <Link className={styles.buyZone} href={buyHref}>
-              {sessionsWithZone.length === 1 ? `Chọn vé ${pickedName}` : 'Chọn suất diễn để mua'}
-            </Link>
-          ) : drawsCanvas ? (
+          {drawsCanvas && !picked2d ? (
             <p className={styles.pickHint}>
               {figure
                 ? 'Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn.'
@@ -243,6 +235,16 @@ export function EventSeatMapPreview({
           ) : null}
         </div>
       </div>
+
+      {picked2d && pickedName ? (
+        <Link className={styles.buyZone} href={buyHref}>
+          {sessionsWithZone.length === 1 ? `Chọn vé ${pickedName}` : 'Chọn suất diễn để mua'}
+        </Link>
+      ) : (
+        <Link className={styles.buyZone} href={bookHref}>
+          Đặt vé ngay
+        </Link>
+      )}
     </div>
   );
 }
@@ -253,8 +255,11 @@ function ZonePrices({
   pickable,
   picked,
   onPick,
+  colors,
 }: {
-  zones: Array<[string, { name: string; min: number; max: number; tiers: string[] }]>;
+  zones: Array<[string, ZonePrice]>;
+  /** Màu hạng vé theo khu; `null` khi không có màu đáng tin để hiện. */
+  colors: ReadonlyMap<string, string> | null;
   /** Các khu ngồi thử được trong mô hình 3D; `null` khi đang xem sơ đồ tĩnh. */
   pickable: Set<string> | null;
   picked: string | null;
@@ -263,17 +268,28 @@ function ZonePrices({
   if (zones.length === 0) return null;
 
   return (
-    <ul className={styles.prices}>
+    <ul className={styles.prices} aria-label="Hạng vé">
       {zones.map(([zoneCode, price]) => {
+        const color = colors?.get(zoneCode);
+        // Dòng phụ chỉ khi tên hạng vé nói thêm điều gì so với tên khu. "Diamond" kèm "Hạng
+        // DIAMOND", hay "Hạng 3.5 Triệu" kèm "Hạng 3.5 Triệu", là đọc cùng một chữ hai lần.
+        const extra = extraTierLabels(price);
         const row = (
           <>
             <span className={styles.zoneName}>
-              {price.name}
-              {/* Hạng vé bán ở khu này — cầu nối với bảng "Thông tin vé". Mã khu (KHU-A) không nói
-                  gì thêm với khách nên chỉ hiện khi không có tên hạng vé riêng. */}
-              <span className={styles.zoneCode}>
-                {price.tiers.length > 0 ? price.tiers.map(tierLabel).join(' · ') : zoneCode}
+              <span className={styles.zoneTitle}>
+                {color ? (
+                  <span
+                    className={styles.swatch}
+                    style={{ background: color }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {price.name}
               </span>
+              {extra.length > 0 ? (
+                <span className={styles.zoneCode}>{extra.map(tierLabel).join(' · ')}</span>
+              ) : null}
             </span>
             <span className={styles.zonePrice}>
               {price.min === price.max ? (

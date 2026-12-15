@@ -9,8 +9,10 @@ import {
   type FloorPlanSeat,
   type FloorPlanZone,
 } from '@nexaticket/ts-sdk/floor-plan';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { cx } from '../cx';
+import { useFullscreen } from '../hooks/useFullscreen';
+import { MapViewerToolbar } from './MapViewerToolbar';
 import styles from './seat-map.module.css';
 
 /**
@@ -51,6 +53,16 @@ export interface SeatMapCanvasProps {
    * trang đặt chỗ dùng nó: khách bấm thẳng lên sơ đồ để chọn khu muốn mua.
    */
   onSelectZone?: (zoneCode: string) => void;
+  /**
+   * Màu nhận diện hạng vé theo mã khu. Có thì nền khu tô theo màu này — cùng màu với chấm màu ở
+   * bảng giá và với mô hình 3D, để khách nhìn sơ đồ là dò ra hạng vé. Thiếu thì vẽ trung tính như cũ.
+   */
+  zoneColors?: ReadonlyMap<string, string>;
+  /**
+   * Thanh điều khiển kiểu "khung xem": phóng to/thu nhỏ, mức phóng %, đặt lại và toàn màn hình, nổi
+   * ở góc trên phải. Mặc định tắt — trang chọn chỗ giữ nguyên bộ nút cũ.
+   */
+  viewerControls?: boolean;
 }
 
 /** Bán kính ghế, đơn vị mặt bằng. 0,38 để hai ghế cạnh nhau còn một khe nhìn thấy được. */
@@ -99,7 +111,11 @@ export function SeatMapCanvas({
   label,
   zoneCaptions,
   onSelectZone,
+  zoneColors,
+  viewerControls = false,
 }: SeatMapCanvasProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(wrapRef);
   const hintText =
     hint ?? (onSelectZone ? 'Bấm vào một khu để chọn' : 'Chọn một khu để xem từng ghế');
   const [focusedZone, setFocusedZone] = useState<string | null>(null);
@@ -417,7 +433,20 @@ export function SeatMapCanvas({
   }, [cursor, focusedZone, zonesByCode, availableByZone, zoneSeats, seatMarks, selectedSeatCodes]);
 
   return (
-    <div className={cx(styles.wrap, className)}>
+    <div ref={wrapRef} className={cx(styles.wrap, className)}>
+      {viewerControls ? (
+        <MapViewerToolbar
+          className={styles.viewerToolbar}
+          zoomPercent={Math.round((fullView.width / current.width) * 100)}
+          canZoomIn={current.width > fullView.width / MAX_ZOOM + 1e-9}
+          canZoomOut={current.width < fullView.width - 1e-9}
+          onZoomIn={() => zoomBy(1 / 1.4)}
+          onZoomOut={() => zoomBy(1.4)}
+          onReset={reset}
+          onToggleFullscreen={fullscreen.supported ? fullscreen.toggle : undefined}
+          fullscreen={fullscreen.active}
+        />
+      ) : null}
       <svg
         ref={svgRef}
         className={styles.canvas}
@@ -446,6 +475,7 @@ export function SeatMapCanvas({
             highlighted={highlightedZones?.has(zone.zoneCode) ?? false}
             labelSize={labelSize}
             cursored={!focusedZone && zone.zoneCode === cursor}
+            color={zoneColors?.get(zone.zoneCode)}
           />
         ))}
 
@@ -502,6 +532,7 @@ export function SeatMapCanvas({
           nhóm: người dùng bàn phím, và người dùng cảm ứng — kéo một ngón đã dành cho việc di chuyển
           sơ đồ, nên không còn cử chỉ nào cho phóng.
         */}
+        {viewerControls ? null : (
         <div className={styles.zoomGroup}>
           <button
             type="button"
@@ -520,6 +551,7 @@ export function SeatMapCanvas({
             −
           </button>
         </div>
+        )}
 
         <p className={styles.keyHint}>
           Giữ Ctrl (⌘ trên Mac) + lăn chuột để phóng. Bàn phím: Tab vào sơ đồ, mũi tên để đi, Enter
@@ -585,8 +617,11 @@ function Zone({
   labelSize,
   cursored,
   caption,
+  color,
 }: {
   caption?: string;
+  /** Màu hạng vé của khu; thiếu thì nền trung tính. */
+  color?: string;
   zone: FloorPlanZone;
   focused: boolean;
   dimmed: boolean;
@@ -617,9 +652,11 @@ function Zone({
       <path
         data-zone-code={zone.zoneCode}
         d={outlinePath(zone.outline)}
+        style={color ? ({ '--zone-color': color } as CSSProperties) : undefined}
         className={cx(
           styles.zoneShape,
           zone.kind === 'STANDING' && styles.zoneStanding,
+          color && styles.zoneTinted,
           highlighted && !focused && styles.zoneHighlighted,
           focused && styles.zoneFocused,
           cursored && styles.zoneCursor,
@@ -636,7 +673,11 @@ function Zone({
         <text
           x={centre.x}
           y={second !== undefined ? centre.y - size * 0.55 : centre.y}
-          className={cx(styles.zoneLabel, highlighted && styles.zoneLabelHighlighted)}
+          className={cx(
+            styles.zoneLabel,
+            color && styles.zoneLabelOnTint,
+            highlighted && styles.zoneLabelHighlighted,
+          )}
           style={{ fontSize: size }}
           pointerEvents="none"
         >
