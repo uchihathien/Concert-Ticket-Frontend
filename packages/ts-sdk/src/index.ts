@@ -181,7 +181,7 @@ export {
   getSalesSeries,
   getSalesSummary,
 } from './api/stats';
-export { fetchSeatMap, placeHold, releaseHold } from './api/inventory';
+export { applySeatMapChanges, fetchSeatMap, placeHold, releaseHold } from './api/inventory';
 export type { SeatMapSnapshot } from './api/inventory';
 export { getOrganizationBalance, getTrialBalance } from './api/ledger';
 

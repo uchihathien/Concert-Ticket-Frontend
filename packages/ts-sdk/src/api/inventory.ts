@@ -1,5 +1,11 @@
 import type { ApiClient } from '../http/client';
-import type { HoldCreated, PlaceHoldRequest, SeatMap } from '../types/inventory';
+import type {
+  HoldCreated,
+  PlaceHoldRequest,
+  PurchaseAllowance,
+  SeatMap,
+  SeatMapChanges,
+} from '../types/inventory';
 
 /** Sơ đồ chỗ kèm ETag, để lần gọi sau kết thúc bằng 304 với body rỗng. */
 export interface SeatMapSnapshot {
@@ -8,29 +14,87 @@ export interface SeatMapSnapshot {
 }
 
 /**
- * `GET /v1/sessions/{id}/seats` — endpoint bị gọi nhiều nhất hệ thống.
+ * Sơ đồ chỗ của một suất — endpoint bị gọi nhiều nhất hệ thống.
  *
- * Truyền `previous` để gửi `If-None-Match`: suất 3.000 ghế nặng ~400KB, và phần lớn lần gọi lại
- * chỉ để kiểm tra xem có gì đổi không. ETag của backend phụ thuộc cả người xem (hạn mức mua khác
- * nhau theo từng khách), nên không được chia sẻ snapshot giữa hai phiên đăng nhập.
+ * Lần đầu (không có `previous`) tải bản đầy đủ `GET /v1/sessions/{id}/seats`. Những lần sau chỉ
+ * hỏi `GET /v1/sessions/{id}/seats/changes?since=V` rồi gộp vào bản đang có: suất 5.000 ghế thì
+ * bản đầy đủ buộc database đọc 5.000 dòng, còn phần thay đổi chỉ đọc vài chục dòng vừa đổi (theo
+ * index). Đọc thẳng database mỗi lần, không qua cache nào, nên ghế vừa bán hay giá vừa sửa đều
+ * hiện ngay ở lần hỏi kế tiếp.
+ *
+ * Không chia sẻ snapshot giữa hai phiên đăng nhập: `purchaseAllowance` là của riêng người xem.
  */
 export async function fetchSeatMap(
   client: ApiClient,
   eventSessionId: string,
   previous?: SeatMapSnapshot | null,
 ): Promise<SeatMapSnapshot> {
-  const response = await client.get<SeatMap>(`/v1/sessions/${eventSessionId}/seats`, {
-    etag: previous?.etag ?? null,
-  });
+  if (previous && previous.data.eventSessionId === eventSessionId) {
+    const since = previous.data.availabilityVersion;
+    const changes = await client.get<SeatMapChanges>(
+      `/v1/sessions/${eventSessionId}/seats/changes?since=${since}`,
+    );
+    if (!changes.data.resync) {
+      return { data: applySeatMapChanges(previous.data, changes.data), etag: null };
+    }
+  }
+  return fetchFullSeatMap(client, eventSessionId);
+}
 
+async function fetchFullSeatMap(
+  client: ApiClient,
+  eventSessionId: string,
+): Promise<SeatMapSnapshot> {
+  const response = await client.get<SeatMap>(`/v1/sessions/${eventSessionId}/seats`);
   if (response.notModified) {
-    if (previous) return { data: previous.data, etag: response.etag ?? previous.etag };
-    // 304 mà không có bản sao nào: cache trung gian trả nhầm. Hỏi lại, lần này không kèm ETag.
+    // Không gửi If-None-Match mà vẫn 304: cache trung gian trả nhầm. Hỏi lại một lần.
     const retry = await client.get<SeatMap>(`/v1/sessions/${eventSessionId}/seats`);
     return { data: retry.data, etag: retry.etag };
   }
-
   return { data: response.data, etag: response.etag };
+}
+
+/**
+ * Gộp phần thay đổi vào bản đang có. Trả object MỚI (react-query so sánh theo tham chiếu); ghế
+ * không đổi giữ nguyên tham chiếu cũ để component ghế không vẽ lại vô ích.
+ */
+export function applySeatMapChanges(base: SeatMap, changes: SeatMapChanges): SeatMap {
+  if (changes.seats.length === 0 && changes.standingZones === null) {
+    if (
+      changes.availabilityVersion === base.availabilityVersion &&
+      samePurchaseAllowance(base.purchaseAllowance, changes.purchaseAllowance)
+    ) {
+      return base;
+    }
+    return {
+      ...base,
+      availabilityVersion: changes.availabilityVersion,
+      purchaseAllowance: changes.purchaseAllowance,
+    };
+  }
+
+  const changed = new Map(changes.seats.map((seat) => [seat.id, seat]));
+  const seats = base.seats.map((seat) => {
+    const next = changed.get(seat.id);
+    if (!next) return seat;
+    changed.delete(seat.id);
+    return next;
+  });
+  // Ghế chưa có trong bản cũ (không xảy ra với tồn kho hiện nay, nhưng đừng làm rơi nó).
+  for (const seat of changed.values()) seats.push(seat);
+
+  return {
+    ...base,
+    availabilityVersion: changes.availabilityVersion,
+    seats,
+    standingZones: changes.standingZones ?? base.standingZones,
+    purchaseAllowance: changes.purchaseAllowance,
+  };
+}
+
+function samePurchaseAllowance(a: PurchaseAllowance | null, b: PurchaseAllowance | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.limit === b.limit && a.used === b.used && a.remaining === b.remaining;
 }
 
 /**

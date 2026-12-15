@@ -6,9 +6,9 @@
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { fetchSeatMap, placeHold } from '../api/inventory';
+import { applySeatMapChanges, fetchSeatMap, placeHold } from '../api/inventory';
 import { createApiClient } from '../http/client';
-import type { SeatMap } from '../types/inventory';
+import type { SeatMap, SeatMapChanges } from '../types/inventory';
 
 const BASE_URL = 'http://gateway.test';
 const server = setupServer();
@@ -64,20 +64,54 @@ describe('fetchSeatMap', () => {
     expect(snapshot.data.availabilityVersion).toBe(7);
   });
 
-  it('gửi If-None-Match và dùng lại bản cũ khi backend trả 304', async () => {
-    let sentIfNoneMatch: string | null = null;
+  it('đã có bản trước: chỉ hỏi phần thay đổi kể từ version đang có rồi gộp vào', async () => {
+    let since: string | null = null;
+    const changes: SeatMapChanges = {
+      eventSessionId: 's1',
+      availabilityVersion: 9,
+      resync: false,
+      seats: [{ ...seatMap.seats[0]!, status: 'HELD' }],
+      standingZones: null,
+      purchaseAllowance: { limit: 8, used: 3, remaining: 5 },
+    };
     server.use(
-      http.get(`${BASE_URL}/v1/sessions/s1/seats`, ({ request }) => {
-        sentIfNoneMatch = request.headers.get('If-None-Match');
-        return new HttpResponse(null, { status: 304, headers: { ETag: '"7-user-1"' } });
+      http.get(`${BASE_URL}/v1/sessions/s1/seats/changes`, ({ request }) => {
+        since = new URL(request.url).searchParams.get('since');
+        return HttpResponse.json(changes);
       }),
+      // Không được tải lại bản đầy đủ: đó chính là thứ đắt cần tránh.
+      http.get(`${BASE_URL}/v1/sessions/s1/seats`, () => HttpResponse.error()),
     );
 
     const snapshot = await fetchSeatMap(client, 's1', { data: seatMap, etag: '"7-user-1"' });
 
-    expect(sentIfNoneMatch).toBe('"7-user-1"');
-    // Body rỗng nhưng người dùng vẫn phải thấy sơ đồ — dữ liệu lấy từ bản đang giữ.
-    expect(snapshot.data).toEqual(seatMap);
+    expect(since).toBe('7');
+    expect(snapshot.data.availabilityVersion).toBe(9);
+    expect(snapshot.data.seats[0]?.status).toBe('HELD');
+    expect(snapshot.data.standingZones).toBe(seatMap.standingZones);
+    expect(snapshot.data.purchaseAllowance).toEqual({ limit: 8, used: 3, remaining: 5 });
+  });
+
+  it('backend báo resync: bỏ bản cũ, tải lại bản đầy đủ', async () => {
+    server.use(
+      http.get(`${BASE_URL}/v1/sessions/s1/seats/changes`, () =>
+        HttpResponse.json({
+          eventSessionId: 's1',
+          availabilityVersion: 3,
+          resync: true,
+          seats: [],
+          standingZones: null,
+          purchaseAllowance: null,
+        } satisfies SeatMapChanges),
+      ),
+      http.get(`${BASE_URL}/v1/sessions/s1/seats`, () =>
+        HttpResponse.json({ ...seatMap, availabilityVersion: 3 }, { headers: { ETag: '"3-"' } }),
+      ),
+    );
+
+    const snapshot = await fetchSeatMap(client, 's1', { data: seatMap, etag: '"7-user-1"' });
+
+    expect(snapshot.data.availabilityVersion).toBe(3);
   });
 
   it('304 mà không có bản sao nào thì hỏi lại, lần này không kèm ETag', async () => {
@@ -96,6 +130,54 @@ describe('fetchSeatMap', () => {
 
     expect(seen).toEqual([null, null]);
     expect(snapshot.data).toEqual(seatMap);
+  });
+});
+
+describe('applySeatMapChanges', () => {
+  const noChange: SeatMapChanges = {
+    eventSessionId: 's1',
+    availabilityVersion: 7,
+    resync: false,
+    seats: [],
+    standingZones: null,
+    purchaseAllowance: { limit: 8, used: 2, remaining: 6 },
+  };
+
+  it('không có gì đổi thì trả lại đúng object cũ (react-query không vẽ lại)', () => {
+    expect(applySeatMapChanges(seatMap, noChange)).toBe(seatMap);
+  });
+
+  it('chỉ hạn mức đổi: cập nhật hạn mức, giữ nguyên mảng ghế', () => {
+    const merged = applySeatMapChanges(seatMap, {
+      ...noChange,
+      purchaseAllowance: { limit: 8, used: 4, remaining: 4 },
+    });
+    expect(merged.purchaseAllowance?.used).toBe(4);
+    expect(merged.seats).toBe(seatMap.seats);
+  });
+
+  it('thay vé đứng khi backend gửi bản mới', () => {
+    const zones = [{ ...seatMap.standingZones[0]!, available: 336 }];
+    const merged = applySeatMapChanges(seatMap, {
+      ...noChange,
+      availabilityVersion: 8,
+      standingZones: zones,
+    });
+    expect(merged.standingZones).toEqual(zones);
+    expect(merged.availabilityVersion).toBe(8);
+  });
+
+  it('ghế không đổi giữ nguyên tham chiếu; ghế đổi được thay theo id', () => {
+    const other = { ...seatMap.seats[0]!, id: 'seat-2', seatCode: 'A-12-08' };
+    const base = { ...seatMap, seats: [seatMap.seats[0]!, other] };
+    const merged = applySeatMapChanges(base, {
+      ...noChange,
+      availabilityVersion: 8,
+      seats: [{ ...other, status: 'SOLD', priceVnd: 900_000 }],
+    });
+    expect(merged.seats[0]).toBe(base.seats[0]);
+    expect(merged.seats[1]).toMatchObject({ id: 'seat-2', status: 'SOLD', priceVnd: 900_000 });
+    expect(merged.seats).toHaveLength(2);
   });
 });
 

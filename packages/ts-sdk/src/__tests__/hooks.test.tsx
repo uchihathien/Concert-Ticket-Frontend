@@ -78,9 +78,9 @@ describe('ordering hooks', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(calls.map((c) => c.url)).toEqual(['/v1/me/orders?limit=20&offset=0']);
-    expect(
-      queryClient.getQueryData(queryKeys.ordering.myOrders({ limit: 20, offset: 0 })),
-    ).toEqual([]);
+    expect(queryClient.getQueryData(queryKeys.ordering.myOrders({ limit: 20, offset: 0 }))).toEqual(
+      [],
+    );
   });
 
   it('useOrder không gọi mạng khi chưa có orderId', async () => {
@@ -126,23 +126,38 @@ describe('ordering hooks', () => {
 describe('inventory hooks', () => {
   const seatMap = { eventSessionId: 's1', availabilityVersion: 1, seats: [], standingZones: [] };
 
-  it('useSeatMap lần refetch gửi If-None-Match từ snapshot đang cache, 304 giữ dữ liệu cũ', async () => {
+  it('useSeatMap lần refetch chỉ hỏi phần thay đổi từ version đang cache; không đổi gì thì giữ nguyên dữ liệu', async () => {
     let n = 0;
     const { calls, wrapper } = setup(() => {
       n += 1;
       return n === 1
-        ? { status: 200, body: seatMap, headers: { ETag: '"v1"' } }
-        : { status: 304, headers: { ETag: '"v1"' } };
+        ? { status: 200, body: { ...seatMap, purchaseAllowance: null }, headers: { ETag: '"v1"' } }
+        : {
+            status: 200,
+            body: {
+              eventSessionId: 's1',
+              availabilityVersion: 1,
+              resync: false,
+              seats: [],
+              standingZones: null,
+              purchaseAllowance: null,
+            },
+          };
     });
     const { result } = renderHook(() => useSeatMap('s1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const first = result.current.data?.data;
 
     await act(async () => {
       await result.current.refetch();
     });
 
-    expect(calls.map((c) => c.headers['If-None-Match'])).toEqual([undefined, '"v1"']);
-    expect(result.current.data?.data).toEqual(seatMap);
+    expect(calls.map((c) => c.url)).toEqual([
+      '/v1/sessions/s1/seats',
+      '/v1/sessions/s1/seats/changes?since=1',
+    ]);
+    // Cùng tham chiếu: react-query không báo đổi, sơ đồ không vẽ lại.
+    expect(result.current.data?.data).toBe(first);
   });
 
   it('useSeatMap tắt khi enabled=false', async () => {
@@ -211,9 +226,7 @@ describe('identity hooks', () => {
   it('useCreateOrganization tách idempotencyKey ra header và làm mới danh sách nền tảng', async () => {
     const { calls, wrapper, invalidatedKeys } = setup(() => ({ status: 201, body: { id: 'o' } }));
     const { result } = renderHook(() => useCreateOrganization(), { wrapper });
-    await act(() =>
-      result.current.mutateAsync({ name: 'BTC', idempotencyKey: 'k-org' } as never),
-    );
+    await act(() => result.current.mutateAsync({ name: 'BTC', idempotencyKey: 'k-org' } as never));
     expect(calls[0]!.headers['Idempotency-Key']).toBe('k-org');
     expect(calls[0]!.body).not.toHaveProperty('idempotencyKey');
     expect(invalidatedKeys()).toContainEqual(['identity', 'platform', 'organizations']);
