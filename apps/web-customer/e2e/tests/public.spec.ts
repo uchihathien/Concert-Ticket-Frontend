@@ -31,7 +31,7 @@ test.describe('trang chủ', () => {
   test('hiện sự kiện từ API, mỗi thẻ dẫn tới trang chi tiết', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Sự kiện nổi bật' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mới mở bán' })).toBeVisible();
     // Thẻ sự kiện (có <h3>), không phải nút "Mua vé ngay" của hero trỏ cùng địa chỉ.
     const card = page.locator(`main a[href="/events/${FIXTURE.concert.slug}"]:has(h3)`).first();
     await expect(card).toContainText(FIXTURE.concert.title);
@@ -57,7 +57,8 @@ test.describe('duyệt /events', () => {
     page,
   }) => {
     await page.goto('/events');
-    const search = page.getByRole('searchbox', { name: 'Tìm sự kiện' }).first();
+    // Ô tìm kiếm có gợi ý nên mang role="combobox" (SearchBox.tsx).
+    const search = page.getByRole('combobox', { name: 'Tìm sự kiện' }).first();
     await search.fill('kịch hài');
     await search.press('Enter');
 
@@ -75,7 +76,11 @@ test.describe('duyệt /events', () => {
 
   test('chip thể loại lọc bằng `category` và giữ trên URL', async ({ page }) => {
     await page.goto('/events');
-    await follow(page, page.getByRole('link', { name: 'Thể thao', exact: true }).first(), /category=the-thao/);
+    await follow(
+      page,
+      page.getByRole('link', { name: 'Thể thao', exact: true }).first(),
+      /category=the-thao/,
+    );
     await expect.poll(() => cardTitles(page)).toEqual([FIXTURE.run.title]);
     expect((await lastListQuery()).category).toBe('the-thao');
   });
@@ -86,7 +91,9 @@ test.describe('duyệt /events', () => {
     await page.goto('/events');
     await follow(
       page,
-      page.getByRole('complementary', { name: 'Bộ lọc' }).getByRole('link', { name: 'Dưới 500.000đ' }),
+      page
+        .getByRole('complementary', { name: 'Bộ lọc' })
+        .getByRole('link', { name: 'Dưới 500.000đ' }),
       /price=under-500/,
     );
 
@@ -126,7 +133,9 @@ test.describe('chi tiết sự kiện', () => {
   test('hiện địa điểm, các suất theo giờ Việt Nam, hạng vé và giá', async ({ page }) => {
     await page.goto(`/events/${FIXTURE.concert.slug}`);
 
-    await expect(page.getByRole('heading', { level: 1, name: FIXTURE.concert.title })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: FIXTURE.concert.title }),
+    ).toBeVisible();
     await expect(page.getByText('Nhà hát Lớn Hà Nội, Hà Nội')).toBeVisible();
     await expect(page.getByText('1 Tràng Tiền, Hoàn Kiếm').first()).toBeVisible();
     await expect(page.getByText('và 1 suất khác')).toBeVisible();
@@ -141,7 +150,10 @@ test.describe('chi tiết sự kiện', () => {
     await expect(tickets.getByText(/450\.000\s₫/).first()).toBeVisible();
 
     const choose = tickets.getByRole('link', { name: 'Chọn chỗ' }).first();
-    await expect(choose).toHaveAttribute('href', `/booking/${FIXTURE.concert.firstSessionId}`);
+    await expect(choose).toHaveAttribute(
+      'href',
+      `/booking/${FIXTURE.concert.firstSessionId}?event=${FIXTURE.concert.slug}`,
+    );
   });
 
   test('suất chưa mở bán: nút "Chọn chỗ" bị khoá và nói rõ ngày mở bán', async ({ page }) => {
@@ -161,8 +173,12 @@ test.describe('chi tiết sự kiện', () => {
     page,
   }) => {
     await page.goto('/events/khong-co-su-kien-nay');
-    await expect(page.getByRole('heading', { level: 1, name: 'Không tìm thấy trang này' })).toBeVisible();
-    expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBeGreaterThanOrEqual(1);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Không tìm thấy trang này' }),
+    ).toBeVisible();
+    expect(
+      await page.locator('meta[name="robots"][content*="noindex"]').count(),
+    ).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -182,10 +198,14 @@ test.describe('XSS từ dữ liệu API', () => {
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(page.locator('[onmouseover], [onerror], [onload]')).toHaveCount(0);
-    await expect(page.getByText('<script>window.__xss=2</script>Tóm tắt có thẻ script')).toBeVisible();
+    await expect(
+      page.getByText('<script>window.__xss=2</script>Tóm tắt có thẻ script'),
+    ).toBeVisible();
 
     // Không đoạn mã nào chạy.
-    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+    expect(
+      await page.evaluate(() => (window as unknown as { __xss?: number }).__xss),
+    ).toBeUndefined();
     expect(dialogs).toEqual([]);
   });
 
@@ -193,6 +213,8 @@ test.describe('XSS từ dữ liệu API', () => {
     await page.goto('/events?q=XSS');
     await expect(page.locator('main a[href="/events/xss-check"] h3')).toHaveText(FIXTURE.xss.title);
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
-    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+    expect(
+      await page.evaluate(() => (window as unknown as { __xss?: number }).__xss),
+    ).toBeUndefined();
   });
 });

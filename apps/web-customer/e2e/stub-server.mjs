@@ -48,6 +48,10 @@ function reset() {
     tickets: fixture('tickets.json'),
     holds: new Map(),
     holdKeys: new Map(),
+    // Version của lần đổi gần nhất, giống session_seats.status_version của inventory: ghế theo id,
+    // vé đứng theo suất. Dùng cho GET /seats/changes.
+    seatChangedAt: new Map(),
+    standingChangedAt: new Map(),
     orderKeys: new Map(),
     codes: new Map(),
     accessTokens: new Set(),
@@ -193,13 +197,15 @@ function listEvents(query) {
 // ---------------------------------------------------------------------------------------------
 
 function placeHold(res, sessionId, body, key) {
-  if (!key) return problem(res, 400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required');
+  if (!key)
+    return problem(res, 400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required');
   if (state.holdKeys.has(key)) return send(res, 201, state.holdKeys.get(key));
 
   const map = state.seatMaps[sessionId];
   if (!map) return problem(res, 404, 'SESSION_NOT_FOUND', 'Session not found');
 
   const items = [];
+  const changedSeats = [];
   for (const line of body.seatedZones ?? []) {
     const free = map.seats.filter((s) => s.zoneCode === line.zoneCode && s.status === 'AVAILABLE');
     if (free.length < line.quantity) {
@@ -207,6 +213,7 @@ function placeHold(res, sessionId, body, key) {
     }
     for (const seat of free.slice(0, line.quantity)) {
       seat.status = 'HELD';
+      changedSeats.push(seat.id);
       items.push({
         seatCode: seat.seatCode,
         zoneCode: seat.zoneCode,
@@ -239,6 +246,9 @@ function placeHold(res, sessionId, body, key) {
   if (items.length === 0) return problem(res, 400, 'VALIDATION_FAILED', 'Empty hold');
 
   map.availabilityVersion += 1;
+  for (const id of changedSeats) state.seatChangedAt.set(id, map.availabilityVersion);
+  if ((body.standing ?? []).length > 0)
+    state.standingChangedAt.set(sessionId, map.availabilityVersion);
   const hold = {
     holdId: randomUUID(),
     expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
@@ -251,7 +261,8 @@ function placeHold(res, sessionId, body, key) {
 }
 
 function placeOrder(res, body, key) {
-  if (!key) return problem(res, 400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required');
+  if (!key)
+    return problem(res, 400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required');
   if (state.orderKeys.has(key)) return send(res, 201, state.orderKeys.get(key));
   const hold = state.holds.get(body.holdId);
   if (!hold) return problem(res, 404, 'HOLD_NOT_FOUND', 'Hold not found');
@@ -446,7 +457,8 @@ const server = createServer(async (req, res) => {
     if (path === '/realms/nexaticket/.well-known/openid-configuration') {
       return send(res, 200, discovery());
     }
-    if (path === `${OIDC}/auth` || path === `${OIDC}/registrations`) return authorize(res, url.searchParams);
+    if (path === `${OIDC}/auth` || path === `${OIDC}/registrations`)
+      return authorize(res, url.searchParams);
     if (path === `${OIDC}/token` && method === 'POST') {
       return token(req, res, new URLSearchParams(await readBody(req)));
     }
@@ -468,16 +480,20 @@ const server = createServer(async (req, res) => {
       body: raw ? body : null,
     });
 
-    if (method === 'GET' && path === '/v1/events') return send(res, 200, listEvents(url.searchParams));
+    if (method === 'GET' && path === '/v1/events')
+      return send(res, 200, listEvents(url.searchParams));
     if (method === 'GET' && path === '/v1/events/trending') return send(res, 200, []);
 
     const floor = path.match(/^\/v1\/events\/([^/]+)\/floor-plan$/);
-    if (method === 'GET' && floor) return problem(res, 404, 'FLOOR_PLAN_NOT_FOUND', 'No floor plan');
+    if (method === 'GET' && floor)
+      return problem(res, 404, 'FLOOR_PLAN_NOT_FOUND', 'No floor plan');
 
     const event = path.match(/^\/v1\/events\/([^/]+)$/);
     if (method === 'GET' && event) {
       const found = state.events.find((e) => e.slug === decodeURIComponent(event[1]));
-      return found ? send(res, 200, found) : problem(res, 404, 'EVENT_NOT_FOUND', 'Event not found');
+      return found
+        ? send(res, 200, found)
+        : problem(res, 404, 'EVENT_NOT_FOUND', 'Event not found');
     }
 
     const seats = path.match(/^\/v1\/sessions\/([^/]+)\/seats$/);
@@ -488,23 +504,56 @@ const server = createServer(async (req, res) => {
         : problem(res, 404, 'SESSION_NOT_FOUND', 'Session not found');
     }
 
+    // Phần thay đổi sau `since` — cùng hợp đồng với SeatMapController#seatChanges của inventory.
+    const changes = path.match(/^\/v1\/sessions\/([^/]+)\/seats\/changes$/);
+    if (method === 'GET' && changes) {
+      const map = state.seatMaps[changes[1]];
+      if (!map) return problem(res, 404, 'SESSION_NOT_FOUND', 'Session not found');
+      const since = Number(url.searchParams.get('since'));
+      if (!Number.isInteger(since) || since < 0) {
+        return problem(res, 400, 'VALIDATION_FAILED', 'since must be >= 0');
+      }
+      const current = map.availabilityVersion;
+      const resync = since > current;
+      const standingChanged = (state.standingChangedAt.get(changes[1]) ?? 0) > since;
+      return send(res, 200, {
+        eventSessionId: changes[1],
+        availabilityVersion: current,
+        resync,
+        seats: resync ? [] : map.seats.filter((s) => (state.seatChangedAt.get(s.id) ?? 0) > since),
+        standingZones: !resync && standingChanged ? map.standingZones : null,
+        purchaseAllowance: resync ? null : (map.purchaseAllowance ?? null),
+      });
+    }
+
     // Mọi thứ còn lại cần đăng nhập — đúng như gateway.
-    if (!authed(req)) return problem(res, 401, 'UNAUTHENTICATED', 'Missing or invalid bearer token');
+    if (!authed(req))
+      return problem(res, 401, 'UNAUTHENTICATED', 'Missing or invalid bearer token');
 
     const holds = path.match(/^\/v1\/sessions\/([^/]+)\/holds$/);
-    if (method === 'POST' && holds) return placeHold(res, holds[1], body, req.headers['idempotency-key']);
-    if (method === 'POST' && path === '/v1/orders') return placeOrder(res, body, req.headers['idempotency-key']);
-    if (method === 'GET' && path === '/v1/me/orders') return send(res, 200, page(state.orders, url.searchParams));
-    if (method === 'GET' && path === '/v1/me/tickets') return send(res, 200, page(state.tickets, url.searchParams));
+    if (method === 'POST' && holds)
+      return placeHold(res, holds[1], body, req.headers['idempotency-key']);
+    if (method === 'POST' && path === '/v1/orders')
+      return placeOrder(res, body, req.headers['idempotency-key']);
+    if (method === 'GET' && path === '/v1/me/orders')
+      return send(res, 200, page(state.orders, url.searchParams));
+    if (method === 'GET' && path === '/v1/me/tickets')
+      return send(res, 200, page(state.tickets, url.searchParams));
 
     const order = path.match(/^\/v1\/orders\/([^/]+)$/);
     if (method === 'GET' && order) {
       const found = state.orders.find((o) => o.id === order[1]);
-      return found ? send(res, 200, found) : problem(res, 404, 'ORDER_NOT_FOUND', 'Order not found');
+      return found
+        ? send(res, 200, found)
+        : problem(res, 404, 'ORDER_NOT_FOUND', 'Order not found');
     }
     const orderTickets = path.match(/^\/v1\/orders\/([^/]+)\/tickets$/);
     if (method === 'GET' && orderTickets) {
-      return send(res, 200, state.tickets.filter((t) => t.orderId === orderTickets[1]));
+      return send(
+        res,
+        200,
+        state.tickets.filter((t) => t.orderId === orderTickets[1]),
+      );
     }
     const cancel = path.match(/^\/v1\/orders\/([^/]+)\/cancel$/);
     if (method === 'POST' && cancel) {

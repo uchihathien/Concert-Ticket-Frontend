@@ -17,7 +17,9 @@ test.describe('route cần đăng nhập', () => {
   ];
 
   for (const target of protectedPaths) {
-    test(`chưa đăng nhập vào ${target} thì về /login, returnUrl giữ đúng đích`, async ({ page }) => {
+    test(`chưa đăng nhập vào ${target} thì về /login, returnUrl giữ đúng đích`, async ({
+      page,
+    }) => {
       await page.goto(target);
       await page.waitForURL((url) => url.pathname === '/login');
 
@@ -29,15 +31,30 @@ test.describe('route cần đăng nhập', () => {
   }
 
   test('trang công khai không bị chặn', async ({ page }) => {
-    for (const open of ['/', '/events', `/events/${FIXTURE.concert.slug}`, '/terms', '/privacy', '/me/saved']) {
+    for (const open of [
+      '/',
+      '/events',
+      `/events/${FIXTURE.concert.slug}`,
+      '/terms',
+      '/privacy',
+      '/me/saved',
+    ]) {
       await page.goto(open);
       expect(new URL(page.url()).pathname, open).toBe(open);
     }
   });
 
-  test('tiền tố gần giống trang công khai (/eventsx) vẫn bị chặn', async ({ page }) => {
-    await page.goto('/eventsx');
+  test('tiền tố gần giống trang công khai (/me/savedx) vẫn bị chặn', async ({ page }) => {
+    // /me/saved công khai, nhưng khớp theo đoạn đường dẫn chứ không theo tiền tố chuỗi.
+    await page.goto('/me/savedx');
     await page.waitForURL((url) => url.pathname === '/login');
+  });
+
+  test('đường dẫn gõ sai ngoài khu riêng tư ra 404, không bị đá sang /login', async ({ page }) => {
+    // Middleware chỉ chạy trên /account, /booking, /me, /orders (xem src/middleware.ts).
+    const response = await page.goto('/eventsx');
+    expect(response?.status()).toBe(404);
+    expect(new URL(page.url()).pathname).toBe('/eventsx');
   });
 });
 
@@ -60,7 +77,9 @@ test.describe('trang đăng nhập', () => {
       await page.goto(`/login?returnUrl=${encodeURIComponent(evil)}`);
       const hidden = page.locator('input[name="returnUrl"]');
       await expect(hidden.first()).toHaveValue('/');
-      for (const value of await hidden.evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))) {
+      for (const value of await hidden.evaluateAll((els) =>
+        els.map((el) => (el as HTMLInputElement).value),
+      )) {
         expect(value).toBe('/');
       }
     });
@@ -80,7 +99,9 @@ test.describe('trang đăng nhập', () => {
   test('/auth/start với returnTo trỏ ra ngoài vẫn quay về trong app sau khi đăng nhập', async ({
     page,
   }) => {
-    await page.goto(`/auth/start?mode=login&returnTo=${encodeURIComponent('https://site-gia.example')}`);
+    await page.goto(
+      `/auth/start?mode=login&returnTo=${encodeURIComponent('https://site-gia.example')}`,
+    );
     // Issuer giả tự đồng ý và trả về callback; Auth.js chuyển tiếp tới redirectTo đã lọc.
     await page.waitForURL((url) => url.hostname === 'localhost' && url.pathname === '/');
     expect(new URL(page.url()).hostname).toBe('localhost');

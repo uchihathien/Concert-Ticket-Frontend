@@ -33,7 +33,8 @@ test('mua vé: chọn khu → giữ chỗ → đặt đơn → trang thanh toán
   await signIn(page, `/events/${FIXTURE.concert.slug}`);
 
   await page.locator('#thong-tin-ve').getByRole('link', { name: 'Chọn chỗ' }).first().click();
-  await page.waitForURL(`**/booking/${FIXTURE.concert.firstSessionId}`);
+  // Nút mang theo `?event=<slug>` để trang đặt vé có đường quay lại; chỉ so phần đường dẫn.
+  await page.waitForURL((url) => url.pathname === `/booking/${FIXTURE.concert.firstSessionId}`);
   await expect(page.getByRole('heading', { level: 1, name: FIXTURE.concert.title })).toBeVisible();
 
   // Khu A: 4 ghế trống (1 đã bán, 1 đang giữ trong fixture). Sàn đứng: 50 chỗ.
@@ -59,7 +60,12 @@ test('mua vé: chọn khu → giữ chỗ → đặt đơn → trang thanh toán
   );
   // 2 × 1.500.000 + 450.000 = 3.450.000.
   // Số tiền cũng lặp ở đầu thẻ nhưng chỉ hiện ở màn hẹp — kiểm ở cột tóm tắt.
-  await expect(page.locator('aside').getByText(/3\.450\.000\s₫/).first()).toBeVisible();
+  await expect(
+    page
+      .locator('aside')
+      .getByText(/3\.450\.000\s₫/)
+      .first(),
+  ).toBeVisible();
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(page.getByRole('heading', { name: FIXTURE.concert.title })).toBeVisible();
 
