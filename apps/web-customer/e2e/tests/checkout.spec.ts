@@ -60,7 +60,12 @@ test('mua vé: chọn khu → giữ chỗ → đặt đơn → trang thanh toán
   );
   // 2 × 1.500.000 + 450.000 = 3.450.000.
   // Số tiền cũng lặp ở đầu thẻ nhưng chỉ hiện ở màn hẹp — kiểm ở cột tóm tắt.
-  await expect(page.locator('aside').getByText(/3\.450\.000\s₫/).first()).toBeVisible();
+  await expect(
+    page
+      .locator('aside')
+      .getByText(/3\.450\.000\s₫/)
+      .first(),
+  ).toBeVisible();
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(page.getByRole('heading', { name: FIXTURE.concert.title })).toBeVisible();
 
