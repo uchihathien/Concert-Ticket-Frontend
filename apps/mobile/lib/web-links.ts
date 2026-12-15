@@ -4,13 +4,13 @@
  *
  * `EXPO_PUBLIC_WEB_URL` khi có; không thì suy từ gốc API (cùng máy, cổng 3000 của web-customer).
  */
-const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL ?? (__DEV__ ? 'http://localhost:8080' : '');
 
 function deriveWebBase(): string {
   const configured = process.env.EXPO_PUBLIC_WEB_URL;
   if (configured) return configured.replace(/\/$/, '');
   const match = /^(https?:\/\/[^/:?#]+)(:\d+)?/i.exec(apiBase);
-  return match ? `${match[1]}:3000` : 'http://localhost:3000';
+  return match ? `${match[1]}:3000` : __DEV__ ? 'http://localhost:3000' : '';
 }
 
 export const webBaseUrl = deriveWebBase();

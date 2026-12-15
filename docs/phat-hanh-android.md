@@ -71,6 +71,8 @@ Workflow **dừng ngay** nếu một trong các trường hợp sau xảy ra:
 
 - thiếu `EXPO_PUBLIC_API_BASE_URL` hoặc `EXPO_PUBLIC_KEYCLOAK_ISSUER`;
 - một địa chỉ trỏ vào `localhost`, `127.x`, `10.0.2.2`, `0.0.0.0`;
+- một địa chỉ thuộc mạng nội bộ hoặc VPN: `10.x`, `172.16–31.x`, `192.168.x`, `169.254.x`,
+  `100.64–127.x` (Tailscale), `*.local`, `*.ts.net`. Điện thoại ngoài mạng đó không tới được;
 - một địa chỉ không phải `https://` (hoặc `wss://`). APK Release trên Android 9 trở lên chặn kết nối
   `http://`, nên IP LAN kiểu `http://192.168.1.18:8080` chỉ dùng được với Expo Go hoặc bản debug.
 
@@ -85,10 +87,25 @@ git tag -a v1.0.0 -m "NexaTicket 1.0.0"
 git push origin v1.0.0
 ```
 
-- Tag phải có dạng `vMAJOR.MINOR.PATCH`, MINOR và PATCH ≤ 99. Có thể thêm hậu tố pre-release, ví dụ
-  `v1.1.0-beta.1`; Release khi đó được đánh dấu *Pre-release*.
-- `versionName` lấy từ tag (`1.0.0`). `versionCode` = MAJOR×10000 + MINOR×100 + PATCH, nên tag sau phải
-  lớn hơn tag trước thì Android mới cho cài đè.
+- Tag phải có dạng `vMAJOR.MINOR.PATCH`, MINOR và PATCH ≤ 99. Bản thử thêm hậu tố `-alpha.N`,
+  `-beta.N` hoặc `-rc.N` (N từ 1 đến 29), ví dụ `v0.9.0-beta.1`. Release khi đó được đánh dấu
+  *Pre-release*. Hậu tố khác dạng này bị từ chối.
+- `versionName` lấy từ tag (`0.9.0-beta.1`). `versionCode` tăng nghiêm theo thứ tự phát hành, kể cả bản
+  thử, nên bản sau luôn cài đè được bản trước:
+
+  | Tag | versionCode |
+  |---|---|
+  | `v0.9.0-beta.1` | 90031 |
+  | `v0.9.0-beta.2` | 90032 |
+  | `v0.9.0-rc.1` | 90061 |
+  | `v0.9.0` | 90099 |
+  | `v1.0.0` | 1000099 |
+
+  Công thức: MAJOR×1000000 + MINOR×10000 + PATCH×100 + STAGE, với STAGE = N (alpha), 30+N (beta),
+  60+N (rc), 99 (chính thức). Không gắn lại một số phiên bản **thấp hơn** bản đã phát hành: Android
+  từ chối cài đè bản có versionCode nhỏ hơn.
+- Cài đè chỉ được khi **cùng keystore**. Đổi keystore là người dùng phải gỡ app cũ (mất dữ liệu đăng
+  nhập) rồi mới cài được bản mới. Giữ bản sao lưu keystore và mật khẩu.
 - Workflow build lại commit mà tag trỏ tới.
 
 ### Làm lại một tag lỗi
@@ -115,6 +132,7 @@ Trước khi tải lên Release, mỗi APK được kiểm tra:
 - chữ ký trùng vân tay SHA-256 của keystore phát hành, không phải khoá debug;
 - đúng package, `versionName` và `versionCode`;
 - không ở chế độ debuggable;
-- bundle JS có chứa đúng `EXPO_PUBLIC_API_BASE_URL`.
+- bundle JS có chứa đúng `EXPO_PUBLIC_API_BASE_URL`;
+- bundle JS không chứa URL localhost hay IP nội bộ, trừ hai chuỗi chết đã biết (ghi trong workflow).
 
 Một biến thể hỏng thì không có Release nào được tạo.

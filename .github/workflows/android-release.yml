@@ -63,13 +63,31 @@ jobs:
             exit 1
           fi
           MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+          SUFFIX="${BASH_REMATCH[4]#-}"
           if (( MINOR > 99 || PATCH > 99 || MAJOR > 2000 )); then
             echo "::error title=Phiên bản quá lớn::MINOR và PATCH phải ≤ 99 để tính versionCode."
             exit 1
           fi
-          # versionCode phải TĂNG theo từng bản để Android cho cài đè: 1.2.3 → 10203.
-          VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
-          PRERELEASE=false; [[ -n "${BASH_REMATCH[4]}" ]] && PRERELEASE=true
+          # versionCode phải TĂNG NGHIÊM theo thứ tự phát hành, kể cả bản thử, thì Android mới cài đè:
+          #   MAJOR·1000000 + MINOR·10000 + PATCH·100 + STAGE
+          #   STAGE: alpha.N → N (1–29), beta.N → 30+N, rc.N → 60+N, bản chính thức → 99
+          #   0.9.0-beta.1 → 90031 < 0.9.0-beta.2 → 90032 < 0.9.0-rc.1 → 90061 < 0.9.0 → 90099 < 1.0.0 → 1000099
+          # Hậu tố khác dạng trên bị từ chối: không xếp được thứ tự thì không biết bản nào đè bản nào.
+          if [[ -z "$SUFFIX" ]]; then
+            STAGE=99; PRERELEASE=false
+          elif [[ "$SUFFIX" =~ ^(alpha|beta|rc)\.([0-9]+)$ ]]; then
+            N=${BASH_REMATCH[2]}
+            if (( N < 1 || N > 29 )); then
+              echo "::error title=Số bản thử ngoài khoảng::'$SUFFIX' — số sau alpha/beta/rc phải từ 1 đến 29."
+              exit 1
+            fi
+            case "${BASH_REMATCH[1]}" in alpha) STAGE=$N ;; beta) STAGE=$((30 + N)) ;; rc) STAGE=$((60 + N)) ;; esac
+            PRERELEASE=true
+          else
+            echo "::error title=Hậu tố phiên bản không hỗ trợ::'$SUFFIX' — dùng alpha.N, beta.N hoặc rc.N (vd v0.9.0-beta.1)."
+            exit 1
+          fi
+          VERSION_CODE=$(( MAJOR * 1000000 + MINOR * 10000 + PATCH * 100 + STAGE ))
           {
             echo "version=${TAG#v}"
             echo "version_code=${VERSION_CODE}"
@@ -108,12 +126,21 @@ jobs:
               fi
               return
             fi
-            local host; host=$(sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#' <<<"$value")
+            local host; host=$(sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#' <<<"$value" | tr 'A-Z' 'a-z')
             case "$host" in
               localhost|127.*|0.0.0.0|10.0.2.2|::1)
                 echo "::error title=$name trỏ vào máy local::'$value' — trên điện thoại thật địa chỉ này là chính điện thoại."
                 fail=1 ;;
             esac
+            # Địa chỉ mạng nội bộ / VPN: chỉ máy trong cùng mạng mới tới được, điện thoại người dùng thì không.
+            # 10/8, 172.16/12, 192.168/16, 169.254/16 (link-local), 100.64/10 (CGNAT — Tailscale), *.local, *.ts.net.
+            if [[ "$host" =~ ^10\. || "$host" =~ ^192\.168\. || "$host" =~ ^169\.254\. \
+               || "$host" =~ ^172\.(1[6-9]|2[0-9]|3[01])\. \
+               || "$host" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. \
+               || "$host" == *.local || "$host" == *.ts.net ]]; then
+              echo "::error title=$name là địa chỉ nội bộ::'$value' — điện thoại ngoài mạng nội bộ/VPN không tới được."
+              fail=1
+            fi
             # Bản Release Android 9+ chặn HTTP thường (cleartext); chỉ bản debug mới được phép.
             if [[ "$value" != https://* && "$value" != wss://* ]]; then
               echo "::error title=$name không dùng HTTPS::'$value' — APK Release chặn kết nối http://, app sẽ không gọi được."
@@ -258,6 +285,21 @@ jobs:
             echo "::error title=Bundle không chứa địa chỉ API::Không thấy '$EXPO_PUBLIC_API_BASE_URL' trong assets/index.android.bundle."
             exit 1
           fi
+          # Không còn địa chỉ localhost / mạng nội bộ nào trong bundle. Fallback cho máy dev của app đều nằm
+          # sau `__DEV__` nên bị loại khi build release; còn sót là có chỗ hardcode mới cần sửa.
+          # Hai chuỗi được chấp nhận vì là code KHÔNG BAO GIỜ chạy trong bản release:
+          #   http://localhost:8081/  — địa chỉ Metro dev server có sẵn trong mã React Native (chỉ dùng ở dev)
+          #   http://localhost:8080   — `resolveApiBaseUrl` của ts-sdk, chỉ web gọi; app không gọi, nhưng
+          #                             Metro không tree-shake nên nó đi theo export chung của gói
+          grep -aoE '(https?|wss?)://(localhost(:[0-9]+)?/?|127\.[0-9.]+|0\.0\.0\.0|10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9.]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9.]+|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9.]+)' \
+            "$RUNNER_TEMP/index.android.bundle" | sort -u > "$RUNNER_TEMP/private-urls.txt" || true
+          grep -vxE 'http://localhost:8081/|http://localhost:8080' "$RUNNER_TEMP/private-urls.txt" \
+            > "$RUNNER_TEMP/private-urls-bad.txt" || true
+          if [[ -s "$RUNNER_TEMP/private-urls-bad.txt" ]]; then
+            echo "::error title=Bundle chứa địa chỉ nội bộ::$(tr '\n' ' ' < "$RUNNER_TEMP/private-urls-bad.txt")"
+            exit 1
+          fi
+
           echo "APK hợp lệ: ký đúng khoá phát hành, $APP_VERSION ($ANDROID_VERSION_CODE), API $EXPO_PUBLIC_API_BASE_URL"
 
       - name: Xoá keystore khỏi runner

@@ -44,7 +44,7 @@ import { privacyUrl, termsUrl } from '@/lib/web-links';
 /** Gốc realtime-gateway; suy từ gốc API khi không cấu hình riêng. */
 const REALTIME_URL =
   process.env.EXPO_PUBLIC_REALTIME_URL ??
-  realtimeUrlFromApi(process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8080');
+  realtimeUrlFromApi(process.env.EXPO_PUBLIC_API_BASE_URL ?? (__DEV__ ? 'http://localhost:8080' : ''));
 
 interface ZoneOffer {
   zoneCode: string;

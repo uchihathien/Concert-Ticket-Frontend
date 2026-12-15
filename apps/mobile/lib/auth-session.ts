@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { isStaffApp, storageKey } from './app-variant';
 
-const issuer = (process.env.EXPO_PUBLIC_KEYCLOAK_ISSUER ?? 'http://localhost:8081/realms/nexaticket').replace(/\/$/, '');
+const issuer = (process.env.EXPO_PUBLIC_KEYCLOAK_ISSUER ?? (__DEV__ ? 'http://localhost:8081/realms/nexaticket' : '')).replace(/\/$/, '');
 
 /*
  * Mỗi bản ứng dụng một client Keycloak: `mobile-customer` cho khách, `mobile-staff` cho ban tổ chức
