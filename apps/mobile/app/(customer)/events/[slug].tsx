@@ -1,12 +1,13 @@
 import { getPublicEvent, type PublicEventDetail } from '@nexaticket/ts-sdk';
 import { SymbolView } from 'expo-symbols';
 import { useLocalSearchParams, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -16,6 +17,7 @@ import { publicApi } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { resolveMediaUrl } from '@/lib/media-url';
 import { SaveEventButton } from '@/components/SaveEventButton';
+import { EventSeatMapSection } from '@/components/EventSeatMapSection';
 import { formatVnd } from '@nexaticket/ui/format';
 
 export default function EventDetailScreen() {
@@ -24,6 +26,10 @@ export default function EventDetailScreen() {
   const [event, setEvent] = useState<PublicEventDetail | null>(null);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  /** Đang kéo/chụm trên sơ đồ thì khoá cuộn trang, để cử chỉ không bị ScrollView giành mất. */
+  const [mapGesture, setMapGesture] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const sessionsY = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -65,6 +71,22 @@ export default function EventDetailScreen() {
   }
 
   const currentSession = event.sessions.find((session) => session.id === selectedSession);
+  const openBooking = (sessionId: string, zone?: string) => {
+    if (!signedIn) {
+      router.push('/login');
+      return;
+    }
+    router.push({
+      pathname: '/booking/[sessionId]',
+      params: {
+        sessionId,
+        eventSlug: event.slug,
+        eventTitle: event.title,
+        seatMapImageUrl: resolveMediaUrl(event.seatMapImageUrl) ?? '',
+        ...(zone ? { zone } : {}),
+      },
+    });
+  };
   const fromPrice = currentSession?.tiers.length
     ? Math.min(...currentSession.tiers.map((tier) => tier.priceVnd))
     : null;
@@ -72,7 +94,11 @@ export default function EventDetailScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <Header />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        scrollEnabled={!mapGesture}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           {event.posterUrl ? (
             <Image source={{ uri: resolveMediaUrl(event.posterUrl) }} resizeMode="cover" style={styles.heroImage} />
@@ -105,7 +131,7 @@ export default function EventDetailScreen() {
           <Text style={styles.askText}>Hỏi trợ lý về sự kiện này</Text>
         </Pressable>
 
-        <View style={styles.sectionHead}>
+        <View style={styles.sectionHead} onLayout={(e) => (sessionsY.current = e.nativeEvent.layout.y)}>
           <Text style={styles.sectionTitle}>Chọn suất diễn</Text>
           <Text style={styles.muted}>{event.sessions.length} suất</Text>
         </View>
@@ -150,6 +176,14 @@ export default function EventDetailScreen() {
           })
         )}
 
+        <EventSeatMapSection
+          event={event}
+          imageUrl={resolveMediaUrl(event.seatMapImageUrl) || undefined}
+          onBook={openBooking}
+          onChooseSession={() => scrollRef.current?.scrollTo({ y: Math.max(0, sessionsY.current - 8), animated: true })}
+          onGestureActive={setMapGesture}
+        />
+
         {event.description ? (
           <>
             <Text style={styles.sectionTitle}>Về sự kiện</Text>
@@ -167,20 +201,7 @@ export default function EventDetailScreen() {
           accessibilityState={{ disabled: !currentSession }}
           disabled={!currentSession}
           onPress={() => {
-            if (!currentSession) return;
-            if (!signedIn) {
-              router.push('/login');
-              return;
-            }
-            router.push({
-              pathname: '/booking/[sessionId]',
-              params: {
-                sessionId: currentSession.id,
-                eventSlug: event.slug,
-                eventTitle: event.title,
-                seatMapImageUrl: resolveMediaUrl(event.seatMapImageUrl) ?? '',
-              },
-            });
+            if (currentSession) openBooking(currentSession.id);
           }}
           style={[styles.continueButton, !currentSession && styles.continueDisabled]}>
           <Text style={styles.continueText}>{signedIn ? 'Chọn vé' : 'Đăng nhập để mua'}</Text>

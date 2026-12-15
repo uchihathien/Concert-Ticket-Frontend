@@ -1,0 +1,56 @@
+/*
+ * Khung ảnh sơ đồ ban tổ chức.
+ *
+ * Trần chiều cao `--map-max-h`; chiều rộng = min(100% cột, trần × tỷ lệ ảnh), nên khung luôn ôm sát
+ * ảnh: sơ đồ ngang rộng hết cột, sơ đồ dọc thu hẹp lại và đứng giữa — không còn mảng trống hai bên
+ * bên trong khung viền.
+ */
+.frame {
+  --map-max-h: min(70vh, 620px);
+  position: relative;
+  margin-inline: auto;
+  width: min(100%, calc(var(--map-max-h) * var(--map-ratio, 1.4)));
+  aspect-ratio: var(--map-ratio, 1.4);
+  max-height: var(--map-max-h);
+  overflow: hidden;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-lg);
+  touch-action: pan-y;
+}
+
+.frame[data-zoomed='true'] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.frame[data-zoomed='true']:active {
+  cursor: grabbing;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center;
+  transition: transform 120ms ease-out;
+  user-select: none;
+}
+
+.toolbar {
+  position: absolute;
+  top: var(--nt-space-2);
+  right: var(--nt-space-2);
+}
+
+/* Toàn màn hình: ảnh vừa khít màn hình, giữ tỷ lệ. */
+.frame:fullscreen {
+  width: 100vw;
+  max-height: none;
+  height: 100vh;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--nt-bg);
+}

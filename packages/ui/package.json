@@ -8,7 +8,8 @@
     "./errors": "./src/errors.ts",
     "./format": "./src/format.ts",
     "./tier-label": "./src/tier-label.ts",
-    "./quick-filters": "./src/quick-filters.ts"
+    "./quick-filters": "./src/quick-filters.ts",
+    "./zone-pricing": "./src/zone-pricing.ts"
   },
   "files": [
     "src"

@@ -55,6 +55,8 @@ export {
 } from './format';
 
 export { SeatMapCanvas } from './components/SeatMapCanvas';
+export { MapViewerToolbar } from './components/MapViewerToolbar';
+export type { MapViewerToolbarProps } from './components/MapViewerToolbar';
 export type { SeatMapCanvasProps, SeatMark } from './components/SeatMapCanvas';
 
 export { AccountScreen, AccountSection } from './components/AccountScreen';
@@ -171,6 +173,7 @@ export type { ToastInput, ToastTone } from './components/Toast';
 
 export { useDebouncedValue } from './hooks/useDebouncedValue';
 export { useCountdown } from './hooks/useCountdown';
+export { useFullscreen } from './hooks/useFullscreen';
 export type { CountdownOptions, CountdownState } from './hooks/useCountdown';
 
 export { tierLabel } from './tier-label';

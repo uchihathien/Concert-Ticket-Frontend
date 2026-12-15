@@ -1,0 +1,61 @@
+/* Thanh điều khiển khung xem sơ đồ — nổi ở góc trên phải, trên nền tối của trang. */
+
+.toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--nt-surface) 88%, transparent);
+  border: 1px solid var(--nt-border);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-text);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--nt-motion-ui);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--nt-hover);
+}
+
+.button:disabled {
+  color: var(--nt-text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+}
+
+.button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Ô phần trăm rộng cố định để thanh không giật khi số đổi từ 100% sang 1200%. */
+.percent {
+  min-width: 52px;
+}

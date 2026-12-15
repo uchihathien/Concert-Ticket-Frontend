@@ -18,6 +18,7 @@
  */
 
 import type { FloorPlan } from '@nexaticket/ts-sdk';
+import { ZONE_PALETTE } from '@nexaticket/ui/zone-pricing';
 import { polygonCentroid } from './geometry';
 import type { FloorZone, Point2, StageConfig, TicketCategory, VenueEvent3D } from './types';
 
@@ -28,19 +29,8 @@ const SLOPE = 0.35;
 /** Điểm cao nhất không vượt quá ngần này; khán phòng quá sâu thì dốc thoải lại cho vừa. */
 const MAX_RISE = 20;
 
-/** Đắt nhất dùng màu đầu tiên. Cùng bảng màu với sơ đồ mẫu để hai chỗ không lệch tông. */
-const PALETTE = [
-  '#f2e53a',
-  '#3fb54a',
-  '#3fc1c9',
-  '#f58220',
-  '#ec1e8c',
-  '#a98bc9',
-  '#2f55b5',
-  '#b48a2c',
-  '#a6d96a',
-  '#e31b23',
-];
+/** Đắt nhất dùng màu đầu tiên. Bảng màu nằm ở `@nexaticket/ui/zone-pricing` để app mobile tô cùng màu. */
+const PALETTE = ZONE_PALETTE;
 
 /** Phần của một khu đang bán mà mô hình cần: giá để chia màu, loại vé để đặt tầm mắt. */
 export interface ZonePricing {
