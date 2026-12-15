@@ -191,7 +191,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # v3 mặc định cài gói `tools`, gói này đã bị gỡ khỏi kho SDK (cmdline-tools 16): sdkmanager báo
+      # "Failed to find package 'tools'" và thoát 1. v4 chỉ cài platform-tools; Gradle tự tải
+      # platform/build-tools mà project cần (giấy phép đã được action chấp nhận).
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
 
       # Cache thư mục Gradle. Mặc định setup-gradle chỉ GHI cache trên nhánh mặc định; workflow này
       # chỉ chạy trên tag nên phải mở ghi, không thì không bao giờ có cache để dùng.
