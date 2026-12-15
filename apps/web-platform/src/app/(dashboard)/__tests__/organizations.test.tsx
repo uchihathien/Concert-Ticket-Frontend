@@ -66,8 +66,12 @@ beforeEach(() => {
 describe('Trang Tổ chức — danh sách, lọc, sắp xếp', () => {
   it('mặc định sắp theo tên (theo thứ tự chữ cái tiếng Việt) và đếm số liệu đầu trang', async () => {
     renderWithApi(<OrganizationsPage />, routeFor());
-    await waitFor(async () =>
-      expect(await listedNames()).toEqual(['An Nhiên', 'Biển Đêm', 'Đông Nhạc', 'Sóng Live']),
+    // Ca đầu của tệp gánh lần khởi động nguội; trên CI (có instrument coverage) dữ liệu về sau hơn
+    // 1 s mặc định — DOM lúc hết giờ vẫn còn skeleton. Cùng cách nới như event-rules/knowledge.
+    await waitFor(
+      async () =>
+        expect(await listedNames()).toEqual(['An Nhiên', 'Biển Đêm', 'Đông Nhạc', 'Sóng Live']),
+      { timeout: 5_000 },
     );
     expect(screen.getByText('4 tổ chức đã tải.')).toBeInTheDocument();
 
