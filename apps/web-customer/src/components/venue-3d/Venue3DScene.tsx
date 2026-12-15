@@ -3,12 +3,16 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { fitOverviewDistance } from './camera-fit';
 import {
   CROWD_STRIDE,
   bowlPoint,
   buildCrowd,
   categoryOf,
   floorY,
+  pointInPolygon,
+  polygonCentroid,
+  standSurface,
   standTriangles,
   zoneViewpoint,
 } from './geometry';
@@ -17,7 +21,7 @@ import type { FloorZone, Point2, VenueEvent3D } from './types';
 /**
  * Cảnh 3D của một khán phòng.
  *
- * Tệp này là nơi DUY NHẤT nhập `three`, và nó chỉ được tải qua `next/dynamic` với `ssr: false`
+ * Tệp này (cùng `camera-fit.ts`, chỉ tệp này dùng) là nơi DUY NHẤT nhập `three`, và nó chỉ được tải qua `next/dynamic` với `ssr: false`
  * (xem `Venue3DViewer`). Hai việc đó đi cùng nhau: WebGL không tồn tại trên server, và nửa megabyte
  * thư viện 3D không nên nằm trong gói của những trang không ai mở khung nhìn này.
  *
@@ -95,6 +99,11 @@ export interface Venue3DSceneProps {
   selectedZoneId: string | null;
   /** Tăng lên một đơn vị để đưa góc nhìn về mặc định. */
   resetSignal: number;
+  /**
+   * Lệnh từ thanh điều khiển: phóng to/thu nhỏ, hoặc "vừa khung" (giữ hướng đang xoay, lùi camera
+   * vừa đủ để thấy trọn khán phòng). `seq` tăng mỗi lần bấm để cùng một lệnh bấm hai lần vẫn chạy.
+   */
+  command?: { seq: number; kind: 'in' | 'out' | 'fit' } | null;
   /** `false` thì ngừng vẽ — khung ra khỏi màn hình hoặc tab bị ẩn. */
   active: boolean;
   onSelectZone?: (zoneId: string) => void;
@@ -105,6 +114,7 @@ export default function Venue3DScene({
   venue,
   selectedZoneId,
   resetSignal,
+  command = null,
   active,
   onSelectZone,
   onHoverZone,
@@ -130,15 +140,12 @@ export default function Venue3DScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <color attach="background" args={[SKY]} />
-      {/* Sương, đèn và giới hạn camera đều tính theo cỡ khán phòng (`overview.distance`): cùng một
-          cảnh phải đúng cho cả sân vận động 200 mét lẫn phòng trà 20 mét. */}
-      <fog
-        attach="fog"
-        args={[SKY, venue.overview.distance * 0.95, venue.overview.distance * 2.8]}
-      />
 
-      <ambientLight intensity={0.85} color="#97a3d6" />
-      <directionalLight position={[80, 180, 140]} intensity={1.15} color="#dfe5ff" />
+      {/* Đèn nền sáng hơn bản đầu một chút: khu tối màu (tím, xanh đậm) trên nền đêm trước đây gần
+          như lẫn vào nhau. Đèn chiếu chéo thứ hai làm mặt dốc khán đài có khối. */}
+      <ambientLight intensity={1} color="#a3aee0" />
+      <directionalLight position={[80, 180, 140]} intensity={1.25} color="#dfe5ff" />
+      <directionalLight position={[-120, 90, -60]} intensity={0.35} color="#8fb4ff" />
 
       <Ground venue={venue} />
       <Zones
@@ -151,7 +158,13 @@ export default function Venue3DScene({
       <Stage venue={venue} />
       <Towers venue={venue} />
       <Crowd venue={venue} />
-      <CameraRig venue={venue} selectedZoneId={selectedZoneId} resetSignal={resetSignal} />
+      <ZoneLabels venue={venue} hidden={selectedZoneId !== null} selectedZoneId={selectedZoneId} />
+      <CameraRig
+        venue={venue}
+        selectedZoneId={selectedZoneId}
+        resetSignal={resetSignal}
+        command={command}
+      />
     </Canvas>
   );
 }
@@ -540,25 +553,34 @@ function Crowd({ venue }: { venue: VenueEvent3D }) {
 /**
  * Điều khiển camera, hai chế độ.
  *
- * Toàn cảnh (chưa chọn khu): camera bay quanh tâm sân, kéo để xoay, cuộn để lại gần.
- * Tại chỗ (đã chọn khu): camera ĐỨNG YÊN ở vị trí ghế, kéo chỉ để quay đầu, cuộn để phóng to như
- * ống nhòm. Không cho đi lại trong chế độ này là cố ý — câu hỏi khung nhìn này trả lời là "từ ghế
- * này thấy gì", và một camera trôi khỏi ghế thì trả lời một câu hỏi khác.
+ * Toàn cảnh (chưa chọn khu): camera bay quanh tâm sân, kéo để xoay, Ctrl/⌘ + cuộn hoặc chụm hai
+ * ngón để lại gần. Khoảng cách mặc định là khoảng VỪA KHUNG (`fitOverviewDistance`) — tính lại khi
+ * khung đổi cỡ, nên điện thoại dọc, máy tính và toàn màn hình đều thấy trọn khán phòng.
  *
- * Mọi chuyển động đi qua cùng một phép nội suy mũ, nên đổi khu, đổi chế độ hay kéo chuột đều
- * mượt như nhau và không phụ thuộc tốc độ khung hình.
+ * Tại chỗ (đã chọn khu): camera ĐỨNG YÊN ở vị trí đại diện của khu, kéo chỉ để quay đầu, phóng như
+ * ống nhòm. Không cho đi lại là cố ý — câu hỏi khung nhìn này trả lời là "từ khu này thấy gì".
+ *
+ * Mọi chuyển động đi qua cùng một phép nội suy mũ, nên đổi khu, đổi chế độ hay kéo chuột đều mượt
+ * như nhau và không phụ thuộc tốc độ khung hình.
  */
 function CameraRig({
   venue,
   selectedZoneId,
   resetSignal,
-}: Pick<Venue3DSceneProps, 'venue' | 'selectedZoneId' | 'resetSignal'>) {
+  command,
+}: Pick<Venue3DSceneProps, 'venue' | 'selectedZoneId' | 'resetSignal' | 'command'>) {
   const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const size = useThree((state) => state.size);
+  const aspect = size.width / Math.max(1, size.height);
 
   const pose = useMemo(() => {
     const zone = venue.zones.find((candidate) => candidate.id === selectedZoneId);
     return zone ? zoneViewpoint(venue, zone) : null;
   }, [venue, selectedZoneId]);
+
+  /** Khoảng cách vừa khung ở góc nhìn mặc định, cho đúng tỷ lệ khung hiện tại. */
+  const home = useMemo(() => fitOverviewDistance(venue, aspect, OVERVIEW_FOV), [venue, aspect]);
 
   const control = useRef({
     yaw: 0,
@@ -566,13 +588,29 @@ function CameraRig({
     fov: SEAT_FOV,
     azimuth: 0,
     polar: toRad(venue.overview.polarDeg),
-    distance: venue.overview.distance,
+    distance: home,
+    home,
     started: false,
   });
   const scratch = useMemo(
     () => ({ goal: new THREE.Vector3(), goalLook: new THREE.Vector3(), look: new THREE.Vector3() }),
     [],
   );
+
+  // Khung đổi cỡ: giữ nguyên mức phóng TƯƠNG ĐỐI khách đang dùng, chỉ đổi mốc vừa khung.
+  useEffect(() => {
+    const state = control.current;
+    state.distance = (state.distance / state.home) * home;
+    state.home = home;
+  }, [home]);
+
+  // Sương theo cỡ khán phòng: cùng một cảnh phải đúng cho cả sân vận động lẫn phòng trà.
+  useEffect(() => {
+    scene.fog = new THREE.Fog(SKY, home * 0.95, home * 2.8);
+    return () => {
+      scene.fog = null;
+    };
+  }, [scene, home]);
 
   useEffect(() => {
     const state = control.current;
@@ -581,34 +619,69 @@ function CameraRig({
     state.fov = SEAT_FOV;
     state.azimuth = 0;
     state.polar = toRad(venue.overview.polarDeg);
-    state.distance = venue.overview.distance;
+    state.distance = state.home;
   }, [venue, pose, resetSignal]);
+
+  useEffect(() => {
+    if (!command) return;
+    const state = control.current;
+    if (command.kind === 'fit') {
+      if (pose) return;
+      state.distance = fitOverviewDistance(venue, aspect, OVERVIEW_FOV, {
+        azimuth: state.azimuth,
+        polar: state.polar,
+      });
+      return;
+    }
+    const factor = command.kind === 'in' ? 1 / 1.25 : 1.25;
+    if (pose) state.fov = clamp(state.fov * factor, 24, 75);
+    else state.distance = clamp(state.distance * factor, state.home * 0.35, state.home * 1.6);
+    // `aspect` cố ý không nằm trong deps: chỉ chạy khi có lệnh mới.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [command]);
 
   useEffect(() => {
     const element = gl.domElement;
     const seated = pose !== null;
-    let dragging = false;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinchFrom = 0;
     let lastX = 0;
     let lastY = 0;
+    const spread = () => {
+      const [a, b] = [...pointers.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
 
     const onDown = (event: PointerEvent) => {
-      dragging = true;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       lastX = event.clientX;
       lastY = event.clientY;
+      if (pointers.size === 2) pinchFrom = spread();
       element.setPointerCapture(event.pointerId);
       element.style.cursor = 'grabbing';
     };
     const onMove = (event: PointerEvent) => {
-      if (!dragging) return;
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const state = control.current;
+      if (pointers.size >= 2) {
+        // Chụm hai ngón: phóng to/thu nhỏ theo tỷ lệ khoảng cách hai ngón.
+        const now = spread();
+        if (pinchFrom > 0 && now > 0) {
+          const ratio = pinchFrom / now;
+          if (seated) state.fov = clamp(state.fov * ratio, 24, 75);
+          else state.distance = clamp(state.distance * ratio, state.home * 0.35, state.home * 1.6);
+        }
+        pinchFrom = now;
+        return;
+      }
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
-      const state = control.current;
       if (seated) {
         // Kéo theo kiểu "nắm lấy khung cảnh": một điểm ảnh ứng với đúng phần góc nó chiếm trên
-        // màn hình, nên phóng to rồi thì cùng một cú kéo xoay ít đi — vật dưới ngón tay đi theo
-        // ngón tay.
+        // màn hình, nên phóng to rồi thì cùng một cú kéo xoay ít đi.
         const perPixel = toRad(state.fov) / Math.max(1, element.clientHeight);
         state.yaw = clamp(state.yaw + dx * perPixel, -MAX_YAW, MAX_YAW);
         state.pitch = clamp(state.pitch + dy * perPixel, -MAX_PITCH, MAX_PITCH);
@@ -619,31 +692,36 @@ function CameraRig({
       }
     };
     const onUp = (event: PointerEvent) => {
-      dragging = false;
+      pointers.delete(event.pointerId);
+      if (pointers.size < 2) pinchFrom = 0;
+      const rest = [...pointers.values()][0];
+      if (rest) {
+        lastX = rest.x;
+        lastY = rest.y;
+      }
       if (element.hasPointerCapture(event.pointerId))
         element.releasePointerCapture(event.pointerId);
-      element.style.cursor = 'grab';
+      if (pointers.size === 0) element.style.cursor = 'grab';
     };
     const onWheel = (event: WheelEvent) => {
       // Lăn chuột thường là để cuộn trang. Chỉ phóng khi giữ Ctrl/⌘ hoặc chụm hai ngón trên
-      // trackpad (trình duyệt gửi kèm ctrlKey) — như sơ đồ 2D. Trước đây khung này nuốt mọi cú lăn:
-      // khách cuộn ngang qua là kẹt, và mô hình phóng to thu nhỏ ngoài ý muốn.
+      // trackpad (trình duyệt gửi kèm ctrlKey) — như sơ đồ 2D.
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const state = control.current;
       if (seated) state.fov = clamp(state.fov + event.deltaY * 0.03, 24, 75);
       else {
-        const home = venue.overview.distance;
         state.distance = clamp(
           state.distance * Math.exp(event.deltaY * 0.001),
-          home * 0.4,
-          home * 1.4,
+          state.home * 0.35,
+          state.home * 1.6,
         );
       }
     };
 
     element.style.cursor = 'grab';
-    element.style.touchAction = 'none';
+    // Cuộn trang dọc qua khung vẫn được; kéo ngang để xoay và chụm để phóng là của khung.
+    element.style.touchAction = 'pan-y';
     element.addEventListener('pointerdown', onDown);
     element.addEventListener('pointermove', onMove);
     element.addEventListener('pointerup', onUp);
@@ -665,7 +743,7 @@ function CameraRig({
     const [tx, ty, tz] = venue.overview.target;
 
     // Khung hình đầu tiên luôn đặt camera ở góc toàn cảnh, kể cả khi đã có khu được chọn sẵn: từ
-    // đó nó bay vào ghế, và người xem thấy ghế mình nằm ở đâu trong sân trước khi ngồi vào.
+    // đó nó bay vào khu, và người xem thấy khu mình nằm ở đâu trong sân trước khi ngồi vào.
     const seated = pose !== null && state.started;
     let fov = OVERVIEW_FOV;
 
@@ -693,6 +771,14 @@ function CameraRig({
       goalLook.set(tx, ty, tz);
     }
 
+    // Mặt phẳng xa theo cỡ khán phòng: khán phòng lớn trên khung hẹp cần lùi camera xa hơn 1.500 m
+    // mặc định thì vẫn không được cắt mất đầu bên kia.
+    const far = Math.max(1500, state.home * 4);
+    if (camera.far !== far) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+
     // Trần 0,25 giây cho `delta`: đủ để tab vừa được mở lại không giật một phát tới đích, mà máy
     // yếu chỉ vẽ được vài khung mỗi giây vẫn bay tới nơi trong thời gian thật chứ không quay chậm.
     const ease = state.started ? 1 - Math.exp(-Math.min(delta, 0.25) * 2.6) : 1;
@@ -707,4 +793,170 @@ function CameraRig({
   });
 
   return null;
+}
+
+/**
+ * Tên khu nổi trên mô hình ở góc toàn cảnh, để khách nhận ra "khu A ở đâu" mà không phải rê chuột
+ * từng khối. Mỗi nhãn là một sprite chữ (texture vẽ bằng canvas 2D), luôn quay mặt về camera và
+ * không bị đám đông che (`depthTest: false`). Ẩn khi đang ngồi thử — lúc đó nhãn trôi lơ lửng giữa
+ * tầm nhìn chỉ che sân khấu.
+ */
+function ZoneLabels({
+  venue,
+  hidden,
+  selectedZoneId,
+}: {
+  venue: VenueEvent3D;
+  hidden: boolean;
+  selectedZoneId: string | null;
+}) {
+  const labels = useMemo(() => {
+    const extent = Math.max(venue.bowl.halfWidth, venue.bowl.halfLength);
+    // Cỡ chữ theo cỡ khán phòng, để ở góc toàn cảnh nhãn cao chừng 12–14 px dù sân lớn hay nhỏ.
+    const worldHeight = clamp(extent * 0.07, 1.2, 9);
+    // Nhìn nghiêng ~50° thì khoảng cách theo chiều sâu co lại còn ~0,64 trên màn hình, trong khi
+    // sprite luôn cao đúng `worldHeight` — nên trên mặt sàn một nhãn phải "chiếm" sâu hơn hẳn chiều
+    // cao chữ (cộng khoảng thở) thì trên màn hình hai nhãn mới không dính nhau.
+    const depth = worldHeight * 2.4;
+    const taken: Array<{ x0: number; x1: number; z0: number; z1: number }> = [];
+    const free = (x: number, z: number, width: number) =>
+      taken.every(
+        (box) =>
+          x + width / 2 < box.x0 ||
+          x - width / 2 > box.x1 ||
+          z + depth / 2 < box.z0 ||
+          z - depth / 2 > box.z1,
+      );
+
+    return venue.zones.flatMap((zone) => {
+      if (zone.categoryId === null) return [];
+      const name = zone.name.length > 22 ? `${zone.name.slice(0, 21)}…` : zone.name;
+      const { texture, aspect } = labelTexture(name);
+      const width = worldHeight * aspect;
+
+      let position: [number, number, number] | null = null;
+      if (zone.shape === 'floor') {
+        // Ứng viên: tâm hình học trước, rồi lưới điểm NẰM TRONG đa giác, gần tâm trước. Tâm của
+        // một dải cung nằm ngoài dải và các dải lồng nhau có tâm gần trùng nhau — lấy thẳng tâm là
+        // mọi nhãn chồng thành một cột (lỗi của bản đầu).
+        const [cx, cz] = polygonCentroid(zone.polygon);
+        const xs = zone.polygon.map(([x]) => x);
+        const zs = zone.polygon.map(([, z]) => z);
+        const [minX, maxX, minZ, maxZ] = [
+          Math.min(...xs),
+          Math.max(...xs),
+          Math.min(...zs),
+          Math.max(...zs),
+        ];
+        const candidates: Array<[number, number]> = [[cx, cz]];
+        const steps = 12;
+        for (let i = 0; i <= steps; i += 1)
+          for (let j = 0; j <= steps; j += 1)
+            candidates.push([
+              minX + ((maxX - minX) * i) / steps,
+              minZ + ((maxZ - minZ) * j) / steps,
+            ]);
+        candidates.sort(
+          (a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz),
+        );
+        const spot = candidates.find(
+          ([x, z]) => pointInPolygon(x, z, zone.polygon) && free(x, z, width),
+        );
+        if (spot) position = [spot[0], floorY(zone, spot[0], spot[1]) + 2.2, spot[1]];
+      } else {
+        const [x, y, z] = standSurface(venue, zone, (zone.fromDeg + zone.toDeg) / 2, 0.5);
+        if (free(x, z, width)) position = [x, y + 2.2, z];
+      }
+      // Không còn chỗ cho nhãn mà không đè nhãn khác: bỏ qua. Tên khu vẫn hiện khi rê chuột / chạm
+      // và ở bảng giá — một nhãn đè lên nhãn khác thì không ai đọc được cả hai.
+      if (!position) {
+        texture.dispose();
+        return [];
+      }
+      taken.push({
+        x0: position[0] - width / 2,
+        x1: position[0] + width / 2,
+        z0: position[2] - depth / 2,
+        z1: position[2] + depth / 2,
+      });
+      return [{ id: zone.id, position, texture, scale: [width, worldHeight] as const }];
+    });
+  }, [venue]);
+  useEffect(() => () => labels.forEach((label) => label.texture.dispose()), [labels]);
+
+  // Cỡ chữ THỰC trên màn hình ở góc toàn cảnh. Khung nhỏ (điện thoại) thì cả khán phòng co lại và
+  // nhãn chỉ còn vài điểm ảnh — chữ không đọc được thì không vẽ: tên khu vẫn có ở thẻ góc trên khi
+  // chạm vào khu, và ở bảng giá.
+  const size = useThree((state) => state.size);
+  const readable = useMemo(() => {
+    const first = labels[0];
+    if (!first) return false;
+    const distance = fitOverviewDistance(
+      venue,
+      size.width / Math.max(1, size.height),
+      OVERVIEW_FOV,
+    );
+    const visibleHeight = 2 * distance * Math.tan(toRad(OVERVIEW_FOV) / 2);
+    return (first.scale[1] / visibleHeight) * size.height >= 10;
+  }, [labels, venue, size]);
+
+  if (hidden || !readable) return null;
+  return (
+    <>
+      {labels.map((label) => (
+        <sprite
+          key={label.id}
+          position={label.position}
+          scale={[label.scale[0], label.scale[1], 1]}
+          renderOrder={10}
+        >
+          <spriteMaterial
+            map={label.texture}
+            transparent
+            depthTest={false}
+            depthWrite={false}
+            fog={false}
+            opacity={selectedZoneId === null || selectedZoneId === label.id ? 1 : 0.55}
+          />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
+/** Chữ trắng trên viên thuốc tối mờ — đọc được trên mọi màu khu. */
+function labelTexture(text: string): { texture: THREE.CanvasTexture; aspect: number } {
+  const fontPx = 40;
+  const padX = 22;
+  const height = 64;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const font = `600 ${fontPx}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  let width = 200;
+  if (context) {
+    context.font = font;
+    width = Math.ceil(context.measureText(text).width) + padX * 2;
+  }
+  canvas.width = width;
+  canvas.height = height;
+  if (context) {
+    context.font = font;
+    context.fillStyle = 'rgba(8, 10, 22, 0.72)';
+    const r = height / 2;
+    context.beginPath();
+    context.moveTo(r, 0);
+    context.arcTo(width, 0, width, height, r);
+    context.arcTo(width, height, 0, height, r);
+    context.arcTo(0, height, 0, 0, r);
+    context.arcTo(0, 0, width, 0, r);
+    context.fill();
+    context.fillStyle = '#f4f6ff';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, width / 2, height / 2 + 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return { texture, aspect: width / height };
 }

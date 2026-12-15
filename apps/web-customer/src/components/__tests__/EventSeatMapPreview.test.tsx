@@ -1,5 +1,5 @@
 import type { FloorPlan, FloorPlanZone, PublicSession } from '@nexaticket/ts-sdk';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventSeatMapPreview } from '../EventSeatMapPreview';
@@ -102,10 +102,10 @@ function renderPreview(options: { floorPlan?: FloorPlan | null; seatMapImageUrl?
 }
 
 describe('EventSeatMapPreview', () => {
-  it('mặc định là sơ đồ tĩnh — khung 3D chỉ dựng khi khách bấm sang', async () => {
+  it('mặc định là sơ đồ 2D — khung 3D chỉ dựng khi khách bấm sang', async () => {
     renderPreview();
 
-    expect(await screen.findByRole('button', { name: 'Sơ đồ tĩnh' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Sơ đồ 2D' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -165,12 +165,12 @@ describe('EventSeatMapPreview', () => {
     expect(screen.getByTestId('viewer-3d')).toHaveTextContent('toan-canh');
   });
 
-  it('quay lại sơ đồ tĩnh thì gỡ khung 3D', async () => {
+  it('quay lại sơ đồ 2D thì gỡ khung 3D', async () => {
     const user = userEvent.setup();
     renderPreview();
 
     await user.click(await screen.findByRole('button', { name: 'Góc nhìn 3D' }));
-    await user.click(screen.getByRole('button', { name: 'Sơ đồ tĩnh' }));
+    await user.click(screen.getByRole('button', { name: 'Sơ đồ 2D' }));
 
     expect(screen.queryByTestId('viewer-3d')).not.toBeInTheDocument();
   });
@@ -245,7 +245,9 @@ describe('EventSeatMapPreview', () => {
     const { container } = renderPreview();
 
     await screen.findByRole('group', { name: /Sơ đồ khán phòng/ });
-    const swatches = [...container.querySelectorAll<HTMLElement>('ul[aria-label="Hạng vé"] [class*="swatch"]')];
+    const swatches = [
+      ...container.querySelectorAll<HTMLElement>('ul[aria-label="Hạng vé"] [class*="swatch"]'),
+    ];
     expect(swatches).toHaveLength(2);
     // Màu của khu GA ở bảng giá = màu tô khu GA trên sơ đồ SVG.
     const gaRow = screen.getByRole('button', { name: /Khu GA/ });
@@ -267,7 +269,13 @@ describe('EventSeatMapPreview', () => {
     const user = userEvent.setup();
     renderPreview({ seatMapImageUrl: 'https://anh.test/so-do.png' });
 
-    await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' });
+    const img = await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' });
+    // jsdom không tải ảnh thật: giả lập ảnh 1600×1000 vừa tải xong. Trước khi ảnh tải, nút phóng
+    // to bị khoá (không có gì để phóng).
+    expect(screen.getByRole('button', { name: 'Phóng to sơ đồ' })).toBeDisabled();
+    Object.defineProperty(img, 'naturalWidth', { value: 1600 });
+    Object.defineProperty(img, 'naturalHeight', { value: 1000 });
+    fireEvent.load(img);
     const zoomOut = screen.getByRole('button', { name: 'Thu nhỏ sơ đồ' });
     expect(zoomOut).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Phóng to sơ đồ' }));
@@ -287,8 +295,22 @@ describe('EventSeatMapPreview', () => {
           {
             ...SESSIONS[0]!,
             tiers: [
-              { id: 'd', name: 'DIAMOND', priceVnd: 6_000_000, zoneCode: 'GA', zoneName: 'Diamond', capacity: 10 },
-              { id: 'h', name: '3.5 Triệu', priceVnd: 3_500_000, zoneCode: 'CAT1', zoneName: 'Hạng 3.5 Triệu', capacity: 10 },
+              {
+                id: 'd',
+                name: 'DIAMOND',
+                priceVnd: 6_000_000,
+                zoneCode: 'GA',
+                zoneName: 'Diamond',
+                capacity: 10,
+              },
+              {
+                id: 'h',
+                name: '3.5 Triệu',
+                priceVnd: 3_500_000,
+                zoneCode: 'CAT1',
+                zoneName: 'Hạng 3.5 Triệu',
+                capacity: 10,
+              },
             ],
           },
         ]}
@@ -298,7 +320,9 @@ describe('EventSeatMapPreview', () => {
 
     const diamond = await screen.findByRole('button', { name: /Diamond/ });
     expect(diamond).not.toHaveTextContent(/Hạng DIAMOND/i);
-    expect(screen.getByRole('button', { name: /3\.5 Triệu/ }).textContent?.match(/3\.5 Triệu/g)).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: /3\.5 Triệu/ }).textContent?.match(/3\.5 Triệu/g),
+    ).toHaveLength(1);
   });
 
   it('không lặp tên hạng vé khi tên khu đã chứa nó ("Tầng 2 · Hạng 1 Triệu")', async () => {
@@ -309,7 +333,14 @@ describe('EventSeatMapPreview', () => {
           {
             ...SESSIONS[0]!,
             tiers: [
-              { id: 'm', name: 'Hạng 1 Triệu', priceVnd: 1_000_000, zoneCode: 'GA', zoneName: 'Tầng 2 · Hạng 1 Triệu', capacity: 10 },
+              {
+                id: 'm',
+                name: 'Hạng 1 Triệu',
+                priceVnd: 1_000_000,
+                zoneCode: 'GA',
+                zoneName: 'Tầng 2 · Hạng 1 Triệu',
+                capacity: 10,
+              },
             ],
           },
         ]}
@@ -327,6 +358,110 @@ describe('EventSeatMapPreview', () => {
     expect(await screen.findByRole('link', { name: 'Đặt vé ngay' })).toHaveAttribute(
       'href',
       '/booking/s1?event=su-kien-thu',
+    );
+  });
+  it('mặt bằng do backend tự xếp thành một cột: không vẽ 2D, không mời 3D, nói rõ chưa có sơ đồ', async () => {
+    const auto = (await import('./fixtures/floor-plan-auto-seated.json'))
+      .default as unknown as FloorPlan;
+    const sessions: PublicSession[] = [
+      {
+        ...SESSIONS[0]!,
+        tiers: auto.zones.slice(0, 3).map((z, i) => ({
+          id: `t${i}`,
+          name: z.name,
+          priceVnd: 1_000_000 * (i + 1),
+          zoneCode: z.zoneCode,
+          zoneName: z.name,
+          capacity: 100,
+        })),
+      },
+    ];
+    renderWithApi(
+      <EventSeatMapPreview eventSlug="su-kien-thu" sessions={sessions} />,
+      withFloorPlan(auto),
+    );
+
+    expect(await screen.findByText(/chưa có sơ đồ vị trí các khu/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Sơ đồ khán phòng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Góc nhìn 3D' })).not.toBeInTheDocument();
+  });
+
+  it('ảnh sơ đồ + mặt bằng tự xếp: chỉ có ảnh, không có nút chuyển sang 3D giả định', async () => {
+    const auto = (await import('./fixtures/floor-plan-auto-seated.json'))
+      .default as unknown as FloorPlan;
+    const { calls } = renderWithApi(
+      <EventSeatMapPreview
+        eventSlug="su-kien-thu"
+        sessions={SESSIONS}
+        seatMapImageUrl="https://anh.test/a.png"
+      />,
+      withFloorPlan(auto),
+    );
+    await vi.waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(screen.getByRole('img', { name: 'Sơ đồ khu vực ghế' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Cách xem sơ đồ' })).not.toBeInTheDocument();
+  });
+
+  it('đang xem ảnh vẫn chọn được khu ở bảng giá, và nút mua đi theo khu đó', async () => {
+    const user = userEvent.setup();
+    renderPreview({ floorPlan: null, seatMapImageUrl: 'https://anh.test/so-do.png' });
+
+    await user.click(await screen.findByRole('button', { name: /Khu CAT1/ }));
+    expect(screen.getByRole('link', { name: 'Chọn vé Khu CAT1' })).toHaveAttribute(
+      'href',
+      '/booking/s1?event=su-kien-thu&zone=CAT1',
+    );
+  });
+
+  it('khu đang chọn giữ nguyên khi chuyển 2D ⇄ 3D', async () => {
+    const user = userEvent.setup();
+    renderPreview();
+
+    await user.click(await screen.findByRole('button', { name: /Khu CAT1/ }));
+    await user.click(screen.getByRole('button', { name: 'Góc nhìn 3D' }));
+    expect(screen.getByTestId('viewer-3d')).toHaveTextContent('CAT1');
+    await user.click(screen.getByRole('button', { name: 'Sơ đồ 2D' }));
+    expect(screen.getByRole('button', { name: /Khu CAT1/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('bảng dài: có ô tìm khu (không phân biệt dấu), thu gọn còn 8 dòng cho tới khi mở ra', async () => {
+    const user = userEvent.setup();
+    const tiers = Array.from({ length: 14 }, (_, i) => ({
+      id: `t${i}`,
+      name: i < 7 ? `HỢP TÂM - A${i}` : `BẢN THỂ - B${i}`,
+      priceVnd: 500_000 + i,
+      zoneCode: `Z${i}`,
+      zoneName: i < 7 ? `HỢP TÂM - A${i}` : `BẢN THỂ - B${i}`,
+      capacity: 100,
+    }));
+    renderWithApi(
+      <EventSeatMapPreview eventSlug="su-kien-thu" sessions={[{ ...SESSIONS[0]!, tiers }]} />,
+      withFloorPlan(null),
+    );
+
+    const list = await screen.findByRole('list', { name: 'Hạng vé' });
+    expect(list).toHaveAttribute('data-collapsed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Xem tất cả 14 khu' }));
+    expect(list).not.toHaveAttribute('data-collapsed');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm khu hoặc hạng vé' }), 'hop tam');
+    expect(screen.getAllByRole('button', { name: /HỢP TÂM/ })).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: /BẢN THỂ/ })).not.toBeInTheDocument();
+  });
+
+  it('ảnh sơ đồ không tải được: báo lỗi trong khung và cho thử lại', async () => {
+    const user = userEvent.setup();
+    renderPreview({ floorPlan: null, seatMapImageUrl: 'https://anh.test/hong.png' });
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Không tải được ảnh sơ đồ');
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(screen.getByRole('img', { name: 'Sơ đồ khu vực ghế' })).toHaveAttribute(
+      'src',
+      'https://anh.test/hong.png?r=1',
     );
   });
 });
