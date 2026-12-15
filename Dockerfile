@@ -49,6 +49,10 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
 ENV NEXT_PUBLIC_ADMIN_URL=$NEXT_PUBLIC_ADMIN_URL
 
+# Địa chỉ WebSocket công khai cho trình duyệt, được nhúng vào bundle lúc build.
+ARG NEXT_PUBLIC_REALTIME_URL
+ENV NEXT_PUBLIC_REALTIME_URL=$NEXT_PUBLIC_REALTIME_URL
+
 # `AUTH_SECRET` giả CHỈ để build đi qua được.
 #
 # `createNexaAuth` cố ý dựng config theo từng request chứ không lúc import, nên build không cần
