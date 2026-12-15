@@ -31,7 +31,7 @@ test.describe('trang chủ', () => {
   test('hiện sự kiện từ API, mỗi thẻ dẫn tới trang chi tiết', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Sự kiện nổi bật' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mới mở bán' })).toBeVisible();
     // Thẻ sự kiện (có <h3>), không phải nút "Mua vé ngay" của hero trỏ cùng địa chỉ.
     const card = page.locator(`main a[href="/events/${FIXTURE.concert.slug}"]:has(h3)`).first();
     await expect(card).toContainText(FIXTURE.concert.title);
@@ -57,7 +57,8 @@ test.describe('duyệt /events', () => {
     page,
   }) => {
     await page.goto('/events');
-    const search = page.getByRole('searchbox', { name: 'Tìm sự kiện' }).first();
+    // Ô tìm kiếm có gợi ý nên mang role="combobox" (SearchBox.tsx).
+    const search = page.getByRole('combobox', { name: 'Tìm sự kiện' }).first();
     await search.fill('kịch hài');
     await search.press('Enter');
 
@@ -141,7 +142,10 @@ test.describe('chi tiết sự kiện', () => {
     await expect(tickets.getByText(/450\.000\s₫/).first()).toBeVisible();
 
     const choose = tickets.getByRole('link', { name: 'Chọn chỗ' }).first();
-    await expect(choose).toHaveAttribute('href', `/booking/${FIXTURE.concert.firstSessionId}`);
+    await expect(choose).toHaveAttribute(
+      'href',
+      `/booking/${FIXTURE.concert.firstSessionId}?event=${FIXTURE.concert.slug}`,
+    );
   });
 
   test('suất chưa mở bán: nút "Chọn chỗ" bị khoá và nói rõ ngày mở bán', async ({ page }) => {

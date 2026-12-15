@@ -35,9 +35,17 @@ test.describe('route cần đăng nhập', () => {
     }
   });
 
-  test('tiền tố gần giống trang công khai (/eventsx) vẫn bị chặn', async ({ page }) => {
-    await page.goto('/eventsx');
+  test('tiền tố gần giống trang công khai (/me/savedx) vẫn bị chặn', async ({ page }) => {
+    // /me/saved công khai, nhưng khớp theo đoạn đường dẫn chứ không theo tiền tố chuỗi.
+    await page.goto('/me/savedx');
     await page.waitForURL((url) => url.pathname === '/login');
+  });
+
+  test('đường dẫn gõ sai ngoài khu riêng tư ra 404, không bị đá sang /login', async ({ page }) => {
+    // Middleware chỉ chạy trên /account, /booking, /me, /orders (xem src/middleware.ts).
+    const response = await page.goto('/eventsx');
+    expect(response?.status()).toBe(404);
+    expect(new URL(page.url()).pathname).toBe('/eventsx');
   });
 });
 
