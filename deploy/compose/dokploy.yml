@@ -1,0 +1,146 @@
+# Compose dành RIÊNG cho Dokploy (build cục bộ, ingress Traefik qua Cloudflare Tunnel).
+#
+# Nối với stack backend (repo Concert-Ticket-Platform, deploy/compose/dokploy.yml) qua network
+# `dokploy-network` — network này do CHÍNH DOKPLOY tạo lúc cài đặt, KHÔNG phải network của riêng
+# file này, nên khai `external: true`. Bốn app gọi api-gateway bằng tên service nội bộ
+# (`http://nexa-backend-api:8080`) qua network đó, không qua domain công khai.
+#
+# `NEXT_PUBLIC_*` được NHÚNG lúc build (xem Dockerfile gốc repo), nên BẮT BUỘC đặt qua `build.args`,
+# không phải `environment` — đặt ở `environment` sẽ không có tác dụng gì với bundle đã build.
+#
+# TLS do Cloudflare Tunnel lo ở biên; Traefik chỉ nhận HTTP trên entrypoint `web` (cổng 80) và route
+# theo Host() — không có `tls.certResolver` (xem ghi chú tương ứng ở backend dokploy.yml).
+#
+# Biến môi trường: khai ở Dokploy > Project > Environment, cùng bộ khoá AUTH_SECRET_WEB_*,
+# KC_SECRET_WEB_*, REDIS_PASSWORD... như deploy/compose/prod.env.example của repo backend.
+name: nexaticket-frontend-dokploy
+
+x-app-base: &app-base
+  restart: unless-stopped
+  mem_limit: ${APP_MEMORY:-512m}
+  networks: [default, dokploy-network]
+  depends_on:
+    session-redis: {condition: service_healthy}
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+services:
+  web-customer:
+    <<: *app-base
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        APP: web-customer
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:?can PUBLIC_API_BASE_URL, vi du https://nexa-api.dainn.online}
+        NEXT_PUBLIC_ADMIN_URL: ${WEB_ADMIN_URL:?can WEB_ADMIN_URL}
+        # NHÚNG lúc build — đặt ở environment KHÔNG có tác dụng, bundle đã build xong từ trước.
+        NEXT_PUBLIC_REALTIME_URL: ${NEXT_PUBLIC_REALTIME_URL:?can NEXT_PUBLIC_REALTIME_URL, vi du wss://nexa-ws.dainn.online}
+    environment:
+      AUTH_URL: ${WEB_CUSTOMER_URL:?can WEB_CUSTOMER_URL, vi du https://nexa.dainn.online}
+      AUTH_SECRET: ${AUTH_SECRET_WEB_CUSTOMER:?moi app mot secret rieng}
+      KEYCLOAK_ISSUER: ${OIDC_ISSUER:?can OIDC_ISSUER}
+      KEYCLOAK_CLIENT_ID: web-customer
+      KEYCLOAK_CLIENT_SECRET: ${KC_SECRET_WEB_CUSTOMER:?can secret client web-customer}
+      # Server (SSR) gọi thẳng qua mạng nội bộ Dokploy, không vòng ra domain công khai.
+      API_BASE_URL: http://nexa-backend-api:8080
+      REDIS_URL: redis://:${REDIS_PASSWORD:?can REDIS_PASSWORD}@session-redis:6379
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.nexa-customer.rule: Host(`nexa.dainn.online`)
+      traefik.http.routers.nexa-customer.entrypoints: web
+      traefik.http.services.nexa-customer.loadbalancer.server.port: "3000"
+
+  web-admin:
+    <<: *app-base
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        APP: web-admin
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:?can PUBLIC_API_BASE_URL}
+    environment:
+      AUTH_URL: ${WEB_ADMIN_URL:?can WEB_ADMIN_URL, vi du https://nexaadmin.dainn.online}
+      AUTH_SECRET: ${AUTH_SECRET_WEB_ADMIN:?moi app mot secret rieng}
+      KEYCLOAK_ISSUER: ${OIDC_ISSUER:?}
+      KEYCLOAK_CLIENT_ID: web-admin
+      KEYCLOAK_CLIENT_SECRET: ${KC_SECRET_WEB_ADMIN:?can secret client web-admin}
+      API_BASE_URL: http://nexa-backend-api:8080
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@session-redis:6379
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.nexa-admin.rule: Host(`nexaadmin.dainn.online`)
+      traefik.http.routers.nexa-admin.entrypoints: web
+      traefik.http.services.nexa-admin.loadbalancer.server.port: "3000"
+
+  web-scanner:
+    <<: *app-base
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        APP: web-scanner
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:?can PUBLIC_API_BASE_URL}
+    environment:
+      AUTH_URL: ${WEB_SCANNER_URL:?can WEB_SCANNER_URL, vi du https://nexascanner.dainn.online}
+      AUTH_SECRET: ${AUTH_SECRET_WEB_SCANNER:?moi app mot secret rieng}
+      KEYCLOAK_ISSUER: ${OIDC_ISSUER:?}
+      KEYCLOAK_CLIENT_ID: web-scanner
+      KEYCLOAK_CLIENT_SECRET: ${KC_SECRET_WEB_SCANNER:?can secret client web-scanner}
+      API_BASE_URL: http://nexa-backend-api:8080
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@session-redis:6379
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.nexa-scanner.rule: Host(`nexascanner.dainn.online`)
+      traefik.http.routers.nexa-scanner.entrypoints: web
+      traefik.http.services.nexa-scanner.loadbalancer.server.port: "3000"
+
+  web-platform:
+    <<: *app-base
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        APP: web-platform
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:?can PUBLIC_API_BASE_URL}
+    environment:
+      AUTH_URL: ${WEB_PLATFORM_URL:?can WEB_PLATFORM_URL, vi du https://nexaflatform.dainn.online}
+      AUTH_SECRET: ${AUTH_SECRET_WEB_PLATFORM:?moi app mot secret rieng}
+      KEYCLOAK_ISSUER: ${OIDC_ISSUER:?}
+      KEYCLOAK_CLIENT_ID: web-platform
+      KEYCLOAK_CLIENT_SECRET: ${KC_SECRET_WEB_PLATFORM:?can secret client web-platform}
+      API_BASE_URL: http://nexa-backend-api:8080
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@session-redis:6379
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.nexa-platform.rule: Host(`nexaflatform.dainn.online`)
+      traefik.http.routers.nexa-platform.entrypoints: web
+      traefik.http.services.nexa-platform.loadbalancer.server.port: "3000"
+
+  # Redis riêng cho phiên đăng nhập của bốn app. Backend (repo Platform) cũng có Redis riêng cho
+  # rate-limit/cache của nó — KHÔNG dùng chung, tránh áp lực lạ lên phiên người dùng khi gateway có
+  # đợt tải đột biến.
+  session-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?can REDIS_PASSWORD}"]
+    volumes: [sessiondata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  sessiondata:
+
+# `dokploy-network` do Dokploy tự tạo — join vào, không tạo mới. Phải join CÙNG network với stack
+# backend để `http://nexa-backend-api:8080` phân giải được.
+networks:
+  dokploy-network:
+    external: true
