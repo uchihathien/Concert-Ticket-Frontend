@@ -1,4 +1,4 @@
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? (__DEV__ ? 'http://localhost:8080' : '');
 
 /**
  * Gốc địa chỉ mà điện thoại tới được kho ảnh (MinIO, cổng 9000 trên máy chạy backend).
