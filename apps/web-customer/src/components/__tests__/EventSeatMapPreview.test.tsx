@@ -271,10 +271,12 @@ describe('EventSeatMapPreview', () => {
     const zoomOut = screen.getByRole('button', { name: 'Thu nhỏ sơ đồ' });
     expect(zoomOut).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Phóng to sơ đồ' }));
-    expect(screen.getByRole('button', { name: /Mức phóng 140%/ })).toBeInTheDocument();
+    // Ô % chỉ để đọc (role=status), không còn là nút trùng với nút đặt lại.
+    expect(screen.getByRole('status', { name: /Mức phóng 140%/ })).toBeInTheDocument();
     expect(zoomOut).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Đặt lại góc nhìn sơ đồ' }));
-    expect(screen.getByRole('button', { name: /Mức phóng 100%/ })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /Mức phóng 100%/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đặt lại góc nhìn sơ đồ' })).toBeDisabled();
   });
 
   it('không lặp tên hạng vé khi nó chỉ là tên khu viết khác ("Diamond" / "DIAMOND")', async () => {

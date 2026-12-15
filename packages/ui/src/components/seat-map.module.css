@@ -15,7 +15,15 @@
 .canvas {
   display: block;
   width: 100%;
-  height: clamp(320px, 60vh, 640px);
+  /*
+   * Chiều cao theo tỷ lệ khán phòng (`aspect-ratio` đặt inline từ khung nội dung), có trần và sàn.
+   * Trước đây chiều cao cố định 60vh: khán phòng bè ngang trên điện thoại chỉ chiếm chưa nửa khung,
+   * phần còn lại là hai dải đen. Chạm trần thì `viewBox` (meet) thu cả sơ đồ lại cho vừa — không
+   * khu nào bị cắt, không cần `overflow: hidden` để che.
+   */
+  height: auto;
+  min-height: 220px;
+  max-height: min(70vh, 640px);
   /* pan-y: vuốt dọc trên điện thoại vẫn CUỘN TRANG — sơ đồ cao 60vh mà nuốt hết cử chỉ thì khách
      kẹt lại trong nó. Kéo ngang vẫn di chuyển sơ đồ; phóng bằng nút +/−. */
   touch-action: pan-y;
@@ -25,6 +33,19 @@
 
 .canvas:active {
   cursor: grabbing;
+}
+
+/*
+ * Vòng focus rõ ràng khi dùng bàn phím trong sơ đồ — vẽ bên trong để không bị khung bo góc cắt
+ * mất. Không dùng `:focus-visible`: Chrome bật nó cả khi bấm chuột vào `<svg tabIndex>`.
+ */
+.canvas:focus {
+  outline: none;
+}
+
+.canvas[data-keyboard='true']:focus {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: -2px;
 }
 
 /* --- sân khấu --- */
@@ -89,8 +110,26 @@
   stroke-width: 0.16;
 }
 
-.zoneTinted:hover {
+.zoneTinted:hover,
+.zoneTinted.zoneHovered {
   fill: color-mix(in srgb, var(--zone-color) 82%, var(--nt-surface));
+}
+
+.zoneHovered {
+  stroke: var(--nt-text);
+  stroke-width: 0.22;
+}
+
+/* Hết vé: nhạt màu + sọc chéo (vẽ bằng lớp phủ riêng) + chữ "Hết vé" trên nhãn. */
+.zoneSoldOut,
+.zoneTinted.zoneSoldOut {
+  fill: color-mix(in srgb, var(--zone-color, var(--nt-surface)) 22%, var(--nt-surface));
+  cursor: not-allowed;
+}
+
+.soldOutStripe {
+  stroke: rgb(255 255 255 / 0.18);
+  stroke-width: 0.18;
 }
 
 /* Chữ trên nền màu: viền tối mảnh quanh chữ để đọc được trên cả vàng nhạt lẫn xanh đậm. */
@@ -123,6 +162,7 @@
   fill: var(--nt-text);
   font-size: 2px;
   font-weight: 600;
+  line-height: 1.2;
   /* Trang khách đặt giãn chữ âm cho cả trang; ở cỡ chữ nhỏ trong khu, chữ dính vào nhau. */
   letter-spacing: normal;
   text-anchor: middle;
@@ -275,12 +315,93 @@
   white-space: nowrap;
 }
 
-/* Thanh khung xem: nổi ở góc trên phải sơ đồ. */
-.viewerToolbar {
+/*
+ * Tooltip khu: tên (kèm chấm màu hạng vé), giá, số chỗ còn. Đặt theo con trỏ, không bắt chuột để
+ * không chặn cú bấm vào khu bên dưới.
+ */
+.tooltip {
   position: absolute;
-  top: var(--nt-space-2);
-  right: var(--nt-space-2);
-  z-index: 1;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 140px;
+  max-width: 240px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nt-text);
+  background: var(--nt-elevated);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+  transform: translate(14px, 14px);
+}
+
+.tooltip[data-flip='true'] {
+  transform: translate(calc(-100% - 14px), 14px);
+}
+
+.tooltipTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.tooltipSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+
+.tooltipLine {
+  color: var(--nt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipLine:nth-child(2) {
+  color: var(--nt-text);
+  font-weight: 600;
+}
+
+.note {
+  color: var(--nt-text);
+}
+
+/* Dải thanh công cụ phía trên sơ đồ — tách khỏi hình, không đè lên khu nào. */
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--nt-space-2);
+  border-bottom: 1px solid var(--nt-border);
+  background: var(--nt-surface);
+}
+
+.viewerToolbar {
+  box-shadow: none;
+}
+
+/* Thanh dưới: gợi ý chọn khu một dòng, ghi chú + phím tắt một dòng; xuống hàng khi hẹp. */
+.controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.keyHint {
+  flex: 1 1 320px;
+}
+
+.hint {
+  flex: 1 1 200px;
+}
+
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
 }
 
 /* Toàn màn hình: sơ đồ chiếm hết chiều cao, thanh gợi ý vẫn ở đáy. */
@@ -296,4 +417,6 @@
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
+  max-height: none;
+  aspect-ratio: auto !important;
 }

@@ -9,8 +9,17 @@ import {
   type FloorPlanSeat,
   type FloorPlanZone,
 } from '@nexaticket/ts-sdk/floor-plan';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { cx } from '../cx';
+import { LINE_HEIGHT, placeZoneLabel, polygonCentroid, shortZoneName } from './zone-label';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { MapViewerToolbar } from './MapViewerToolbar';
 import styles from './seat-map.module.css';
@@ -46,7 +55,11 @@ export interface SeatMapCanvasProps {
   className?: string;
   /** Nhãn cho trình đọc màn hình; bản đồ là hình, nên nó phải tự mô tả được. */
   label?: string;
-  /** Dòng thứ hai dưới tên khu, ví dụ giá "từ 350.000đ". Thiếu thì khách phải dò sang bảng bên cạnh. */
+  /**
+   * Giá của khu, ví dụ "từ 350.000đ" — hiện trong tooltip khi rê chuột / đưa con trỏ bàn phím vào
+   * khu. KHÔNG in lên sơ đồ: trên sơ đồ chỉ có tên khu, giá đã có ở bảng giá bên cạnh. In cả hai
+   * nơi là đọc một con số hai lần, và dòng giá là thứ đầu tiên tràn ra ngoài một dải cung mỏng.
+   */
   zoneCaptions?: ReadonlyMap<string, string>;
   /**
    * Bấm (hoặc Enter) vào một khu là CHỌN khu đó, thay vì mở ra xem từng ghế. Trang sự kiện và
@@ -59,11 +72,23 @@ export interface SeatMapCanvasProps {
    */
   zoneColors?: ReadonlyMap<string, string>;
   /**
-   * Thanh điều khiển kiểu "khung xem": phóng to/thu nhỏ, mức phóng %, đặt lại và toàn màn hình, nổi
-   * ở góc trên phải. Mặc định tắt — trang chọn chỗ giữ nguyên bộ nút cũ.
+   * Thanh điều khiển kiểu "khung xem": phóng to/thu nhỏ, mức phóng %, vừa khung, đặt lại và toàn
+   * màn hình, nổi ở góc trên phải. Tắt thì còn bộ nút +/− cũ ở thanh dưới.
    */
   viewerControls?: boolean;
+  /**
+   * Ghi chú nhỏ ở thanh dưới, ví dụ "Sơ đồ minh hoạ". Dùng khi hình do hệ thống tự vẽ từ cấu hình
+   * khu chứ không phải bản vẽ thật của khán phòng.
+   */
+  note?: string;
 }
+
+/** Cỡ chữ nhãn khu trên màn hình, pixel. Dưới 11px là không đọc được trên điện thoại. */
+const LABEL_MIN_PX = 11;
+const LABEL_MAX_PX = 20;
+
+/** Kích thước giả định của khung trước khi đo được (lần vẽ đầu, môi trường không có ResizeObserver). */
+const DEFAULT_BOX = { width: 720, height: 480 };
 
 /** Bán kính ghế, đơn vị mặt bằng. 0,38 để hai ghế cạnh nhau còn một khe nhìn thấy được. */
 const SEAT_RADIUS = 0.38;
@@ -113,6 +138,7 @@ export function SeatMapCanvas({
   onSelectZone,
   zoneColors,
   viewerControls = false,
+  note,
 }: SeatMapCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen(wrapRef);
@@ -143,9 +169,44 @@ export function SeatMapCanvas({
    */
   const fullView = useMemo(() => contentRect(floorPlan), [floorPlan]);
 
-  /** Cỡ chữ nhãn khu theo kích thước khán phòng, để sân 200m và phòng trà 20m đều đọc được. */
-  const labelSize = useMemo(() => Math.max(1.2, fullView.width / 34), [fullView]);
   const current = view ?? fullView;
+
+  /**
+   * Kích thước thật của khung SVG trên màn hình. Cần để đổi cỡ chữ từ pixel sang đơn vị mặt bằng:
+   * cùng một khán phòng vẽ trên điện thoại 343px và màn hình 1200px phải in chữ cùng cỡ ĐỌC ĐƯỢC,
+   * không phải cùng một tỷ lệ so với khán phòng.
+   */
+  const [box, setBox] = useState(DEFAULT_BOX);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) setBox({ width, height });
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+
+  /** Pixel trên một đơn vị mặt bằng — `viewBox` dùng `meet`, nên chiều chật hơn quyết định. */
+  const scale = Math.min(box.width / current.width, box.height / current.height);
+  // Làm tròn để kéo sơ đồ (không đổi mức phóng) không bắt tính lại vị trí nhãn.
+  const unitsPerPx = Math.round((1 / scale) * 1e4) / 1e4;
+  const labelMin = LABEL_MIN_PX * unitsPerPx;
+  const labelMax = LABEL_MAX_PX * unitsPerPx;
+
+  /** Khu đang rê chuột vào, kèm vị trí con trỏ trong khung (pixel) để đặt tooltip. */
+  const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null);
+
+  /**
+   * Đang dùng bàn phím hay chuột. Vòng focus chỉ vẽ khi dùng bàn phím: Chrome coi `<svg tabIndex>`
+   * được bấm chuột là `:focus-visible`, nên dựa vào nó thì mỗi cú bấm chọn khu lại hiện một khung
+   * xanh quanh cả sơ đồ.
+   */
+  const [keyboard, setKeyboard] = useState(false);
+  /** Vừa có cú bấm chuột/chạm — focus đến từ nó chứ không từ phím Tab. */
+  const pointerFocusRef = useRef(false);
 
   const zonesByCode = useMemo(
     () => new Map(floorPlan.zones.map((zone) => [zone.zoneCode, zone])),
@@ -185,6 +246,9 @@ export function SeatMapCanvas({
     setCursor(null);
   }, []);
 
+  /** Vừa khung: thấy trọn khán phòng, nhưng giữ nguyên khu đang mở và con trỏ. */
+  const fit = useCallback(() => setView(null), []);
+
   /** Dịch khung để con trỏ nằm trong tầm nhìn. Giữ nguyên mức phóng — chỉ đổi tâm. */
   const revealAt = useCallback((x: number, y: number) => {
     setView((previous) => {
@@ -211,7 +275,7 @@ export function SeatMapCanvas({
     (dx: number, dy: number) => {
       const points: Array<{ key: string; x: number; y: number }> = focusedZone
         ? zoneSeats.map((seat) => ({ key: seat.seatCode, x: seat.x, y: seat.y }))
-        : floorPlan.zones.map((zone) => ({ key: zone.zoneCode, ...centreOf(zone.outline) }));
+        : floorPlan.zones.map((zone) => ({ key: zone.zoneCode, ...polygonCentroid(zone.outline) }));
 
       if (points.length === 0) return;
 
@@ -318,6 +382,8 @@ export function SeatMapCanvas({
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<SVGSVGElement>) => {
+      setKeyboard(false);
+      pointerFocusRef.current = true;
       dragRef.current = { x: event.clientX, y: event.clientY, view: current };
       draggedRef.current = false;
       // KHÔNG bắt con trỏ ở đây. Khung đã bắt con trỏ thì trình duyệt gán cú bấm cho chính khung
@@ -330,7 +396,21 @@ export function SeatMapCanvas({
   const handlePointerMove = useCallback((event: React.PointerEvent<SVGSVGElement>) => {
     const drag = dragRef.current;
     const svg = svgRef.current;
+    if (!drag && svg) {
+      const zoneCode = (event.target as SVGElement).dataset?.zoneCode;
+      const wrapBox = wrapRef.current?.getBoundingClientRect();
+      if (zoneCode && wrapBox) {
+        setHover({
+          code: zoneCode,
+          x: event.clientX - wrapBox.left,
+          y: event.clientY - wrapBox.top,
+        });
+      } else {
+        setHover(null);
+      }
+    }
     if (!drag || !svg) return;
+    setHover(null);
 
     const box = svg.getBoundingClientRect();
     // Đổi khoảng dịch của con trỏ (pixel) sang đơn vị mặt bằng: cùng một cú kéo phải dịch sơ đồ
@@ -354,6 +434,11 @@ export function SeatMapCanvas({
     dragRef.current = null;
   }, []);
 
+  const handlePointerLeave = useCallback(() => {
+    dragRef.current = null;
+    setHover(null);
+  }, []);
+
   /** Enter/Space: mở khu khi đang xem toàn cảnh, chọn hoặc bỏ chọn ghế khi đã mở khu. */
   const activateCursor = useCallback(() => {
     if (!cursor) return;
@@ -369,6 +454,7 @@ export function SeatMapCanvas({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<SVGSVGElement>) => {
+      setKeyboard(true);
       const steps: Record<string, [number, number]> = {
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
@@ -391,13 +477,25 @@ export function SeatMapCanvas({
       if (event.key === 'Escape' && focusedZone) {
         event.preventDefault();
         reset();
+        return;
+      }
+      // Phím tắt phóng: +/= phóng to, − thu nhỏ, 0 vừa khung.
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        zoomByRef.current(1 / 1.4);
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        zoomByRef.current(1.4);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        fit();
       }
     },
-    [moveCursor, activateCursor, focusedZone, reset],
+    [moveCursor, activateCursor, focusedZone, reset, fit],
   );
 
   /** Phóng quanh TÂM khung — nút bấm không có vị trí con trỏ để phóng quanh. */
-  const zoomBy = useCallback(
+  const zoomBy: (factor: number) => void = useCallback(
     (factor: number) => {
       setView((previous) => {
         const from = previous ?? fullView;
@@ -413,6 +511,9 @@ export function SeatMapCanvas({
     },
     [fullView],
   );
+  // Phím tắt khai báo phía trên `zoomBy`; đọc qua ref để không phải đảo thứ tự hai khối.
+  const zoomByRef = useRef(zoomBy);
+  zoomByRef.current = zoomBy;
 
   /**
    * Câu mô tả chỗ con trỏ đang đứng, đọc qua vùng `aria-live`.
@@ -432,24 +533,102 @@ export function SeatMapCanvas({
       : '';
   }, [cursor, focusedZone, zonesByCode, availableByZone, zoneSeats, seatMarks, selectedSeatCodes]);
 
+  // `useId` có thể chứa ký tự không hợp lệ trong `url(#…)`; giữ lại chữ, số, gạch.
+  const soldOutPatternId = `nt-sold-out-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  /**
+   * Nội dung và vị trí tooltip: theo chuột khi đang rê, theo con trỏ bàn phím khi đang đi bằng mũi
+   * tên (đặt ở trọng tâm khu). Chỉ ở toàn cảnh — khi đã mở một khu thì tooltip của từng ghế là
+   * `<title>` của ghế.
+   */
+  const tooltip = useMemo(() => {
+    if (focusedZone) return null;
+    let code: string | null = null;
+    let x = 0;
+    let y = 0;
+    if (hover) {
+      ({ code, x, y } = hover);
+    } else if (cursor) {
+      const zone = zonesByCode.get(cursor);
+      const svg = svgRef.current;
+      const wrap = wrapRef.current;
+      if (zone && svg && wrap) {
+        const c = polygonCentroid(zone.outline);
+        const svgBox = svg.getBoundingClientRect();
+        const wrapBox = wrap.getBoundingClientRect();
+        const s = Math.min(svgBox.width / current.width, svgBox.height / current.height);
+        const offX = (svgBox.width - current.width * s) / 2;
+        const offY = (svgBox.height - current.height * s) / 2;
+        code = cursor;
+        x = svgBox.left - wrapBox.left + offX + (c.x - current.x) * s;
+        y = svgBox.top - wrapBox.top + offY + (c.y - current.y) * s;
+      }
+    }
+    const zone = code ? zonesByCode.get(code) : undefined;
+    if (!zone) return null;
+
+    const lines: string[] = [];
+    const caption = zoneCaptions?.get(zone.zoneCode);
+    if (caption) lines.push(caption);
+    const available = availableByZone?.get(zone.zoneCode);
+    const unit = zone.kind === 'STANDING' ? 'chỗ đứng' : 'ghế';
+    if (available !== undefined) {
+      lines.push(available > 0 ? `Còn ${available}/${zone.seatCount} ${unit}` : 'Hết vé');
+    } else {
+      lines.push(`${zone.seatCount} ${unit}`);
+    }
+    if (highlightedZones?.has(zone.zoneCode)) lines.push('Đang chọn');
+    const wrapWidth = wrapRef.current?.clientWidth ?? 0;
+    return {
+      name: zone.name,
+      lines,
+      color: zoneColors?.get(zone.zoneCode),
+      x,
+      y,
+      // Gần mép phải thì mở tooltip sang trái, để không tràn khỏi khung.
+      flip: wrapWidth > 0 && x > wrapWidth - 200,
+    };
+  }, [
+    focusedZone,
+    hover,
+    cursor,
+    zonesByCode,
+    current,
+    zoneCaptions,
+    availableByZone,
+    highlightedZones,
+    zoneColors,
+  ]);
+
   return (
     <div ref={wrapRef} className={cx(styles.wrap, className)}>
       {viewerControls ? (
-        <MapViewerToolbar
-          className={styles.viewerToolbar}
-          zoomPercent={Math.round((fullView.width / current.width) * 100)}
-          canZoomIn={current.width > fullView.width / MAX_ZOOM + 1e-9}
-          canZoomOut={current.width < fullView.width - 1e-9}
-          onZoomIn={() => zoomBy(1 / 1.4)}
-          onZoomOut={() => zoomBy(1.4)}
-          onReset={reset}
-          onToggleFullscreen={fullscreen.supported ? fullscreen.toggle : undefined}
-          fullscreen={fullscreen.active}
-        />
+        // Dải riêng phía trên sơ đồ, không nổi đè lên nó: trên điện thoại thanh nổi che mất sân
+        // khấu và hai khu đầu.
+        <div className={styles.topbar}>
+          <MapViewerToolbar
+            className={styles.viewerToolbar}
+            zoomPercent={Math.round((fullView.width / current.width) * 100)}
+            canZoomIn={current.width > fullView.width / MAX_ZOOM + 1e-9}
+            canZoomOut={current.width < fullView.width - 1e-9}
+            onZoomIn={() => zoomBy(1 / 1.4)}
+            onZoomOut={() => zoomBy(1.4)}
+            onFit={fit}
+            canFit={view !== null}
+            onReset={reset}
+            canReset={view !== null || focusedZone !== null}
+            onToggleFullscreen={fullscreen.supported ? fullscreen.toggle : undefined}
+            fullscreen={fullscreen.active}
+          />
+        </div>
       ) : null}
       <svg
         ref={svgRef}
         className={styles.canvas}
+        data-keyboard={keyboard ? 'true' : undefined}
+        // Khung mang đúng tỷ lệ của khán phòng, nên ở mức mặc định sơ đồ lấp kín bề ngang mà không
+        // chừa hai dải trống trên dưới; trần/sàn chiều cao nằm trong CSS.
+        style={{ aspectRatio: `${fullView.width} / ${fullView.height}` }}
         viewBox={floorPlanViewBox(current)}
         role="group"
         aria-label={label ?? `Sơ đồ chỗ ${floorPlan.venueName}`}
@@ -460,8 +639,30 @@ export function SeatMapCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onPointerLeave={handlePointerLeave}
+        onFocus={() => {
+          setKeyboard(!pointerFocusRef.current);
+          pointerFocusRef.current = false;
+        }}
+        onBlur={() => {
+          setHover(null);
+          pointerFocusRef.current = false;
+        }}
       >
-        <Stage floorPlan={floorPlan} />
+        <defs>
+          {/* Sọc chéo cho khu hết vé: trạng thái phải đọc được cả khi không phân biệt được màu. */}
+          <pattern
+            id={soldOutPatternId}
+            width={0.8}
+            height={0.8}
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <line x1={0} y1={0} x2={0} y2={0.8} className={styles.soldOutStripe} />
+          </pattern>
+        </defs>
+
+        <Stage floorPlan={floorPlan} maxSize={labelMax * 0.8} />
 
         {floorPlan.zones.map((zone) => (
           <Zone
@@ -471,11 +672,13 @@ export function SeatMapCanvas({
             dimmed={focusedZone !== null && zone.zoneCode !== focusedZone}
             available={availableByZone?.get(zone.zoneCode)}
             showLabel={!focusedZone || zone.zoneCode === focusedZone}
-            caption={zoneCaptions?.get(zone.zoneCode)}
             highlighted={highlightedZones?.has(zone.zoneCode) ?? false}
-            labelSize={labelSize}
+            labelMin={labelMin}
+            labelMax={labelMax}
             cursored={!focusedZone && zone.zoneCode === cursor}
+            hovered={hover?.code === zone.zoneCode}
             color={zoneColors?.get(zone.zoneCode)}
+            soldOutFill={`url(#${soldOutPatternId})`}
           />
         ))}
 
@@ -518,6 +721,31 @@ export function SeatMapCanvas({
         })}
       </svg>
 
+      {tooltip ? (
+        <div
+          className={styles.tooltip}
+          role="tooltip"
+          style={{ left: tooltip.x, top: tooltip.y }}
+          data-flip={tooltip.flip ? 'true' : undefined}
+        >
+          <span className={styles.tooltipTitle}>
+            {tooltip.color ? (
+              <span
+                className={styles.tooltipSwatch}
+                style={{ background: tooltip.color }}
+                aria-hidden="true"
+              />
+            ) : null}
+            {tooltip.name}
+          </span>
+          {tooltip.lines.map((line) => (
+            <span key={line} className={styles.tooltipLine}>
+              {line}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
       <div className={styles.controls}>
         {focusedZone ? (
           <button type="button" className={styles.control} onClick={reset}>
@@ -533,30 +761,35 @@ export function SeatMapCanvas({
           sơ đồ, nên không còn cử chỉ nào cho phóng.
         */}
         {viewerControls ? null : (
-        <div className={styles.zoomGroup}>
-          <button
-            type="button"
-            className={styles.control}
-            onClick={() => zoomBy(1 / 1.4)}
-            aria-label="Phóng to sơ đồ"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className={styles.control}
-            onClick={() => zoomBy(1.4)}
-            aria-label="Thu nhỏ sơ đồ"
-          >
-            −
-          </button>
-        </div>
+          <div className={styles.zoomGroup}>
+            <button
+              type="button"
+              className={styles.control}
+              onClick={() => zoomBy(1 / 1.4)}
+              aria-label="Phóng to sơ đồ"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={styles.control}
+              onClick={() => zoomBy(1.4)}
+              aria-label="Thu nhỏ sơ đồ"
+            >
+              −
+            </button>
+          </div>
         )}
 
         <p className={styles.keyHint}>
-          Giữ Ctrl (⌘ trên Mac) + lăn chuột để phóng. Bàn phím: Tab vào sơ đồ, mũi tên để đi, Enter
-          để chọn
-          {focusedZone ? ', Esc để xem toàn cảnh' : ''}.
+          {note ? <span className={styles.note}>{note}.</span> : null}
+          {/* Gợi ý chuột/bàn phím: ẩn trên màn hình cảm ứng, nơi nó không áp dụng được. */}
+          <span className={styles.keys}>
+            {' '}
+            Giữ Ctrl (⌘ trên Mac) + lăn chuột để phóng. Bàn phím: Tab vào sơ đồ, mũi tên để đi,
+            Enter để chọn, +/− để phóng, 0 để vừa khung
+            {focusedZone ? ', Esc để xem toàn cảnh' : ''}.
+          </span>
         </p>
       </div>
 
@@ -573,14 +806,17 @@ export function SeatMapCanvas({
 
 // --- phần vẽ ---------------------------------------------------------------
 
-function Stage({ floorPlan }: { floorPlan: FloorPlan }) {
+function Stage({ floorPlan, maxSize }: { floorPlan: FloorPlan; maxSize: number }) {
   const { stage } = floorPlan;
+  // Chữ "SÂN KHẤU" vừa trong hình sân khấu (8 ký tự giãn rộng ≈ 9 cỡ chữ), và không to hơn nhãn
+  // khu — trước đây cỡ cố định theo đơn vị mặt bằng nên phình to trên màn hình rộng.
+  const fontSize = Math.min(maxSize, stage.height * 0.45, stage.width / 9);
 
   if (stage.shape === 'CIRCLE') {
     return (
       <g className={styles.stage}>
         <circle cx={stage.x} cy={stage.y} r={stage.width / 2} />
-        <text x={stage.x} y={stage.y} className={styles.stageLabel}>
+        <text x={stage.x} y={stage.y} className={styles.stageLabel} style={{ fontSize }}>
           SÂN KHẤU
         </text>
       </g>
@@ -600,7 +836,7 @@ function Stage({ floorPlan }: { floorPlan: FloorPlan }) {
         height={stage.height}
         rx={radius}
       />
-      <text x={stage.x} y={stage.y} className={styles.stageLabel}>
+      <text x={stage.x} y={stage.y} className={styles.stageLabel} style={{ fontSize }}>
         SÂN KHẤU
       </text>
     </g>
@@ -614,12 +850,13 @@ function Zone({
   available,
   showLabel,
   highlighted,
-  labelSize,
+  labelMin,
+  labelMax,
   cursored,
-  caption,
+  hovered,
   color,
+  soldOutFill,
 }: {
-  caption?: string;
   /** Màu hạng vé của khu; thiếu thì nền trung tính. */
   color?: string;
   zone: FloorPlanZone;
@@ -628,36 +865,47 @@ function Zone({
   available: number | undefined;
   showLabel: boolean;
   highlighted: boolean;
-  /** Cỡ chữ tối đa, đơn vị mặt bằng; khu hẹp tự thu nhỏ để tên không tràn ra ngoài. */
-  labelSize: number;
+  /** Cỡ chữ nhỏ nhất / lớn nhất, đơn vị mặt bằng (đã đổi từ pixel theo mức phóng hiện tại). */
+  labelMin: number;
+  labelMax: number;
   /** Con trỏ bàn phím đang đứng ở khu này — vẽ vòng đánh dấu, KHÔNG đổi màu nền khu. */
   cursored: boolean;
+  hovered: boolean;
+  /** `url(#…)` của mẫu sọc hết vé. */
+  soldOutFill: string;
 }) {
-  const box = useMemo(() => boundsOf(zone.outline), [zone.outline]);
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  // Chữ rộng chừng 0,6 cỡ chữ; chừa 10% mỗi bên. Không nhỏ hơn nửa cỡ chuẩn — nhỏ nữa là không đọc
-  // được, thà tràn nhẹ ra mép khu còn hơn.
-  const second =
-    caption && available !== undefined
-      ? `${caption} · còn ${available}`
-      : (caption ?? (available !== undefined ? `còn ${available}` : undefined));
-  const longest = Math.max(zone.name.length, second?.length ?? 0, 4);
-  const size = Math.max(
-    labelSize * 0.5,
-    Math.min(labelSize, (box.width * 0.8) / (longest * 0.6), box.height / 2.6),
-  );
+  const soldOut = available === 0;
+  // Trạng thái nói bằng CHỮ trên nhãn, không chỉ bằng màu: dấu ✓ cho khu đang chọn, dòng "Hết vé"
+  // cho khu đã bán hết.
+  const mark = highlighted ? '✓ ' : '';
+  const placement = useMemo(() => {
+    if (!showLabel) return null;
+    const extra = soldOut ? ['Hết vé'] : [];
+    const full = placeZoneLabel(zone.outline, mark + zone.name, labelMin, labelMax, extra);
+    if (full) return full;
+    // Tên đầy đủ không vừa ở cỡ đọc được: thử tên rút gọn ("Khu A (gần sân khấu)" → "A"). Tên
+    // đầy đủ vẫn ở tooltip, bảng giá và `<title>` cho trình đọc màn hình.
+    const short = shortZoneName(zone.name);
+    // Một hai ký tự đậm thì 9px vẫn đọc được, nên tên rút gọn được xuống thấp hơn sàn chung.
+    return short
+      ? placeZoneLabel(zone.outline, mark + short, labelMin * (9 / LABEL_MIN_PX), labelMax, extra)
+      : null;
+  }, [showLabel, soldOut, zone.outline, zone.name, mark, labelMin, labelMax]);
 
+  const d = outlinePath(zone.outline);
   return (
     <g className={cx(styles.zone, dimmed && styles.zoneDimmed)}>
       <path
         data-zone-code={zone.zoneCode}
-        d={outlinePath(zone.outline)}
+        d={d}
         style={color ? ({ '--zone-color': color } as CSSProperties) : undefined}
         className={cx(
           styles.zoneShape,
           zone.kind === 'STANDING' && styles.zoneStanding,
           color && styles.zoneTinted,
+          soldOut && styles.zoneSoldOut,
           highlighted && !focused && styles.zoneHighlighted,
+          hovered && !focused && styles.zoneHovered,
           focused && styles.zoneFocused,
           cursored && styles.zoneCursor,
         )}
@@ -665,28 +913,35 @@ function Zone({
         <title>{zoneTitle(zone, available)}</title>
       </path>
 
+      {soldOut ? <path d={d} fill={soldOutFill} pointerEvents="none" /> : null}
+
       {/*
-        Tên khu luôn hiện ở toàn cảnh, hai dòng: tên, rồi số chỗ còn. Trước đây cả hai nằm chung một
-        dòng cỡ cố định, và ở khu hẹp dòng ấy tràn ra ngoài hoặc nhỏ tới mức không đọc nổi.
+        Chỉ tên khu. Vị trí và cỡ chữ tính theo hình thật của khu (xem zone-label.ts); khu quá nhỏ
+        để in chữ ở cỡ đọc được thì không in — tên vẫn có ở tooltip và bảng giá.
       */}
-      {showLabel ? (
+      {placement ? (
         <text
-          x={centre.x}
-          y={second !== undefined ? centre.y - size * 0.55 : centre.y}
+          x={placement.x}
+          y={placement.y - ((placement.lines.length - 1) * LINE_HEIGHT * placement.size) / 2}
           className={cx(
             styles.zoneLabel,
             color && styles.zoneLabelOnTint,
             highlighted && styles.zoneLabelHighlighted,
           )}
-          style={{ fontSize: size }}
+          style={{ fontSize: placement.size }}
           pointerEvents="none"
+          aria-hidden="true"
         >
-          {zone.name}
-          {second !== undefined ? (
-            <tspan x={centre.x} dy={size * 1.15} className={styles.zoneCount}>
-              {second}
+          {placement.lines.map((line, index) => (
+            <tspan
+              key={index}
+              x={placement.x}
+              dy={index === 0 ? 0 : LINE_HEIGHT * placement.size}
+              className={line === 'Hết vé' && index > 0 ? styles.zoneCount : undefined}
+            >
+              {line}
             </tspan>
-          ) : null}
+          ))}
         </text>
       ) : null}
     </g>
@@ -705,11 +960,6 @@ function boundsOf(outline: Array<{ x: number; y: number }>): Rect {
   const minX = Math.min(...xs);
   const minY = Math.min(...ys);
   return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
-}
-
-function centreOf(outline: Array<{ x: number; y: number }>) {
-  const box = boundsOf(outline);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 /** Hợp của `bounds` khai báo, sân khấu và đường bao mọi khu, nới thêm một lề. */
