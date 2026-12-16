@@ -26,10 +26,16 @@ export interface TicketTiersProps {
  * Đến bốn hạng: bảng "tên | khu | giá" một cột. Ít dòng thì bảng là thứ dễ so giá nhất, vì cột giá
  * thẳng hàng từ trên xuống.
  *
- * Từ năm hạng: lưới thẻ tự chia cột, bọc trong `<details>`. Một sân vận động bán mười hạng vé, và
- * mười dòng bảng nhân với số suất là một bức tường chữ đẩy sơ đồ chỗ ra khỏi màn hình. Lưới giữ
- * mười hạng trong ba bốn hàng; dòng tóm tắt (số hạng và khoảng giá) vẫn trả lời được câu "rẻ nhất
- * và đắt nhất là bao nhiêu" khi danh sách đang gập.
+ * Từ năm hạng: bảng giá hai cột, đọc dọc (cột trái hết rồi sang cột phải), bọc trong `<details>`.
+ * Một sân vận động bán mười hạng vé — mười dòng một cột nhân với số suất đẩy sơ đồ chỗ ra khỏi màn
+ * hình, nên hai cột giữ nó ở năm dòng. Đọc dọc để giá giảm dần liền mạch như một bảng giá thật.
+ *
+ * Từng là lưới thẻ tự chia cột: ở khung rộng nó ra bốn thẻ hẹp, tên dài bị bóp xuống ba dòng, và
+ * mọi thẻ cùng hàng giãn theo thẻ cao nhất — thẻ "CAT 1" một dòng chữ mà cao 200px. Dòng kẻ mảnh
+ * thay cho hộp: mắt so giá theo cột thẳng hàng, không phải nhảy từ hộp này sang hộp khác.
+ *
+ * Dòng tóm tắt (số hạng và khoảng giá) vẫn trả lời được câu "rẻ nhất và đắt nhất là bao nhiêu" khi
+ * danh sách đang gập.
  *
  * <h3>`<details>` chứ không phải state</h3>
  *
@@ -37,9 +43,9 @@ export interface TicketTiersProps {
  * hình, tìm trong trang (Ctrl+F) tự mở ra. Dùng state thì thành phần này phải là client component
  * và trang sự kiện — đang render trọn ở server — phải gửi thêm JavaScript chỉ để gập một danh sách.
  *
- * <h3>Vạch màu theo mức giá</h3>
+ * <h3>Vạch theo mức giá</h3>
  *
- * Vạch ở mép trái đậm dần theo giá, để mắt chia được "nhóm đắt" với "nhóm rẻ" trước khi đọc số.
+ * Vạch nhỏ trước tên đậm dần theo giá, để mắt chia được "nhóm đắt" với "nhóm rẻ" trước khi đọc số.
  * Không gắn nhãn "vé đứng / vé ngồi": API công khai không trả loại vé của hạng vé, và đoán từ tên
  * là in ra một điều hệ thống không biết chắc.
  */
@@ -66,7 +72,11 @@ export function TicketTiers({ tiers, defaultOpen = true }: TicketTiersProps) {
   );
 
   const list = (
-    <ul className={compact ? styles.grid : styles.rows}>
+    <ul
+      className={compact ? styles.grid : styles.rows}
+      // Số dòng mỗi cột của bảng hai cột: lưới xếp theo cột cần biết trước khi nào sang cột phải.
+      style={compact ? ({ '--rows': Math.ceil(tiers.length / 2) } as CSSProperties) : undefined}
+    >
       {ordered.map((tier) => (
         <li
           key={tier.id}

@@ -54,6 +54,14 @@ describe('TicketTiers', () => {
     expect(fold.querySelectorAll('li')).toHaveLength(10);
   });
 
+  it('danh sách dài: bảng hai cột xếp theo cột biết số dòng mỗi cột (làm tròn lên)', () => {
+    const { container, rerender } = render(<TicketTiers tiers={STADIUM} />);
+    expect(container.querySelector('ul')!.style.getPropertyValue('--rows')).toBe('5');
+
+    rerender(<TicketTiers tiers={STADIUM.slice(0, 7)} />);
+    expect(container.querySelector('ul')!.style.getPropertyValue('--rows')).toBe('4');
+  });
+
   it('`defaultOpen={false}`: danh sách dài bắt đầu ở trạng thái gập', () => {
     const { container } = render(<TicketTiers tiers={STADIUM} defaultOpen={false} />);
 
