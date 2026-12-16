@@ -689,7 +689,7 @@ export function SeatPicker({
         </div>
 
         <p className={styles.note}>
-          Sau khi bấm, chỗ được giữ cho bạn trong 15 phút — trang thanh toán có đồng hồ đếm ngược.
+          Sau khi bấm, chỗ được giữ cho bạn trong 10 phút — trang thanh toán có đồng hồ đếm ngược.
           Hết thời gian mà chưa thanh toán, chỗ sẽ mở lại cho người khác.
         </p>
       </aside>
