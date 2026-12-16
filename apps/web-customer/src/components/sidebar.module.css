@@ -22,6 +22,35 @@
   font-size: 16px;
 }
 
+/* Nút bật/tắt chỉ dùng trên màn hẹp; desktop hiện nhãn tĩnh và các nhóm lọc luôn mở. */
+.toggle {
+  display: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--nt-primary);
+  color: var(--nt-primary-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .clear {
   color: var(--nt-primary-text);
   font-size: 13px;
@@ -85,38 +114,98 @@
   white-space: nowrap;
 }
 
-/* Màn hẹp: cột dọc thành ba hàng chip cuộn ngang, đặt phía trên lưới. Cuộn qua cả cột lọc mới
-   thấy sự kiện đầu tiên là lý do người ta thoát trang. */
+/* Màn hẹp: cột lọc thu gọn thành một thanh "Bộ lọc" phía trên lưới, bấm mới mở các nhóm chip.
+   Cuộn qua cả cột lọc mới thấy sự kiện đầu tiên là lý do người ta thoát trang. */
 @media (max-width: 900px) {
   .sidebar {
     position: static;
-    padding: var(--nt-space-3);
+    padding: var(--nt-space-1) var(--nt-space-3);
   }
 
-  .options,
-  .optionsGrid {
-    display: flex;
-    flex-direction: row;
-    gap: var(--nt-space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* Chip đứng sát mép dưới của vùng cuộn nếu không chừa chỗ cho viền. */
-    padding-bottom: 2px;
+  .head {
+    align-items: center;
+    margin-bottom: 0;
   }
 
-  .options::-webkit-scrollbar,
-  .optionsGrid::-webkit-scrollbar {
+  .heading {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .headingLabel {
     display: none;
   }
 
+  /* Cả thanh là vùng bấm, cao 44px cho ngón cái. */
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nt-text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .toggle:focus-visible {
+    border-radius: var(--nt-radius);
+  }
+
+  .chevron {
+    flex: none;
+    margin-left: auto;
+    color: var(--nt-text-muted);
+    transition: transform var(--nt-motion-ui);
+  }
+
+  .toggle[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+  }
+
+  .clear {
+    padding-left: var(--nt-space-3);
+  }
+
+  .body[data-expanded='false'] {
+    display: none;
+  }
+
+  .body {
+    padding-bottom: var(--nt-space-3);
+  }
+
+  /* flex-wrap thay vì cuộn ngang: không chip nào bị mép màn hình cắt dở chữ, và thấy hết lựa
+     chọn của một nhóm trong một cái nhìn. */
+  .options,
+  .optionsGrid {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 6px;
+  }
+
   .option {
-    flex: 0 0 auto;
-    min-height: 36px;
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-height: 32px;
     padding: 0 var(--nt-space-3);
     border: 1px solid var(--nt-border);
     border-radius: 999px;
     background: var(--nt-bg);
+    font-size: 13px;
     white-space: nowrap;
+  }
+
+  /* Chip đã tự xuống dòng; ellipsis của cột đôi desktop chỉ còn là lưới an toàn cho tên quá dài. */
+  .optionsGrid .option {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Khai lại nền: `.option` ở trong media query này đứng sau `.optionActive` ở khối gốc, cùng
@@ -131,5 +220,15 @@
   .group + .group {
     margin-top: var(--nt-space-3);
     padding-top: var(--nt-space-3);
+  }
+
+  .groupTitle {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
   }
 }

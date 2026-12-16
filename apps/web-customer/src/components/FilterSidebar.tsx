@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { PRICE_FILTERS, TIME_FILTERS, type QuickFilterOption } from '@nexaticket/ui';
+import { cityLabel } from '@/lib/city-label';
+import { FilterPanel } from './FilterPanel';
 import styles from './sidebar.module.css';
 
 export interface FilterSidebarProps {
@@ -17,11 +19,12 @@ export interface FilterSidebarProps {
 /**
  * Cột lọc nhanh của trang danh sách.
  *
- * Toàn bộ là `<Link>`, không có `<input>` và không có JavaScript: bộ lọc sống trên URL nên nó
- * chia sẻ được, mở tab mới được, quay lại được, và chạy trước cả khi bundle tải xong.
+ * Mọi lựa chọn là `<Link>`, không có `<input>`: bộ lọc sống trên URL nên nó chia sẻ được, mở tab
+ * mới được, quay lại được. JavaScript duy nhất là cờ bật/tắt khối trên mobile (`FilterPanel`).
  *
- * Trên màn hẹp cột này nằm phía trên lưới và mỗi nhóm cuộn ngang thành một hàng chip — nhét cột
- * dọc vào 360px thì phải cuộn qua ba nhóm mới thấy được sự kiện đầu tiên.
+ * Trên màn hẹp cột này nằm phía trên lưới, mặc định thu gọn thành một thanh "Bộ lọc" (badge số
+ * bộ lọc đang bật); bấm mới mở ra các nhóm chip — nhét cả ba nhóm vào 360px thì phải cuộn qua
+ * chúng mới thấy được sự kiện đầu tiên. Xem `FilterPanel`.
  */
 export function FilterSidebar({
   when,
@@ -33,42 +36,37 @@ export function FilterSidebar({
 }: FilterSidebarProps) {
   const cityOptions: QuickFilterOption[] = [
     { value: 'all', label: 'Toàn quốc' },
-    ...cities.map((name) => ({ value: name, label: name })),
+    // Chỉ đổi chữ hiển thị ("Da Nang" → "Đà Nẵng"); `value` vẫn là chuỗi gốc để URL lọc đúng.
+    ...cities.map((name) => ({ value: name, label: cityLabel(name) })),
   ];
+  const activeCount = [when, price, city].filter((value) => value !== 'all').length;
 
   return (
     <aside className={styles.sidebar} aria-label="Bộ lọc">
-      <div className={styles.head}>
-        <h2 className={styles.heading}>Bộ lọc</h2>
-        {filtered ? (
-          <Link className={styles.clear} href="/events">
-            Xoá tất cả
-          </Link>
-        ) : null}
-      </div>
-
-      <Group
-        title="Thời gian"
-        options={TIME_FILTERS}
-        active={when}
-        // Đổi bộ lọc là về trang đầu — giữ số trang cũ sẽ rơi vào một trang trống.
-        hrefFor={(value) => linkWith({ when: value, page: 0 })}
-      />
-      <Group
-        title="Mức giá"
-        options={PRICE_FILTERS}
-        active={price}
-        hrefFor={(value) => linkWith({ price: value, page: 0 })}
-      />
-      {cities.length > 0 ? (
+      <FilterPanel activeCount={activeCount} clearHref={filtered ? '/events' : undefined}>
         <Group
-          title="Thành phố"
-          options={cityOptions}
-          active={city}
-          hrefFor={(value) => linkWith({ city: value, page: 0 })}
-          columns={2}
+          title="Thời gian"
+          options={TIME_FILTERS}
+          active={when}
+          // Đổi bộ lọc là về trang đầu — giữ số trang cũ sẽ rơi vào một trang trống.
+          hrefFor={(value) => linkWith({ when: value, page: 0 })}
         />
-      ) : null}
+        <Group
+          title="Mức giá"
+          options={PRICE_FILTERS}
+          active={price}
+          hrefFor={(value) => linkWith({ price: value, page: 0 })}
+        />
+        {cities.length > 0 ? (
+          <Group
+            title="Thành phố"
+            options={cityOptions}
+            active={city}
+            hrefFor={(value) => linkWith({ city: value, page: 0 })}
+            columns={2}
+          />
+        ) : null}
+      </FilterPanel>
     </aside>
   );
 }
@@ -101,6 +99,8 @@ function Group({
               // Đây là một tập lựa chọn loại trừ nhau; `aria-current` là thứ trình đọc màn hình
               // dùng để báo "mục đang chọn" cho link.
               aria-current={selected ? 'true' : undefined}
+              // Cột đôi trên desktop cắt chữ bằng dấu "…"; di chuột vào vẫn đọc được tên đầy đủ.
+              title={columns === 2 ? option.label : undefined}
             >
               {option.label}
             </Link>

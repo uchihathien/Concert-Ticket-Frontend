@@ -70,10 +70,14 @@ describe('Paginator', () => {
         onPageSizeChange={onPageSizeChange}
       />,
     );
-    fireEvent.change(screen.getByRole('combobox', { name: 'Số dòng mỗi trang' }), {
-      target: { value: '50' },
-    });
+    const button = screen.getByRole('button', { name: 'Số dòng mỗi trang: 10 / trang' });
+    fireEvent.click(button);
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('10 / trang');
+
+    fireEvent.click(screen.getByRole('option', { name: '50 / trang' }));
+    // Giá trị trả về vẫn là số, như `<select>` cũ sau `Number(...)`.
     expect(onPageSizeChange).toHaveBeenCalledWith(50);
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('một trang: chỉ có dòng tóm tắt, không có dãy nút', () => {

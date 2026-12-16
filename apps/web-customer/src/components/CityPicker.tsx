@@ -1,6 +1,8 @@
 'use client';
 
+import { SelectMenu } from '@nexaticket/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { cityLabel } from '@/lib/city-label';
 import styles from './site.module.css';
 
 export interface CityPickerProps {
@@ -15,8 +17,9 @@ export interface CityPickerProps {
  * nên chia sẻ được, và người dùng đang ở trang chủ mà chọn thành phố thì thứ họ muốn xem là
  * *danh sách sự kiện ở đó*, không phải trang chủ được lọc.
  *
- * Là `<select>` gốc chứ không phải dropdown tự vẽ: trên điện thoại nó mở bộ chọn của hệ điều
- * hành, cuộn bằng ngón cái, và hoạt động với trình đọc màn hình mà không cần thêm dòng code nào.
+ * Dùng `SelectMenu` tự vẽ thay cho `<select>` gốc để danh sách theo nền tối và bo góc của header
+ * (bàn phím, Esc, bấm ra ngoài đều do `SelectMenu` lo). Khối này chỉ hiện trên desktop — dưới
+ * 900px thành phố nằm trong menu hamburger — nên không mất bộ chọn ngón cái của điện thoại.
  */
 export function CityPicker({ cities }: CityPickerProps) {
   const router = useRouter();
@@ -24,27 +27,24 @@ export function CityPicker({ cities }: CityPickerProps) {
   // không nhận `searchParams`.
   const value = useSearchParams().get('city') ?? 'all';
 
+  const options = [
+    { value: 'all', label: 'Toàn quốc' },
+    // Chỉ đổi chữ hiển thị ("Da Nang" → "Đà Nẵng"); giá trị đưa lên URL vẫn là chuỗi gốc.
+    ...cities.map((city) => ({ value: city, label: cityLabel(city) })),
+  ];
+
   return (
-    <label className={styles.city}>
-      <span className={styles.cityIcon} aria-hidden="true">
-        ◎
-      </span>
-      <select
-        className={styles.citySelect}
-        aria-label="Chọn thành phố"
-        value={value}
-        onChange={(event) => {
-          const city = event.target.value;
-          router.push(city === 'all' ? '/events' : `/events?city=${encodeURIComponent(city)}`);
-        }}
-      >
-        <option value="all">Toàn quốc</option>
-        {cities.map((city) => (
-          <option key={city} value={city}>
-            {city}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SelectMenu
+      className={styles.city}
+      buttonClassName={styles.cityButton}
+      label="Chọn thành phố"
+      icon="◎"
+      options={options}
+      value={value}
+      fallbackLabel={cityLabel(value)}
+      onChange={(city) => {
+        router.push(city === 'all' ? '/events' : `/events?city=${encodeURIComponent(city)}`);
+      }}
+    />
   );
 }

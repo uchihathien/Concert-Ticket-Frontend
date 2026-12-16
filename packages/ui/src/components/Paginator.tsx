@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cx } from '../cx';
 import { formatNumber } from '../format';
 import styles from './paginator.module.css';
+import { SelectMenu } from './SelectMenu';
 
 /** Một ô trong dãy số trang: số trang (tính từ 0) hoặc dấu "…". */
 export type PageSlot = number | 'gap';
@@ -131,19 +132,15 @@ export function Paginator({
           {pageCount > 1 ? ` · ${formatNumber(pageCount)} trang` : null}
         </span>
         {pageSizeOptions && pageSizeOptions.length > 0 && onPageSizeChange ? (
-          <label className={styles.size}>
-            <span className={styles.srOnly}>Số dòng mỗi trang</span>
-            <select
-              value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            >
-              {pageSizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size} / trang
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectMenu
+            label="Số dòng mỗi trang"
+            options={pageSizeOptions.map((size) => ({ value: size, label: `${size} / trang` }))}
+            value={pageSize}
+            fallbackLabel={`${pageSize} / trang`}
+            onChange={onPageSizeChange}
+            // Ô nằm sát lề phải của thanh tóm tắt: popover canh mép phải để không tràn ra ngoài.
+            align="end"
+          />
         ) : null}
       </div>
 

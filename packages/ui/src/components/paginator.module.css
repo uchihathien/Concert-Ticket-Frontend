@@ -30,23 +30,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.size select {
-  height: 36px;
-  padding: 0 var(--nt-space-3);
-  color: var(--nt-text);
-  font: inherit;
-  font-size: 14px;
-  background: var(--nt-surface);
-  border: 1px solid var(--nt-border);
-  border-radius: var(--nt-radius);
-  cursor: pointer;
-}
-
-.size select:focus-visible {
-  outline: none;
-  box-shadow: var(--nt-focus);
-}
-
 .pages {
   display: flex;
   flex-wrap: wrap;
@@ -112,15 +95,6 @@
 .gap {
   color: var(--nt-text-muted);
   cursor: default;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 /* Màn hẹp: nút nhỏ lại để dãy tối đa 9 ô (‹ 7 số ›) nằm gọn một hàng kể cả ở 360px. */
