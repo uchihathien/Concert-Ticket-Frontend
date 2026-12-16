@@ -4,7 +4,8 @@ import { auth } from '@/auth';
 /**
  * Chuyển tiếp yêu cầu dự báo sang dịch vụ dự báo (Python, research/forecast-data/du_bao_api.py).
  *
- * Dịch vụ đó không có đăng nhập và chỉ nghe ở 127.0.0.1, nên trình duyệt không gọi thẳng được.
+ * Dịch vụ đó không có đăng nhập và chỉ nghe ở mạng nội bộ (máy dev: 127.0.0.1; prod: `FORECAST_API_URL`
+ * trỏ tới container `nexa-forecast`), nên trình duyệt không gọi thẳng được.
  * Route này chỉ cho người đã đăng nhập web-admin đi qua. Dự báo không đọc dữ liệu của tổ chức nào —
  * mọi thông tin đều do chính trang gửi lên — nên không cần kiểm quyền theo tổ chức ở đây.
  *
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json(data, { status: upstream.status });
   } catch {
     return NextResponse.json(
-      { loi: 'Dịch vụ dự báo chưa chạy. Bật bằng ./start-all.sh hoặc chạy du_bao_api.py.' },
+      { loi: 'Dịch vụ dự báo tạm thời không phản hồi. Thử lại sau ít phút.' },
       { status: 503 },
     );
   }
