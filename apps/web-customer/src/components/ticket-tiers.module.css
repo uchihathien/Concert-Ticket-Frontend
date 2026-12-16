@@ -7,37 +7,68 @@
   padding: 0;
 }
 
+/*
+ * Một dòng của bảng giá: vạch mức giá · tên (+ dòng phụ) · giá. Không hộp, không nền — dòng kẻ
+ * mảnh ở trên mỗi dòng là đủ để mắt chạy ngang từ tên sang giá.
+ */
 .tier {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--nt-space-4);
-  /* `min-width: 0` để tên dài xuống dòng trong ô của nó thay vì đẩy ô rộng ra khỏi lưới. */
+  gap: var(--nt-space-3);
+  /* `min-width: 0` để tên dài xuống dòng trong cột của nó thay vì đẩy cột rộng ra. */
   min-width: 0;
+  min-height: 52px;
+  padding: 10px 0;
+  border-top: 1px solid var(--nt-border);
+}
+
+/*
+ * Vạch mức giá: một nét ngắn trước tên, cùng một màu nhưng đậm dần theo giá (`--tier-weight` từ
+ * 0,25 tới 1). Trộn với màu chữ chứ không với màu nhấn: ở tông tối màu nhấn là trắng, và vạch dày
+ * uốn theo góc bo của thẻ cũ trông như một lỗi vẽ.
+ */
+.tier::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: color-mix(
+    in srgb,
+    var(--nt-text) calc(var(--tier-weight, 1) * 100%),
+    var(--nt-border)
+  );
 }
 
 .text {
   display: grid;
+  flex: 1;
   gap: 2px;
   min-width: 0;
 }
 
 .name {
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .zone {
   font-size: 13px;
+  line-height: 1.35;
   color: var(--nt-text-muted);
   overflow-wrap: anywhere;
 }
 
+/* Giá cùng cỡ với tên nhưng chữ số đều nhau, canh phải — cột giá thẳng hàng từ trên xuống. */
 .price {
   flex: none;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--nt-primary-text);
+  color: var(--nt-text);
   white-space: nowrap;
   text-align: end;
 }
@@ -45,28 +76,19 @@
 /* Danh sách ngắn: bảng một cột -------------------------------------------- */
 
 .rows {
-  border-top: 1px solid var(--nt-border);
-}
-
-.rows .tier {
-  padding: var(--nt-space-3) var(--nt-space-4);
-}
-
-.rows .tier + .tier {
-  border-top: 1px solid var(--nt-border);
+  padding-inline: var(--nt-space-4);
 }
 
 /* Bảng một cột thì tên khu nằm cùng dòng với tên hạng vé, như cột giữa của một bảng ba cột. */
 .rows .text {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 2px var(--nt-space-4);
 }
 
-/* Danh sách dài: lưới thẻ, gập được ---------------------------------------- */
+/* Danh sách dài: bảng giá hai cột, gập được -------------------------------- */
 
 .fold {
   border-top: 1px solid var(--nt-border);
@@ -138,42 +160,50 @@
   border-radius: 0;
 }
 
-/*
- * `min(100%, 260px)`: trên màn hẹp hơn 260px cột co theo khung chứ không tràn ngang. Từ đó trở
- * lên lưới tự thêm cột — một cột trên điện thoại, hai trên máy tính bảng, ba trên màn rộng — mà
- * không cần điểm ngắt nào.
- */
+/* Hẹp: một cột. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: var(--nt-space-2);
-  padding: var(--nt-space-1) var(--nt-space-4) var(--nt-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 48px;
+  padding: 0 var(--nt-space-4) var(--nt-space-2);
 }
 
-.grid .tier {
-  padding: var(--nt-space-3);
-  background: var(--nt-surface);
-  border: 1px solid var(--nt-border);
-  /* Vạch mức giá: cùng một màu, đậm dần theo giá (`--tier-weight` từ 0,25 tới 1). */
-  border-inline-start: 3px solid
-    color-mix(in srgb, var(--nt-primary) calc(var(--tier-weight, 1) * 100%), transparent);
-  border-radius: var(--nt-radius);
-}
 /*
- * Điện thoại: lưới đã tự về một cột, tức là một bảng "tên | giá" — dạng dễ so giá nhất trên màn
- * hẹp. Chỉ cần bớt lề để tên hạng vé có thêm chỗ trước khi phải xuống dòng.
+ * Đủ rộng: hai cột, xếp theo CỘT (`grid-auto-flow: column` + số dòng mỗi cột `--rows` từ
+ * component) — giá giảm dần chạy hết cột trái rồi mới sang cột phải, như một bảng giá in.
+ * Lưới chứ không `columns:` để hai cột luôn thẳng hàng dòng với dòng.
  */
+@media (min-width: 860px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows, 5), auto);
+    grid-auto-flow: column;
+  }
+}
+
 @media (max-width: 480px) {
   .summary {
     padding-inline: var(--nt-space-3);
   }
 
+  .rows,
   .grid {
     padding-inline: var(--nt-space-3);
   }
 
-  .grid .tier {
-    gap: var(--nt-space-3);
-    padding: 10px var(--nt-space-3);
+  .tier {
+    gap: 10px;
+    min-height: 48px;
+  }
+
+  .name,
+  .price {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
   }
 }
