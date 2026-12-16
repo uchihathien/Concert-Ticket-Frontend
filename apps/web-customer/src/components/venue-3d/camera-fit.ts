@@ -22,11 +22,12 @@ export function fitOverviewDistance(
   // Khối cần thấy trọn: với mô hình dựng từ mặt bằng (mọi khu là mặt sàn) thì là các khu cộng sân
   // khấu — mặt nền quanh chúng chỉ là nền, ôm cả nó thì khán phòng nhỏ co lại giữa một mảng đen.
   // Mô hình có khán đài vòng (dựng tay) thì khán đài chính là vành ngoài, nên lấy cả lòng chảo.
+  const frame = venue.overview.frame ?? venue.bowl;
   let [minX, maxX, minZ, maxZ] = [
-    -venue.bowl.halfWidth,
-    venue.bowl.halfWidth,
-    -venue.bowl.halfLength,
-    venue.bowl.halfLength,
+    -frame.halfWidth,
+    frame.halfWidth,
+    -frame.halfLength,
+    frame.halfLength,
   ];
   if (venue.zones.length > 0 && venue.zones.every((zone) => zone.shape === 'floor')) {
     const points = [

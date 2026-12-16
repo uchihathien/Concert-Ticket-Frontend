@@ -117,6 +117,43 @@ function mount(route = routes()) {
   );
 }
 
+/** Khu lưới A, B trên mặt bằng — cùng dạng toạ độ `FloorPlan.of` ở catalog-service trả về. */
+function gridZone(zoneCode: string, originY: number) {
+  return {
+    zoneCode,
+    name: `Khu ${zoneCode}`,
+    kind: 'SEATED' as const,
+    seatCount: 10,
+    layoutShape: 'GRID' as const,
+    layout: {
+      shape: 'GRID' as const,
+      originX: 0,
+      originY,
+      rotationDeg: 0,
+      innerRadius: null,
+      startAngleDeg: null,
+      endAngleDeg: null,
+    },
+    outline: [
+      { x: -5, y: originY - 0.7 },
+      { x: 5, y: originY - 0.7 },
+      { x: 5, y: originY + 0.7 },
+      { x: -5, y: originY + 0.7 },
+    ],
+    seats: [],
+  };
+}
+
+function floorPlan(originA: number, originB: number) {
+  return {
+    venueId: 'v1',
+    venueName: 'Nhà hát',
+    stage: { shape: 'RECTANGLE', x: 0, y: -7, width: 24, height: 4 },
+    zones: [gridZone('A', originA), gridZone('B', originB)],
+    bounds: { minX: -13, minY: -9, maxX: 13, maxY: 12 },
+  };
+}
+
 const zone = (name: string) => screen.getByRole('heading', { name, level: 3 }).closest('section')!;
 const plus = (name: string) => screen.getByRole('button', { name: `Thêm một vé ${name}` });
 const submitButton = () => screen.getByRole('button', { name: /Giữ chỗ và thanh toán/ });
@@ -277,6 +314,28 @@ describe('SeatPicker', () => {
     );
     expect(await screen.findByRole('heading', { name: evil, level: 3 })).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  describe('góc nhìn 3D', () => {
+    const withPlan = (plan: ReturnType<typeof floorPlan>) =>
+      routes({ 'GET /v1/events/show/floor-plan': () => ({ status: 200, body: plan }) });
+
+    it('mặt bằng do backend tự xếp thành một cột: không hiện nút 3D nào (trước đây hiện mà bấm không mở gì)', async () => {
+      // Sân khấu đáy ở -5 → khu đầu ở -2,5, khu sau cách mép dưới khu trước 2,5 đơn vị.
+      mount(withPlan(floorPlan(-2.5, 0)));
+      await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+
+      expect(screen.queryByRole('button', { name: /Xem góc nhìn 3D/ })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Góc nhìn 3D từ chỗ ngồi' })).toBeNull();
+    });
+
+    it('mặt bằng do người dựng đặt: nút ở từng khu đi kèm khung 3D để mở ra', async () => {
+      mount(withPlan(floorPlan(0, 9)));
+      await screen.findByRole('button', { name: 'Xem góc nhìn 3D từ Khu A' });
+
+      expect(screen.getByRole('button', { name: 'Xem góc nhìn 3D từ Khu B' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Góc nhìn 3D từ chỗ ngồi' })).toBeInTheDocument();
+    });
   });
 
   describe('mã khuyến mãi', () => {

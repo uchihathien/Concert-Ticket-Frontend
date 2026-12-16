@@ -135,8 +135,17 @@ export interface VenueEvent3D {
   obstructions: Obstruction[];
   categories: TicketCategory[];
   zones: VenueZone[];
-  /** Góc toàn cảnh: nhìn vào đâu, từ xa bao nhiêu, cao bao nhiêu độ so với phương thẳng đứng. */
-  overview: { target: Vec3; distance: number; polarDeg: number };
+  /**
+   * Góc toàn cảnh: nhìn vào đâu, từ xa bao nhiêu, cao bao nhiêu độ so với phương thẳng đứng.
+   * `frame` (tuỳ chọn) là nửa bề ngang / nửa bề dài phải lọt khung khi canh toàn cảnh; bỏ trống thì
+   * lấy lòng chảo. Cần cho rạp nhỏ có khán đài vòng rộng gấp mấy lần lòng chảo (rạp xiếc).
+   */
+  overview: {
+    target: Vec3;
+    distance: number;
+    polarDeg: number;
+    frame?: { halfWidth: number; halfLength: number };
+  };
 }
 
 /** Những gì thẻ thông tin cần biết về một chỗ ngồi. */
