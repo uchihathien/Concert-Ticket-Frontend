@@ -347,7 +347,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
           */}
           {sellable.length > 0 ? (
             <p className={styles.note}>
-              Chọn khu và số lượng vé, hệ thống tự xếp ghế tốt nhất còn trống. Chỗ được giữ 15 phút
+              Chọn khu và số lượng vé, hệ thống tự xếp ghế tốt nhất còn trống. Chỗ được giữ 10 phút
               để bạn thanh toán bằng chuyển khoản.
             </p>
           ) : null}
@@ -414,7 +414,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             </div>
             <div className={styles.infoItem}>
               <dt>Thời gian giữ chỗ</dt>
-              <dd>15 phút để thanh toán sau khi bấm “Giữ chỗ và thanh toán”.</dd>
+              <dd>10 phút để thanh toán sau khi bấm “Giữ chỗ và thanh toán”.</dd>
             </div>
             <div className={styles.infoItem}>
               <dt>Đổi, hoàn vé</dt>
