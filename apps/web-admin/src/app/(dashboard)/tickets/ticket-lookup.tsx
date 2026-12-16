@@ -15,7 +15,8 @@ import {
   ErrorState,
   FilterBar,
   Input,
-  Pagination,
+  ADMIN_PAGE_SIZES,
+  Paginator,
   Select,
   Table,
   formatDateTime,
@@ -64,6 +65,7 @@ export function TicketLookup({ organization }: { organization: OrganizationSumma
   const [status, setStatus] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
 
   // Gõ "Nguyễn" là 6 phím. Không có bước chậm lại thì đó là 6 lần quét database, 5 lần trong đó
   // bị bỏ đi ngay khi vừa về.
@@ -82,9 +84,9 @@ export function TicketLookup({ organization }: { organization: OrganizationSumma
       status: (status || undefined) as TicketStatus | undefined,
       paymentStatus: (paymentStatus || undefined) as TicketPaymentStatus | undefined,
       page,
-      size: PAGE_SIZE,
+      size: pageSize,
     }),
-    [sessionId, debouncedQuery, zoneCode, status, paymentStatus, page],
+    [sessionId, debouncedQuery, zoneCode, status, paymentStatus, page, pageSize],
   );
 
   const tickets = useOrganizationTickets(organization.id, params);
@@ -245,12 +247,17 @@ export function TicketLookup({ organization }: { organization: OrganizationSumma
             ]}
           />
 
-          <Pagination
+          <Paginator
             page={page}
-            received={rows.length}
-            pageSize={PAGE_SIZE}
-            onChange={setPage}
-            label={`Trang ${page + 1}`}
+            pageSize={pageSize}
+            total={total}
+            noun="vé"
+            pageSizeOptions={ADMIN_PAGE_SIZES}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(0);
+            }}
           />
         </>
       )}

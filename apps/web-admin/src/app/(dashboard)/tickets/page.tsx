@@ -20,7 +20,8 @@ import {
   FilterBar,
   Input,
   PageHeader,
-  Pagination,
+  ADMIN_PAGE_SIZES,
+  Paginator,
   Panel,
   Section,
   Select,
@@ -86,6 +87,7 @@ const VELOCITY_DAYS = 7;
 function TicketsBody({ organization }: { organization: OrganizationSummary }) {
   const { filters, resolved, update, reset } = useStatsFilters();
   const [typePage, setTypePage] = useState(0);
+  const [typePageSize, setTypePageSize] = useState(TYPE_PAGE_SIZE);
 
   const summary = useSalesSummary(organization.id, resolved.params, resolved.compare);
   const series = useSalesSeries(organization.id, resolved.params, resolved.bucket, false);
@@ -131,7 +133,7 @@ function TicketsBody({ organization }: { organization: OrganizationSummary }) {
       ),
     [stockRows, directory.sessions],
   );
-  const typePageRows = typeRows.slice(typePage * TYPE_PAGE_SIZE, typePage * TYPE_PAGE_SIZE + TYPE_PAGE_SIZE);
+  const typePageRows = typeRows.slice(typePage * typePageSize, typePage * typePageSize + typePageSize);
 
   // Còn bán được: chỉ tính suất chưa diễn. Chỗ trống của một suất đã diễn xong không còn là hàng.
   const nowMs = Date.now();
@@ -313,12 +315,17 @@ function TicketsBody({ organization }: { organization: OrganizationSummary }) {
                   },
                 ]}
               />
-              <Pagination
+              <Paginator
                 page={typePage}
-                received={typePageRows.length}
-                pageSize={TYPE_PAGE_SIZE}
-                onChange={setTypePage}
-                label={`${formatNumber(typeRows.length)} loại vé · trang ${typePage + 1}`}
+                pageSize={typePageSize}
+                total={typeRows.length}
+                noun="loại vé"
+                pageSizeOptions={ADMIN_PAGE_SIZES}
+                onPageChange={setTypePage}
+                onPageSizeChange={(size) => {
+                  setTypePageSize(size);
+                  setTypePage(0);
+                }}
               />
             </>
           )}
@@ -517,6 +524,7 @@ function RecentOrders({
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(ORDER_PAGE_SIZE);
   const debounced = useDebouncedValue(query, 350);
 
   // Bộ lọc chung đổi thì trang 4 của kết quả cũ không còn nghĩa. So trong lúc render (không qua
@@ -534,9 +542,9 @@ function RecentOrders({
       statuses: status ? [status as StatsOrderStatus] : undefined,
       query: debounced.trim() || undefined,
       page,
-      size: ORDER_PAGE_SIZE,
+      size: pageSize,
     }),
-    [params, status, debounced, page],
+    [params, status, debounced, page, pageSize],
   );
   const orders = useStatsOrders(organizationId, listParams);
   const rows = useMemo(() => orders.data?.rows ?? [], [orders.data]);
@@ -612,12 +620,18 @@ function RecentOrders({
               { key: 'created', header: 'Thời điểm', cell: (row) => formatDateTime(row.createdAt) },
             ]}
           />
-          <Pagination
+          {/* Phân trang ở server: backend trả tổng số đơn khớp bộ lọc, nên biết được số trang. */}
+          <Paginator
             page={page}
-            received={rows.length}
-            pageSize={ORDER_PAGE_SIZE}
-            onChange={setPage}
-            label={`Trang ${page + 1} / ${Math.max(1, Math.ceil((orders.data?.total ?? 0) / ORDER_PAGE_SIZE))}`}
+            pageSize={pageSize}
+            total={orders.data?.total ?? 0}
+            noun="đơn"
+            pageSizeOptions={ADMIN_PAGE_SIZES}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(0);
+            }}
           />
         </div>
       )}

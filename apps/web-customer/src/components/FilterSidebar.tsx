@@ -66,6 +66,7 @@ export function FilterSidebar({
           options={cityOptions}
           active={city}
           hrefFor={(value) => linkWith({ city: value, page: 0 })}
+          columns={2}
         />
       ) : null}
     </aside>
@@ -77,16 +78,19 @@ function Group({
   options,
   active,
   hrefFor,
+  columns = 1,
 }: {
   title: string;
   options: QuickFilterOption[];
   active: string;
   hrefFor: (value: string) => string;
+  /** Danh sách dài thì xếp hai cột cho cột lọc không dài quá lưới kết quả. */
+  columns?: 1 | 2;
 }) {
   return (
     <section className={styles.group}>
       <h3 className={styles.groupTitle}>{title}</h3>
-      <div className={styles.options}>
+      <div className={columns === 2 ? styles.optionsGrid : styles.options}>
         {options.map((option) => {
           const selected = option.value === active;
           return (

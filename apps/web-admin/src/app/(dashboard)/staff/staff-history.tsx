@@ -1,7 +1,16 @@
 'use client';
 
 import { useAuditLogs, useHasPermission, useOrganizationMembers, type AuditEntry, type StaffMember } from '@nexaticket/ts-sdk';
-import { Badge, Section, Table, auditActionLabel, formatDateTime } from '@nexaticket/ui';
+import {
+  ADMIN_PAGE_SIZES,
+  Badge,
+  Paginator,
+  Section,
+  Table,
+  auditActionLabel,
+  formatDateTime,
+  usePagedRows,
+} from '@nexaticket/ui';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
@@ -39,6 +48,7 @@ export function StaffHistory({ organizationId, staff }: { organizationId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps -- đủ khi dữ liệu từng truy vấn đổi
     [invited.data, resent.data, cancelled.data, reassigned.data, created.data, pinReset.data, locked.data, expired.data],
   );
+  const { pageRows, paginator } = usePagedRows(rows);
 
   const staffName = useMemo(() => new Map(staff.map((item) => [item.userId, item.fullName ?? item.email])), [staff]);
   const memberName = useMemo(
@@ -60,7 +70,7 @@ export function StaffHistory({ organizationId, staff }: { organizationId: string
     >
       <Table<AuditEntry>
         caption="Lịch sử mời và phân công nhân viên soát vé"
-        rows={rows}
+        rows={pageRows}
         rowKey={(row) => row.id}
         loading={invited.isPending || resent.isPending || cancelled.isPending || reassigned.isPending}
         emptyTitle="Chưa có thao tác nào"
@@ -87,6 +97,9 @@ export function StaffHistory({ organizationId, staff }: { organizationId: string
           },
         ]}
       />
+      {rows.length > 0 ? (
+        <Paginator {...paginator} noun="thao tác" pageSizeOptions={ADMIN_PAGE_SIZES} />
+      ) : null}
     </Section>
   );
 }

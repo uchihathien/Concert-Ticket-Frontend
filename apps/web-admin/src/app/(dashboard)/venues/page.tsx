@@ -9,6 +9,7 @@ import {
   type OrganizationSummary,
 } from '@nexaticket/ts-sdk';
 import {
+  ADMIN_PAGE_SIZES,
   Badge,
   Button,
   EmptyState,
@@ -17,12 +18,14 @@ import {
   Input,
   Modal,
   PageHeader,
+  Paginator,
   Panel,
   Select,
   Skeleton,
   foldText,
   formatNumber,
   matchesText,
+  usePagedRows,
   useToast,
 } from '@nexaticket/ui';
 import { useMemo, useState } from 'react';
@@ -71,6 +74,8 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
       ]),
     );
   }, [venues.data, venueQuery]);
+  // Mỗi địa điểm là một khối lớn kèm danh sách khu: vài chục khối liền nhau là một trang cuộn mãi.
+  const { pageRows: venueRows, paginator } = usePagedRows(visibleVenues, { resetKey: venueQuery });
 
   const submitVenue = (formData: FormData) => {
     createVenue.mutate(
@@ -146,7 +151,7 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
             />
           ) : null}
 
-          {visibleVenues.map((venue) => (
+          {venueRows.map((venue) => (
             <Panel key={venue.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -200,6 +205,9 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
               )}
             </Panel>
           ))}
+          {visibleVenues.length > 0 ? (
+            <Paginator {...paginator} noun="địa điểm" pageSizeOptions={ADMIN_PAGE_SIZES} />
+          ) : null}
         </div>
       )}
 

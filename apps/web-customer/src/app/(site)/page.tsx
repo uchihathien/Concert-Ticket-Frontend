@@ -6,6 +6,7 @@ import {
   EventCard,
   coverGradient,
   eventCategoryLabel,
+  eventScheduleLabel,
   formatDate,
   formatNumber,
   formatTime,
@@ -437,7 +438,7 @@ function toCard(event: PublicEventCard) {
         href={`/events/${event.slug}`}
         title={event.title}
         tag={eventCategoryLabel(event.category)}
-        dateLabel={event.nextSessionAt ? formatDate(event.nextSessionAt) : 'Chưa có suất'}
+        dateLabel={eventScheduleLabel(event)}
         venueLabel={event.venueName ?? event.city ?? '—'}
         fromPriceVnd={event.fromPriceVnd}
         imageUrl={event.posterUrl ?? undefined}

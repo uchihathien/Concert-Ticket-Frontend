@@ -52,7 +52,7 @@
 .option {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 var(--nt-space-2);
   border-radius: var(--nt-radius);
   color: var(--nt-text);
@@ -71,6 +71,20 @@
   font-weight: 600;
 }
 
+/* Danh sách dài (thành phố) xếp hai cột: một cột 11 mục làm cột lọc dài hơn cả lưới kết quả,
+   để lại khoảng trống lớn bên dưới ở trang ít sự kiện. */
+.optionsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--nt-space-1);
+}
+
+.optionsGrid .option {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Màn hẹp: cột dọc thành ba hàng chip cuộn ngang, đặt phía trên lưới. Cuộn qua cả cột lọc mới
    thấy sự kiện đầu tiên là lý do người ta thoát trang. */
 @media (max-width: 900px) {
@@ -79,7 +93,9 @@
     padding: var(--nt-space-3);
   }
 
-  .options {
+  .options,
+  .optionsGrid {
+    display: flex;
     flex-direction: row;
     gap: var(--nt-space-2);
     overflow-x: auto;
@@ -88,7 +104,8 @@
     padding-bottom: 2px;
   }
 
-  .options::-webkit-scrollbar {
+  .options::-webkit-scrollbar,
+  .optionsGrid::-webkit-scrollbar {
     display: none;
   }
 

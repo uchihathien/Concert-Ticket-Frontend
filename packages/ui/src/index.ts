@@ -63,7 +63,12 @@ export { AccountScreen, AccountSection } from './components/AccountScreen';
 export type { AccountScreenProps, AccountSectionProps } from './components/AccountScreen';
 
 export { AppShell, BrandSuffix, PageHeader, Panel, SidebarAccount } from './components/AppShell';
-export type { AppNavItem, AppShellProps, PageHeaderProps, SidebarAccountProps } from './components/AppShell';
+export type {
+  AppNavItem,
+  AppShellProps,
+  PageHeaderProps,
+  SidebarAccountProps,
+} from './components/AppShell';
 
 export { AuditChange } from './components/AuditChange';
 export type { AuditChangeProps } from './components/AuditChange';
@@ -105,6 +110,10 @@ export type {
   SectionProps,
   StatCardProps,
 } from './components/Dashboard';
+
+export { eventScheduleLabel } from './event-schedule';
+export { ADMIN_PAGE_SIZES, Paginator, pageSlots, usePagedRows } from './components/Paginator';
+export type { PageSlot, PaginatorLinkProps, PaginatorProps } from './components/Paginator';
 
 export { Countdown } from './components/Countdown';
 export type { CountdownProps } from './components/Countdown';

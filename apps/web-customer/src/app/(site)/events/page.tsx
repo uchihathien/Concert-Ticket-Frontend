@@ -5,12 +5,13 @@ import {
   EmptyState,
   EventCard,
   eventCategoryLabel,
-  formatDate,
+  eventScheduleLabel,
   quickFilterParams,
 } from '@nexaticket/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { EventsPager } from '@/components/EventsPager';
 import { FilterSidebar } from '@/components/FilterSidebar';
+import { DEFAULT_EVENT_PAGE_SIZE, eventPageSize } from '@/lib/event-paging';
 import { serverApi } from '@/lib/server-api';
 import styles from './events.module.css';
 import { SavableCard } from '@/components/SaveEventButton';
@@ -22,8 +23,6 @@ export const metadata: Metadata = {
 
 /** Backend đặt Cache-Control 2 phút; ISR khớp theo để hai lớp cache không đá nhau. */
 export const revalidate = 120;
-
-const PAGE_SIZE = 24;
 
 /**
  * C-LIST — search params là nguồn chân lý duy nhất.
@@ -53,6 +52,7 @@ export default async function EventsPage({
   const when = read('when', 'all');
   const price = read('price', 'all');
   const page = Math.max(0, Number.parseInt(read('page', '0'), 10) || 0);
+  const pageSize = eventPageSize(read('size', ''));
 
   const result = await listPublicEvents(serverApi, {
     ...(query ? { query } : {}),
@@ -62,22 +62,22 @@ export default async function EventsPage({
     // client vì "cuối tuần" phụ thuộc hôm nay là thứ mấy ở Việt Nam — xem `quickFilterParams`.
     ...quickFilterParams(when, price),
     page,
-    size: PAGE_SIZE,
+    size: pageSize,
   });
 
   const items = result.items;
   const total = result.total;
-  const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
   const linkWith = (patch: Record<string, string | number>) => {
     const next = new URLSearchParams();
-    const merged = { q: query, category, city, when, price, page, ...patch };
+    const merged = { q: query, category, city, when, price, page, size: pageSize, ...patch };
     if (merged.q) next.set('q', String(merged.q));
     if (merged.category !== 'all') next.set('category', String(merged.category));
     if (merged.city !== 'all') next.set('city', String(merged.city));
     if (merged.when !== 'all') next.set('when', String(merged.when));
     if (merged.price !== 'all') next.set('price', String(merged.price));
     if (Number(merged.page) > 0) next.set('page', String(merged.page));
+    if (Number(merged.size) !== DEFAULT_EVENT_PAGE_SIZE) next.set('size', String(merged.size));
     const search = next.toString();
     return search ? `/events?${search}` : '/events';
   };
@@ -120,39 +120,28 @@ export default async function EventsPage({
               <div className={styles.grid}>
                 {items.map((event) => (
                   <SavableCard key={event.slug} slug={event.slug} title={event.title}>
-                  <EventCard
-                    href={`/events/${event.slug}`}
-                    title={event.title}
-                    tag={eventCategoryLabel(event.category)}
-                    dateLabel={
-                      event.nextSessionAt ? formatDate(event.nextSessionAt) : 'Chưa có suất'
-                    }
-                    venueLabel={event.venueName ?? event.city ?? '—'}
-                    fromPriceVnd={event.fromPriceVnd}
-                    imageUrl={event.posterUrl ?? undefined}
-                    coverSeed={event.slug}
-                  />
+                    <EventCard
+                      href={`/events/${event.slug}`}
+                      title={event.title}
+                      tag={eventCategoryLabel(event.category)}
+                      dateLabel={eventScheduleLabel(event)}
+                      venueLabel={event.venueName ?? event.city ?? '—'}
+                      fromPriceVnd={event.fromPriceVnd}
+                      imageUrl={event.posterUrl ?? undefined}
+                      coverSeed={event.slug}
+                    />
                   </SavableCard>
                 ))}
               </div>
 
-              {lastPage > 0 ? (
-                <nav className={styles.pager} aria-label="Phân trang">
-                  {page > 0 ? (
-                    <Link href={linkWith({ page: page - 1 })}>← Trang trước</Link>
-                  ) : (
-                    <span />
-                  )}
-                  <span className={styles.pagerStatus}>
-                    Trang {page + 1} / {lastPage + 1}
-                  </span>
-                  {page < lastPage ? (
-                    <Link href={linkWith({ page: page + 1 })}>Trang sau →</Link>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
-              ) : null}
+              <EventsPager
+                basePath="/events"
+                // Bộ lọc hiện tại, không kèm `page`/`size` — thanh phân trang tự ghép hai tham số đó.
+                query={linkWith({ page: 0, size: DEFAULT_EVENT_PAGE_SIZE }).split('?')[1] ?? ''}
+                page={page}
+                pageSize={pageSize}
+                total={total}
+              />
             </>
           )}
         </div>

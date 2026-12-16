@@ -15,6 +15,7 @@ import {
   type PromotionUsage,
 } from '@nexaticket/ts-sdk';
 import {
+  ADMIN_PAGE_SIZES,
   Badge,
   Button,
   DateTimeField,
@@ -23,6 +24,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Paginator,
   Select,
   Table,
   errorMessage,
@@ -30,6 +32,7 @@ import {
   formatNumber,
   formatVnd,
   isoToVnLocal,
+  usePagedRows,
   useToast,
   vnLocalToIso,
   type TableColumn,
@@ -79,6 +82,8 @@ function PromotionsContent({ organization }: { organization: OrganizationSummary
   const toast = useToast();
   const organizationId = organization.id;
   const promotions = usePromotions(organizationId);
+  const allPromotions = useMemo(() => promotions.data ?? [], [promotions.data]);
+  const { pageRows: promotionRows, paginator } = usePagedRows(allPromotions);
   const usage = usePromotionUsage(organizationId);
   const update = useUpdatePromotion(organizationId);
   const remove = useDeletePromotion(organizationId);
@@ -230,13 +235,18 @@ function PromotionsContent({ organization }: { organization: OrganizationSummary
           action={<Button onClick={() => setEditing('new')}>Tạo mã đầu tiên</Button>}
         />
       ) : (
-        <Table
-          caption="Mã khuyến mãi"
-          columns={columns}
-          rows={promotions.data ?? []}
-          rowKey={(p) => p.id}
-          loading={promotions.isPending}
-        />
+        <div>
+          <Table
+            caption="Mã khuyến mãi"
+            columns={columns}
+            rows={promotionRows}
+            rowKey={(p) => p.id}
+            loading={promotions.isPending}
+          />
+          {allPromotions.length > 0 ? (
+            <Paginator {...paginator} noun="mã" pageSizeOptions={ADMIN_PAGE_SIZES} />
+          ) : null}
+        </div>
       )}
 
       {editing ? (

@@ -10,6 +10,7 @@ import {
   type OrganizationSummary,
 } from '@nexaticket/ts-sdk';
 import {
+  ADMIN_PAGE_SIZES,
   Badge,
   Button,
   EVENT_CATEGORIES,
@@ -19,6 +20,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Paginator,
   RowActions,
   Select,
   StatCard,
@@ -29,6 +31,7 @@ import {
   formatNumber,
   foldText,
   matchesText,
+  usePagedRows,
   useToast,
 } from '@nexaticket/ui';
 import {
@@ -144,6 +147,12 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
     });
     return filtered.sort((a, b) => (descending ? -compare(a, b, sortKey) : compare(a, b, sortKey)));
   }, [data, query, status, category, venue, session, sortKey, descending]);
+
+  // Phân trang sau lọc và sắp xếp: trang 2 là trang 2 của KẾT QUẢ ĐÃ LỌC theo thứ tự đang chọn.
+  // Đổi bộ lọc hay cách sắp xếp thì về trang đầu.
+  const { pageRows, paginator } = usePagedRows(visible, {
+    resetKey: [query, status, category, venue, session, sortKey, descending],
+  });
 
   /** Địa điểm dựng từ chính dữ liệu đang có, không từ danh sách địa điểm của tổ chức: bảng này chỉ
       lọc được những gì nó đang hiển thị, và một mục chọn ra 0 dòng là một mục gây bực. */
@@ -332,7 +341,7 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
             <Table<AdminEventRow>
               caption="Danh sách sự kiện"
               loading={loading}
-              rows={visible}
+              rows={pageRows}
               rowKey={(row) => row.id}
               // Bấm vào dòng là XEM sự kiện bán thế nào — việc người ta làm nhiều nhất ở bảng này.
               // Đường sửa suất và giá vẫn là một nút riêng ở cột cuối.
@@ -440,6 +449,9 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
                 },
               ]}
             />
+            {!loading && visible.length > 0 ? (
+              <Paginator {...paginator} noun="sự kiện" pageSizeOptions={ADMIN_PAGE_SIZES} />
+            ) : null}
           </div>
         </>
       )}
