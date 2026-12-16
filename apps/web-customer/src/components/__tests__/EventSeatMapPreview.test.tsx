@@ -1,5 +1,5 @@
 import type { FloorPlan, FloorPlanZone, PublicSession } from '@nexaticket/ts-sdk';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventSeatMapPreview } from '../EventSeatMapPreview';
@@ -225,10 +225,21 @@ describe('EventSeatMapPreview', () => {
       }),
     );
 
-    // Sơ đồ tĩnh là hình vẽ từ mô hình (lấy tên sân của mô hình), không phải mặt bằng của backend.
-    expect(
-      await screen.findByRole('img', { name: /Sơ đồ chỗ Sân vận động Quốc gia Mỹ Đình/ }),
-    ).toBeInTheDocument();
+    // Sơ đồ 2D vẽ từ mô hình (lấy tên sân của mô hình), không phải mặt bằng của backend — và bấm
+    // được: bấm một block CAT 1 là chọn đúng mã khu tồn kho CAT1 ở bảng giá.
+    const map = await screen.findByRole('group', {
+      name: /Sơ đồ chỗ Sân vận động Quốc gia Mỹ Đình/,
+    });
+    const priceRow = () =>
+      within(screen.getByRole('list', { name: 'Hạng vé' })).getByRole('button', { name: /CAT 1/ });
+    const cat1Block = map.querySelector<SVGGElement>('[data-zone-code="CAT1"]')!;
+    expect(cat1Block).not.toBeNull();
+    await user.click(cat1Block);
+    expect(priceRow()).toHaveAttribute('aria-pressed', 'true');
+    expect(cat1Block).toHaveAttribute('aria-pressed', 'true');
+    // Bấm lại là bỏ chọn, như ở bảng giá.
+    await user.click(cat1Block);
+    expect(priceRow()).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Góc nhìn 3D' }));
     const row = screen.getByRole('button', { name: /CAT 1/ });

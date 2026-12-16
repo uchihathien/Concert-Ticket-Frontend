@@ -37,19 +37,78 @@ const points = (polygon: Point2[]) =>
  * hỏi bản quyền không cần thiết. Quan trọng hơn: hình này và khung 3D sinh ra từ CÙNG một bộ số,
  * nên khu nào ở đâu trên sơ đồ thì đúng ở đó trong mô hình. Hai nguồn riêng thì sớm muộn cũng lệch.
  *
- * <h3>Không tương tác</h3>
+ * <h3>Bấm để chọn khu</h3>
  *
- * Đây là "ảnh": không bấm, không phóng to. Muốn ngồi thử một khu thì chuyển sang khung 3D — để
- * hai cách xem không giẫm vai nhau. Tên khu vẫn nằm trong `<title>` cho ai rê chuột qua.
+ * Có `onSelectZone` thì mỗi khu là một nút: bấm (hoặc Enter/Space) là chọn đúng mã khu tồn kho của
+ * khối đó — khách không phải nhìn sơ đồ rồi tự dò trong danh sách. Mọi khối cùng mã khu sáng viền
+ * cùng lúc. Khối không bán (xám) không bấm được. Tên khu in ngay trên khối nếu đủ chỗ.
  *
  * Không nhập `three`, nên nằm được trong gói đầu trang.
  */
-export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
-  const zones = venue.zones.map((zone) => ({
-    zone,
-    polygon: outline(venue, zone),
-    category: categoryOf(venue, zone),
-  }));
+export interface VenueMap2DProps {
+  venue: VenueEvent3D;
+  /** Mã khu tồn kho của một khối (lấy từ `Venue3DBinding.zoneCodeOf`); thiếu thì sơ đồ chỉ để xem. */
+  zoneCodeOf?: (zoneId: string) => string | null;
+  /** Khách bấm một khối: nhận mã khu tồn kho. */
+  onSelectZone?: (zoneCode: string) => void;
+  /** Mã khu đang chọn / đã có vé — các khối của chúng sáng viền. */
+  highlightedZones?: ReadonlySet<string>;
+  /** Một dòng hướng dẫn dưới sơ đồ. */
+  hint?: string;
+  /**
+   * Tên hiển thị của một mã khu (đúng tên ở bảng giá bên cạnh). Thiếu thì dùng tên khối trong mô
+   * hình — với mô hình dựng tay đó thường là mã khu, khách khó đối chiếu với bảng giá.
+   */
+  labelOf?: (zoneCode: string) => string | undefined;
+}
+
+/** Tâm khối bao và bề ngang/cao của một đa giác — đủ để đặt và co nhãn. */
+function box(polygon: Point2[]) {
+  const xs = polygon.map(([x]) => x);
+  const zs = polygon.map(([, z]) => z);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, width: x1 - x0, height: z1 - z0 };
+}
+
+/** Trọng tâm diện tích — khối cong (cung khán đài) thì tâm khối bao rơi ra ngoài khối. */
+function centroid(polygon: Point2[]): Point2 {
+  let area = 0;
+  let cx = 0;
+  let cz = 0;
+  polygon.forEach(([x0, z0], i) => {
+    const [x1, z1] = polygon[(i + 1) % polygon.length]!;
+    const cross = x0 * z1 - x1 * z0;
+    area += cross;
+    cx += (x0 + x1) * cross;
+    cz += (z0 + z1) * cross;
+  });
+  if (Math.abs(area) < 1e-9) {
+    const b = box(polygon);
+    return [b.cx, b.cz];
+  }
+  return [cx / (3 * area), cz / (3 * area)];
+}
+
+export function VenueMap2D({
+  venue,
+  zoneCodeOf,
+  onSelectZone,
+  highlightedZones,
+  hint,
+  labelOf,
+}: VenueMap2DProps) {
+  const zones = venue.zones
+    .map((zone) => ({
+      zone,
+      polygon: outline(venue, zone),
+      category: categoryOf(venue, zone),
+      code: zone.categoryId !== null && zoneCodeOf ? zoneCodeOf(zone.id) : null,
+    }))
+    .map((entry) => ({
+      ...entry,
+      label: (entry.code !== null ? labelOf?.(entry.code) : undefined) ?? entry.zone.name,
+    }));
+  const interactive = onSelectZone !== undefined;
 
   const all = [
     ...zones.flatMap((entry) => entry.polygon),
@@ -70,29 +129,93 @@ export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
   const stageWidth =
     main.length > 0 ? Math.max(...main.map(([x]) => x)) - Math.min(...main.map(([x]) => x)) : 0;
   const stageFont = Math.min(5.5, stageWidth / 6);
+  // Cỡ chữ nhãn khu theo cỡ cả sơ đồ (≈ 11 px trên khung rộng 700 px), rồi co cho vừa khối.
+  const labelMax = (maxX - minX) / 60;
 
   return (
     <figure className={styles.map2d}>
       <svg
         className={styles.map2dSvg}
         viewBox={`${minX} ${minZ} ${maxX - minX} ${maxZ - minZ}`}
-        role="img"
+        role={interactive ? 'group' : 'img'}
         aria-label={`Sơ đồ chỗ ${venue.venueName}, sân khấu ở phía trên`}
       >
-        {zones.map(({ zone, polygon, category }) => (
-          <polygon
-            key={zone.id}
-            points={points(polygon)}
-            fill={category?.color ?? UNSOLD}
-            fillOpacity={category ? 0.92 : 0.55}
-            stroke="#070913"
-            strokeWidth={0.45}
-          >
-            <title>
-              {category ? `${zone.name} · ${category.name}` : `${zone.name} · không mở bán`}
-            </title>
-          </polygon>
-        ))}
+        {zones.map(({ zone, polygon, category, code, label: name }) => {
+          const label = category
+            ? name === category.name
+              ? name
+              : `${name} · ${category.name}`
+            : `${zone.name} · không mở bán`;
+          const picked = code !== null && (highlightedZones?.has(code) ?? false);
+          const shape = (
+            <polygon
+              points={points(polygon)}
+              fill={category?.color ?? UNSOLD}
+              fillOpacity={category ? 0.92 : 0.55}
+              stroke={picked ? '#ffffff' : '#070913'}
+              strokeWidth={picked ? 3 : 0.45}
+              vectorEffect={picked ? 'non-scaling-stroke' : undefined}
+            >
+              <title>{label}</title>
+            </polygon>
+          );
+          if (!interactive || code === null) return <g key={zone.id}>{shape}</g>;
+          const select = () => onSelectZone(code);
+          return (
+            <g
+              key={zone.id}
+              role="button"
+              tabIndex={0}
+              aria-label={name === code ? code : `${name} (${code})`}
+              aria-pressed={picked}
+              data-zone-code={code}
+              className={styles.map2dZone}
+              onClick={select}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  select();
+                }
+              }}
+            >
+              {shape}
+            </g>
+          );
+        })}
+
+        {/* Nhãn khu: in lên khối nếu chữ vừa, khối quá nhỏ thì thôi (tên vẫn có khi rê chuột). */}
+        {zones.map(({ zone, polygon, category, label: name }) => {
+          if (!category) return null;
+          const { width, height } = box(polygon);
+          // Khối cao và hẹp (dãy ghế dọc hai bên) thì in chữ dọc, theo chiều dài của khối.
+          const sizeFor = (along: number, across: number) =>
+            Math.min(labelMax, (along * 0.9) / (name.length * 0.62), across * 0.6);
+          const flat = sizeFor(width, height);
+          const upright = sizeFor(height, width);
+          const vertical = upright > flat * 1.2;
+          const fit = vertical ? upright : flat;
+          if (fit < labelMax * 0.6) return null;
+          const [x, z] = centroid(polygon);
+          return (
+            <text
+              key={`label-${zone.id}`}
+              x={x}
+              y={z}
+              transform={vertical ? `rotate(-90 ${x.toFixed(2)} ${z.toFixed(2)})` : undefined}
+              fontSize={fit}
+              fontWeight={700}
+              fill="#ffffff"
+              stroke="#070913"
+              strokeWidth={fit * 0.18}
+              paintOrder="stroke"
+              textAnchor="middle"
+              dominantBaseline="central"
+              pointerEvents="none"
+            >
+              {name}
+            </text>
+          );
+        })}
 
         {venue.stage.platforms.map((platform, index) => (
           <polygon
@@ -135,11 +258,12 @@ export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
       </svg>
 
       <figcaption>
+        {hint ? <p className={styles.map2dHint}>{hint}</p> : null}
         <ul className={styles.map2dLegend}>
           {venue.categories.map((category) => (
             <li key={category.id}>
               <span className={styles.dot} style={{ background: category.color }} />
-              {category.name}
+              {(category.zoneCode ? labelOf?.(category.zoneCode) : undefined) ?? category.name}
             </li>
           ))}
         </ul>

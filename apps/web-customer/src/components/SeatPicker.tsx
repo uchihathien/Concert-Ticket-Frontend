@@ -35,6 +35,7 @@ import {
   Venue3DZoneButton,
   useSeatPicker3D,
 } from './venue-3d/Venue3DPanel';
+import { VenueMap2D } from './venue-3d/VenueMap2D';
 import { tierLabel } from '@nexaticket/ui';
 import { zoneColorsByPrice, type ZonePrice } from '@nexaticket/ui/zone-pricing';
 
@@ -275,6 +276,22 @@ export function SeatPicker({
     offers,
   );
 
+  /**
+   * Bấm thẳng lên sơ đồ là chọn khu: thêm 1 vé nếu khu chưa có vé nào, rồi đưa khách xuống đúng
+   * dòng của khu ấy để chỉnh số lượng. Dùng chung cho sơ đồ mặt bằng và sơ đồ vẽ từ mô hình.
+   */
+  function pickZoneFromMap(zoneCode: string) {
+    const offer = offers.find((candidate) => candidate.zoneCode === zoneCode);
+    if (!offer || offer.available <= 0) return;
+    if ((quantities[zoneCode] ?? 0) === 0) setQuantity(zoneCode, 1);
+    const row = document.getElementById(`zone-row-${zoneCode}`);
+    // Khu nằm trong một nhóm giá đang gập thì mở nhóm ra trước, nếu không cuộn tới đâu cũng không
+    // thấy.
+    const group = row?.closest('details');
+    if (group) group.open = true;
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   function setQuantity(zoneCode: string, quantity: number) {
     setFailure(null);
     setQuantities((current) => ({ ...current, [zoneCode]: Math.max(0, quantity) }));
@@ -360,20 +377,27 @@ export function SeatPicker({
       <div className={styles.map}>
         {soldOut ? <p className={styles.soldOut}>Suất này đã bán hết.</p> : null}
 
-        {seatMapImageUrl ? (
+        {venue3d?.source === 'hand-built' ? (
           <figure className={styles.planFigure}>
-            {/*
-              `<img>` chứ không `next/image`: ảnh đến từ kho vật thể, tên miền do cấu hình quyết
-              định nên không khai trước được trong `images.remotePatterns`.
-            */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className={styles.planImage}
-              src={seatMapImageUrl}
-              alt={`Sơ đồ chỗ ${eventTitle}`}
+            <VenueMap2D
+              venue={venue3d.venue}
+              zoneCodeOf={venue3d.zoneCodeOf}
+              highlightedZones={pickedZones}
+              onSelectZone={pickZoneFromMap}
+              labelOf={(code) => offers.find((offer) => offer.zoneCode === code)?.name}
+              hint="Bấm vào một khu để thêm 1 vé ở khu đó. Khu bạn đã chọn vé được viền sáng."
             />
             <figcaption className={styles.planCaption}>
-              Sơ đồ do ban tổ chức cung cấp. Chọn khu ở danh sách bên dưới.
+              Sơ đồ vẽ theo sơ đồ chỗ của chương trình. Chọn khu trên sơ đồ hoặc ở danh sách bên
+              dưới — hệ thống tự xếp ghế tốt nhất còn trống.
+              {seatMapImageUrl ? (
+                <>
+                  {' '}
+                  <a href={seatMapImageUrl} target="_blank" rel="noreferrer">
+                    Xem ảnh sơ đồ gốc
+                  </a>
+                </>
+              ) : null}
             </figcaption>
           </figure>
         ) : canDrawMap && floorPlan ? (
@@ -388,24 +412,36 @@ export function SeatPicker({
               viewerControls
               note="Sơ đồ minh hoạ vị trí các khu"
               hint="Bấm vào một khu để thêm 1 vé ở khu đó. Khu bạn đã chọn vé được tô màu."
-              onSelectZone={(zoneCode) => {
-                // Bấm thẳng lên sơ đồ là chọn khu: thêm 1 vé nếu khu chưa có vé nào, rồi đưa khách
-                // xuống đúng dòng của khu ấy để chỉnh số lượng.
-                const offer = offers.find((candidate) => candidate.zoneCode === zoneCode);
-                if (!offer || offer.available <= 0) return;
-                if ((quantities[zoneCode] ?? 0) === 0) setQuantity(zoneCode, 1);
-                const row = document.getElementById(`zone-row-${zoneCode}`);
-                // Khu nằm trong một nhóm giá đang gập thì mở nhóm ra trước, nếu không cuộn tới đâu
-                // cũng không thấy.
-                const group = row?.closest('details');
-                if (group) group.open = true;
-                row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }}
+              onSelectZone={pickZoneFromMap}
               label={`Sơ đồ khán phòng ${floorPlan.venueName}`}
             />
             <figcaption className={styles.planCaption}>
               Sơ đồ giúp bạn xem vị trí các khu. Chọn khu và số lượng ở danh sách bên dưới — hệ
               thống tự xếp ghế tốt nhất còn trống.
+              {seatMapImageUrl ? (
+                <>
+                  {' '}
+                  <a href={seatMapImageUrl} target="_blank" rel="noreferrer">
+                    Xem ảnh sơ đồ gốc
+                  </a>
+                </>
+              ) : null}
+            </figcaption>
+          </figure>
+        ) : seatMapImageUrl ? (
+          <figure className={styles.planFigure}>
+            {/*
+              `<img>` chứ không `next/image`: ảnh đến từ kho vật thể, tên miền do cấu hình quyết
+              định nên không khai trước được trong `images.remotePatterns`.
+            */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={styles.planImage}
+              src={seatMapImageUrl}
+              alt={`Sơ đồ chỗ ${eventTitle}`}
+            />
+            <figcaption className={styles.planCaption}>
+              Sơ đồ do ban tổ chức cung cấp. Chọn khu ở danh sách bên dưới.
             </figcaption>
           </figure>
         ) : null}

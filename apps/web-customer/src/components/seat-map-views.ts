@@ -7,7 +7,8 @@ import type { FloorPlan } from '@nexaticket/ts-sdk';
  *
  * <h3>Bốn cách hiển thị</h3>
  *
- * - `image` (STATIC_IMAGE): ảnh sơ đồ ban tổ chức tải lên. Có là ưu tiên, và không bao giờ bị thay.
+ * - `image` (STATIC_IMAGE): ảnh sơ đồ ban tổ chức tải lên. Có thì luôn xem được, nhưng đứng SAU
+ *   sơ đồ bấm được: ảnh không bấm chọn khu được, khách phải nhìn ảnh rồi tự dò trong danh sách.
  * - `2d` (INTERACTIVE_2D): sơ đồ SVG vẽ từ toạ độ khu.
  * - `3d` (INTERACTIVE_3D): mô hình dựng từ chính toạ độ đó (hoặc mô hình dựng tay).
  * - không cách nào (FALLBACK): chỉ bảng giá, kèm một dòng nói rõ là chưa có sơ đồ vị trí.
@@ -124,11 +125,12 @@ export function resolveSeatMapViews({
 }: SeatMapViewsInput): SeatMapViews {
   const geometry = planGeometry(floorPlan);
   const views: SeatMapView[] = [];
-  if (seatMapImageUrl) views.push('image');
+  // Ảnh luôn xếp cuối: sơ đồ bấm được (2D) là mặc định khi có.
+  const withImage = () => (seatMapImageUrl ? [...views, 'image' as const] : views);
 
   if (handBuilt) {
     views.push('2d', '3d');
-    return { views, geometry, illustrative: false };
+    return { views: withImage(), geometry, illustrative: false };
   }
 
   const zones = floorPlan?.zones ?? [];
@@ -136,7 +138,7 @@ export function resolveSeatMapViews({
   const usable = !standingOnly && (geometry === 'placed' || geometry === 'partial');
   if (usable) views.push('2d');
   if (!standingOnly && geometry === 'placed') views.push('3d');
-  return { views, geometry, illustrative: true };
+  return { views: withImage(), geometry, illustrative: true };
 }
 
 /** Nhãn nút chuyển cách xem — dùng đúng ba tên khách thấy ở mọi nơi. */
