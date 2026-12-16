@@ -13,6 +13,7 @@ import {
   formatVnd,
 } from '@nexaticket/ui';
 import Link from 'next/link';
+import { CategoryDiscovery } from '@/components/CategoryDiscovery';
 import { HeroCarousel, type HeroSlide } from '@/components/HeroCarousel';
 import { OpenAssistantButton } from '@/components/OpenAssistantButton';
 import { SavableCard } from '@/components/SaveEventButton';
@@ -27,7 +28,7 @@ import styles from './page.module.css';
  *
  *   1. Mở đầu: tiêu đề cỡ áp phích + số liệu thật từ catalog + hai nút viên thuốc.
  *   2. Băng rôn xoay vòng — nằm trong màn hình đầu: nội dung vẫn đi trước thương hiệu.
- *   3. Chip thể loại → lưới "Mới mở bán" → dải "Đang hot".
+ *   3. Dải sáng "khám phá theo thể loại" (`CategoryDiscovery`) → lưới "Mới mở bán" → dải "Đang hot".
  *   4. Hai thẻ gradient: trợ lý AI và lối vào cho ban tổ chức.
  *   5. Các dải theo thể loại → "Sắp diễn ra" dạng lịch diễn (đổi chế độ hiển thị để ngắt nhịp).
  *
@@ -60,15 +61,6 @@ const CATEGORY_ROWS = [
   { category: 'san-khau', title: 'Sân khấu & Nghệ thuật' },
   { category: 'the-thao', title: 'Thể thao' },
 ] as const;
-
-/** Mô tả ngắn cho từng thể loại — cho thẻ danh mục có chữ để đọc, không chỉ là một cái tên. */
-const CATEGORY_BLURBS: Record<string, string> = {
-  'nhac-song': 'Đêm nhạc, liveshow, lễ hội âm nhạc',
-  'san-khau': 'Kịch, nhạc kịch, ballet, hài độc thoại',
-  'the-thao': 'Giải đấu, chạy bộ, trận đấu đỉnh cao',
-  'hoi-thao': 'Hội thảo, workshop, triển lãm',
-  khac: 'Những trải nghiệm không nằm trong khuôn',
-};
 
 /** Ngày trong lịch diễn — cùng múi giờ với `formatDate` để thẻ và lịch không lệch nhau một ngày. */
 const AGENDA_DAY = new Intl.DateTimeFormat('vi-VN', {
@@ -170,7 +162,19 @@ export default async function HomePage() {
         entry.page?.total ??
         (listedAll ? latest.items.filter((event) => event.category === entry.value).length : null),
     }))
-    .filter(({ count }) => count === null || count > 0);
+    .filter(({ count }) => count === null || count > 0)
+    .map((entry) => ({
+      value: entry.value,
+      label: entry.label,
+      count: entry.count,
+      // Ảnh thẻ là poster của một sự kiện thật trong thể loại: trước hết từ lượt gọi riêng của
+      // thể loại, rồi từ danh sách chính (lượt riêng chỉ lấy 1 sự kiện ở vài thể loại, và có thể
+      // hỏng). Không có ảnh nào thì thẻ dùng nền màu — không ảnh minh hoạ, không placeholder.
+      imageUrl:
+        [...(entry.page?.items ?? []), ...latest.items].find(
+          (event) => event.category === entry.value && event.posterUrl,
+        )?.posterUrl ?? null,
+    }));
   const featured = latest.items.slice(0, 8);
   // "Tạo sự kiện" dẫn sang app của ban tổ chức — khác app, nên là link tuyệt đối (như header).
   const organizerUrl = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
@@ -233,36 +237,7 @@ export default async function HomePage() {
       ) : null}
 
       {availableCategories.length > 0 ? (
-        <section
-          className={`${styles.container} ${styles.categories}`}
-          aria-labelledby="categories-title"
-        >
-          <SectionHead
-            id="categories-title"
-            title="Khám phá theo thể loại"
-            lead="Chọn một thể loại để xem toàn bộ sự kiện đang mở bán."
-          />
-          <ul className={styles.categoryGrid}>
-            {availableCategories.map(({ value, label, count }, index) => {
-              return (
-                <li key={value} className={index === 0 ? styles.categoryLead : undefined}>
-                  <Link className={styles.categoryCard} href={`/events?category=${value}`}>
-                    <span className={styles.categoryCount}>
-                      {count === null ? 'Xem sự kiện' : `${formatNumber(count)} sự kiện`}
-                    </span>
-                    <span className={styles.categoryBody}>
-                      <span className={styles.categoryName}>{label}</span>
-                      <span className={styles.categoryBlurb}>{CATEGORY_BLURBS[value]}</span>
-                    </span>
-                    <span className={styles.categoryArrow} aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <CategoryDiscovery id="categories-title" categories={availableCategories} />
       ) : null}
 
       {featured.length > 0 ? (

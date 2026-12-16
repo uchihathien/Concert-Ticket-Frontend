@@ -1,0 +1,455 @@
+/*
+ * "Khám phá theo thể loại" — concept CINEMATIC DISCOVERY. Xem `CategoryDiscovery.tsx`.
+ *
+ * Bảng màu riêng của khối (dải sáng giữa trang tối), khai làm biến cục bộ để không lẫn vào token
+ * chung: nền sáng #F7F7F5, thẻ than #111318, chữ mực #17191F, nhấn lime #D9FF57. Lime CHỈ đứng
+ * trên nền tối của thẻ (số thứ tự, mũi tên) — trên nền sáng nó gần như không đọc được.
+ */
+
+.band {
+  --cd-bg: #f7f7f5;
+  --cd-card: #111318;
+  --cd-card-2: #202127;
+  --cd-ink: #17191f;
+  --cd-ink-muted: #5c5f67;
+  --cd-accent: #d9ff57;
+  --cd-radius: 16px;
+  --cd-gap: 16px;
+  --cd-gutter: 24px;
+  --cd-ease: cubic-bezier(0.22, 0.7, 0.18, 1);
+
+  margin-top: var(--fx-section);
+  padding-block: clamp(56px, 7vw, 112px);
+  background: var(--cd-bg);
+  color: var(--cd-ink);
+  color-scheme: light;
+}
+
+.inner {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: var(--cd-gutter);
+}
+
+/* Đầu khối: căn trái kiểu tạp chí, link "Xem tất cả" đứng đáy bên phải. ---------------------- */
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px 48px;
+  margin-bottom: clamp(28px, 4vw, 52px);
+}
+
+.headText {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  color: var(--cd-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+
+/* line-height 1 (không thấp hơn): dấu thanh tiếng Việt cần chỗ phía trên chữ hoa. */
+.title {
+  margin: 0;
+  max-width: 13ch;
+  font-size: clamp(40px, 6.2vw, 92px);
+  font-weight: 650;
+  line-height: 1;
+  /* -0.045em: chặt hơn nữa thì dấu thanh (ả, ệ) bắt đầu chạm chữ bên cạnh. */
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.subtitle {
+  margin: 20px 0 0;
+  max-width: 44ch;
+  color: var(--cd-ink-muted);
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--cd-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Gạch chân chỉ dưới chữ, không kéo dài sang mũi tên. */
+.seeAllText {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+
+.seeAllArrow {
+  display: inline-block;
+  transition: transform 400ms var(--cd-ease);
+}
+
+.seeAll:hover .seeAllArrow {
+  transform: translateX(5px);
+}
+
+.seeAll:focus-visible {
+  outline: 2px solid var(--cd-ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+/* Lưới bất đối xứng (desktop) ------------------------------------------------------------------ */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  /* 232 + 16 + 232 = 480: thẻ lớn cao đúng bằng hai thẻ phụ xếp chồng. */
+  grid-template-rows: 232px 232px;
+  grid-auto-rows: 220px;
+  gap: var(--cd-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  display: flex;
+  min-width: 0;
+}
+
+.cell[data-slot='1'] {
+  grid-column: 1 / span 7;
+  grid-row: 1 / span 2;
+}
+
+.cell[data-slot='2'] {
+  grid-column: 8 / span 5;
+  grid-row: 1;
+}
+
+.cell[data-slot='3'] {
+  grid-column: 8 / span 5;
+  grid-row: 2;
+}
+
+.cell[data-slot='4'] {
+  grid-column: span 6;
+}
+
+/* Thiếu thể loại thì lấp chỗ trống thay vì để hở một ô. */
+.grid[data-count='1'] .cell[data-slot='1'] {
+  grid-column: 1 / -1;
+}
+
+.grid[data-count='2'] .cell[data-slot='2'] {
+  grid-row: 1 / span 2;
+}
+
+.grid[data-count='4'] .cell:last-child {
+  grid-column: 1 / -1;
+}
+
+/* Thẻ ------------------------------------------------------------------------------------------ */
+
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--cd-radius);
+  background: var(--cd-card);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--cd-ink);
+  outline-offset: 3px;
+  border-radius: var(--cd-radius);
+  box-shadow: none;
+}
+
+/* Ảnh phủ kín thẻ. Phóng to nằm ở lớp này (cả ảnh lẫn nền dự phòng), trong khung `overflow:
+   hidden` của thẻ — thẻ không đổi kích thước khi hover. */
+.media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--cd-card-2);
+  transition: transform 500ms var(--cd-ease);
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+}
+
+/* Tối dần từ dưới lên: chữ trắng ở đáy luôn đọc được, phần trên vẫn để ảnh thở. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 85%) 0%,
+    rgb(0 0 0 / 58%) 38%,
+    rgb(0 0 0 / 20%) 100%
+  );
+  transition: opacity 500ms var(--cd-ease);
+}
+
+.content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px;
+}
+
+.index {
+  margin-bottom: 4px;
+  color: var(--cd-accent);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.name {
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.blurb {
+  max-width: 40ch;
+  color: rgb(255 255 255 / 74%);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.count {
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 999px;
+  color: var(--cd-accent);
+  transition:
+    transform 500ms var(--cd-ease),
+    background-color 500ms var(--cd-ease),
+    border-color 500ms var(--cd-ease);
+}
+
+/* Thẻ lớn: tên cỡ tiêu đề phụ, nhiều khoảng thở hơn. */
+.cell[data-slot='1'] .content {
+  padding: 36px;
+}
+
+.cell[data-slot='1'] .name {
+  font-size: clamp(36px, 3.8vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.cell[data-slot='1'] .blurb {
+  font-size: 16px;
+}
+
+.cell[data-slot='1'] .foot {
+  margin-top: 18px;
+}
+
+/* Tương tác: chỉ ở thiết bị có hover thật — trên cảm ứng, thẻ đã đủ thông tin khi đứng yên. */
+@media (hover: hover) {
+  .card:hover .media {
+    transform: scale(1.05);
+  }
+
+  .card:hover .overlay {
+    opacity: 0.88;
+  }
+
+  .card:hover .arrow {
+    transform: translateX(5px);
+    border-color: rgb(217 255 87 / 55%);
+    background: rgb(217 255 87 / 10%);
+  }
+}
+
+.card:focus-visible .arrow {
+  transform: translateX(5px);
+  border-color: rgb(217 255 87 / 55%);
+}
+
+/* Tablet: hai cột, thẻ âm nhạc trải trọn hàng đầu. ---------------------------------------------- */
+
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 360px;
+    grid-auto-rows: 240px;
+  }
+
+  .cell[data-slot] {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .cell[data-slot='1'] {
+    grid-column: 1 / -1;
+  }
+
+  /* Số thẻ phụ lẻ thì thẻ cuối trải hai cột — không để hở nửa hàng. */
+  .grid[data-count='2'] .cell:last-child,
+  .grid[data-count='4'] .cell:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .cell[data-slot='1'] .content {
+    padding: 28px;
+  }
+
+  .name {
+    font-size: 24px;
+  }
+}
+
+/* Mobile: dải thẻ cuộn ngang có hít điểm dừng, lộ một phần thẻ kế để gợi ý cuộn. --------------- */
+
+@media (max-width: 639px) {
+  .band {
+    --cd-gutter: 16px;
+    --cd-gap: 12px;
+  }
+
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  .eyebrow {
+    margin-bottom: 14px;
+  }
+
+  .subtitle {
+    margin-top: 14px;
+  }
+
+  /* Cuộn ngang chỉ trong dải này; lề âm + đệm để thẻ chạy sát mép màn mà trang không tràn. */
+  .grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: 204px;
+    grid-auto-columns: min(84%, 340px);
+    grid-auto-rows: auto;
+    margin-inline: calc(var(--cd-gutter) * -1);
+    padding: 0 var(--cd-gutter) 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--cd-gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cell[data-slot],
+  .grid[data-count] .cell:last-child {
+    grid-column: auto;
+    grid-row: 1;
+    scroll-snap-align: start;
+  }
+
+  .content,
+  .cell[data-slot='1'] .content {
+    gap: 6px;
+    padding: 18px;
+  }
+
+  .name,
+  .cell[data-slot='1'] .name {
+    font-size: 24px;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .blurb,
+  .cell[data-slot='1'] .blurb {
+    font-size: 13px;
+    /* Một dòng: thẻ 204px không đủ chỗ cho mô tả hai dòng cùng tên dài hai dòng. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .foot,
+  .cell[data-slot='1'] .foot {
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media,
+  .overlay,
+  .arrow,
+  .seeAllArrow {
+    transition: none;
+  }
+
+  .card:hover .media {
+    transform: none;
+  }
+}
