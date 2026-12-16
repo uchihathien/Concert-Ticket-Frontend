@@ -68,6 +68,8 @@ services:
       KEYCLOAK_CLIENT_ID: web-admin
       KEYCLOAK_CLIENT_SECRET: ${KC_SECRET_WEB_ADMIN:?can secret client web-admin}
       API_BASE_URL: http://nexa-backend-api:8080
+      # Dịch vụ dự báo bán hết vé (service `forecast` trong compose backend, alias trên dokploy-network).
+      FORECAST_API_URL: http://nexa-forecast:8765
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@session-redis:6379
     labels:
       traefik.enable: "true"
