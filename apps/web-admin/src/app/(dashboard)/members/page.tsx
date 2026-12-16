@@ -22,6 +22,7 @@ import {
   type PendingInvitation,
 } from '@nexaticket/ts-sdk';
 import {
+  ADMIN_PAGE_SIZES,
   Badge,
   Button,
   CopyField,
@@ -30,6 +31,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Paginator,
   RowActions,
   ActionMenu,
   type ActionMenuItem,
@@ -42,6 +44,7 @@ import {
   matchesText,
   roleLabel,
   roleTone,
+  usePagedRows,
   useToast,
 } from '@nexaticket/ui';
 import { CalendarCheck, KeyRound, LogOut, UserCog, UserMinus } from 'lucide-react';
@@ -134,6 +137,9 @@ function MembersContent({ organization }: { organization: OrganizationSummary })
       return matchesText(needle, [row.email, row.fullName, row.userId]);
     });
   }, [members.data, memberQuery, roleFilter]);
+  const { pageRows: memberRows, paginator: memberPaginator } = usePagedRows(visibleMembers, {
+    resetKey: [memberQuery, roleFilter],
+  });
 
   const fail = (error: unknown) => toast.showError(error instanceof ApiError ? error : null);
 
@@ -228,7 +234,7 @@ function MembersContent({ organization }: { organization: OrganizationSummary })
           <Table<Member>
             caption="Danh sách thành viên"
             loading={members.isPending}
-            rows={visibleMembers}
+            rows={memberRows}
           rowKey={(row) => row.userId}
           emptyTitle="Chưa có thành viên nào"
           columns={[
@@ -339,6 +345,9 @@ function MembersContent({ organization }: { organization: OrganizationSummary })
             },
           ]}
           />
+          {visibleMembers.length > 0 ? (
+            <Paginator {...memberPaginator} noun="thành viên" pageSizeOptions={ADMIN_PAGE_SIZES} />
+          ) : null}
         </>
       )}
 

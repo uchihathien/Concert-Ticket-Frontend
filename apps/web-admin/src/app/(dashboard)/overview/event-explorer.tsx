@@ -15,7 +15,8 @@ import {
   EVENT_CATEGORY_FILTERS,
   FilterBar,
   Input,
-  Pagination,
+  ADMIN_PAGE_SIZES,
+  Paginator,
   Panel,
   Section,
   Select,
@@ -63,6 +64,7 @@ export function EventExplorer({ organization }: { organization: OrganizationSumm
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   // Gõ tới ký tự thứ ba rồi lọc: 350ms giống trang Vé đã bán, để hai màn hình phản ứng cùng một
@@ -85,8 +87,8 @@ export function EventExplorer({ organization }: { organization: OrganizationSumm
   );
 
   const paged = useMemo(
-    () => filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE),
-    [filtered, page],
+    () => filtered.slice(page * pageSize, page * pageSize + pageSize),
+    [filtered, page, pageSize],
   );
 
   // Sự kiện đang xem: lựa chọn của người dùng nếu nó còn trong kết quả lọc, ngược lại là dòng đầu
@@ -234,12 +236,20 @@ export function EventExplorer({ organization }: { organization: OrganizationSumm
                 },
               ]}
             />
-            <Pagination
-              page={page}
-              received={paged.length}
-              pageSize={PAGE_SIZE}
-              onChange={setPage}
-            />
+            {filtered.length > 0 ? (
+              <Paginator
+                page={page}
+                pageSize={pageSize}
+                total={filtered.length}
+                noun="sự kiện"
+                pageSizeOptions={ADMIN_PAGE_SIZES}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(0);
+                }}
+              />
+            ) : null}
           </div>
 
           {activeEventId === null ? null : (

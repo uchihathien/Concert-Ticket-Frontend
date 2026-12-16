@@ -162,8 +162,16 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   const event = await loadEvent(slug);
   if (!event) notFound();
 
-  const soonest = event.sessions[0] ?? null;
   const now = Date.now();
+  // Suất hiện ở dòng "Thời gian": suất sắp tới gần nhất. Sự kiện đã diễn xong thì là suất cuối —
+  // trước đây luôn lấy suất đầu tiên, nên sự kiện nhiều suất mà suất đầu đã qua vẫn in ngày cũ.
+  const byStart = [...event.sessions].sort(
+    (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+  );
+  const upcoming = byStart.filter((session) => Date.parse(session.startsAt) > now);
+  const soonest = upcoming[0] ?? byStart.at(-1) ?? null;
+  // "và N suất khác" chỉ đếm suất chưa diễn: đếm cả suất đã qua là hứa những ngày không còn mua được.
+  const otherUpcoming = Math.max(0, upcoming.length - 1);
 
   // Suất còn bán được (hoặc sắp mở bán). Sự kiện đã qua vẫn giữ trang để tra cứu, nhưng nó không
   // được hiện giá và nút mua — bản trước vẫn mời "Mua vé ngay" ngay bên trên dòng
@@ -244,10 +252,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                     {soonest ? (
                       <>
                         {formatDateLong(soonest.startsAt)} · {formatTime(soonest.startsAt)}
-                        {event.sessions.length > 1 ? (
-                          <span className={styles.factNote}>
-                            và {event.sessions.length - 1} suất khác
-                          </span>
+                        {otherUpcoming > 0 ? (
+                          <span className={styles.factNote}>và {otherUpcoming} suất khác</span>
                         ) : null}
                       </>
                     ) : (

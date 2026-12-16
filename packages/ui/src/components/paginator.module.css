@@ -1,0 +1,143 @@
+/* Phân trang có số trang — xem `Paginator.tsx`. */
+
+.root {
+  display: grid;
+  gap: var(--nt-space-3);
+  padding: var(--nt-space-3) var(--nt-space-4);
+  margin-top: var(--nt-space-4);
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-lg);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-2) var(--nt-space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Có dãy số trang thì kẻ một đường chia giữa phần tóm tắt và dãy nút, như bản đề xuất. */
+.summary:not(:last-child) {
+  padding-bottom: var(--nt-space-3);
+  border-bottom: 1px solid var(--nt-border);
+}
+
+.range {
+  color: var(--nt-text-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.size select {
+  height: 36px;
+  padding: 0 var(--nt-space-3);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 14px;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius);
+  cursor: pointer;
+}
+
+.size select:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-2);
+  align-items: center;
+  justify-content: center;
+}
+
+.slot {
+  display: contents;
+}
+
+/* Mọi ô cùng một cỡ — số trang, mũi tên và dấu "…" — để dãy nút thẳng hàng và không nhảy. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 var(--nt-space-2);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius);
+  cursor: pointer;
+  transition:
+    background var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
+}
+
+.button:hover {
+  background: var(--nt-hover);
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--nt-focus);
+}
+
+.active,
+.active:hover {
+  color: var(--nt-primary-ink);
+  font-weight: 600;
+  background: var(--nt-primary);
+  border-color: var(--nt-primary);
+  cursor: default;
+}
+
+.disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.disabled:hover,
+.gap:hover {
+  background: var(--nt-surface);
+}
+
+.gap {
+  color: var(--nt-text-muted);
+  cursor: default;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Màn hẹp: nút nhỏ lại để dãy tối đa 9 ô (‹ 7 số ›) nằm gọn một hàng kể cả ở 360px. */
+@media (max-width: 520px) {
+  .root {
+    padding: var(--nt-space-3);
+  }
+
+  .button {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 2px;
+    font-size: 14px;
+  }
+
+  .pages {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+}
