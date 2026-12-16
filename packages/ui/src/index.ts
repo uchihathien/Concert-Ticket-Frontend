@@ -112,6 +112,8 @@ export type {
 } from './components/Dashboard';
 
 export { eventScheduleLabel } from './event-schedule';
+export { SelectMenu } from './components/SelectMenu';
+export type { SelectMenuOption, SelectMenuProps } from './components/SelectMenu';
 export { ADMIN_PAGE_SIZES, Paginator, pageSlots, usePagedRows } from './components/Paginator';
 export type { PageSlot, PaginatorLinkProps, PaginatorProps } from './components/Paginator';
 

@@ -1,0 +1,151 @@
+/* Ô chọn tự vẽ — xem `SelectMenu.tsx`. Nút là viên thuốc, popover nền tối cùng ngôn ngữ bo góc. */
+
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-1);
+  min-height: 36px;
+  max-width: 240px;
+  padding: 0 10px 0 14px;
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color var(--nt-motion-ui),
+    border-color var(--nt-motion-ui);
+}
+
+.button:hover,
+.root[data-open='true'] .button {
+  background: var(--nt-elevated);
+}
+
+.button:focus-visible {
+  outline: none;
+  border-radius: 999px;
+  box-shadow: var(--nt-focus);
+}
+
+.icon {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--nt-text-muted);
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  margin-left: 2px;
+  color: var(--nt-text-muted);
+  transition: transform var(--nt-motion-ui);
+}
+
+.root[data-open='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Dài thì cuộn trong khung, không đẩy trang. */
+.list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: max(100%, 160px);
+  max-width: 280px;
+  max-height: min(320px, 60vh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  color: var(--nt-text);
+  background: var(--nt-elevated);
+  border: 1px solid var(--nt-border);
+  border-radius: 18px;
+  box-shadow: var(--nt-shadow-pop);
+  scrollbar-width: thin;
+}
+
+.list[data-align='end'] {
+  right: 0;
+  left: auto;
+}
+
+.list[data-placement='top'] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.list:focus {
+  outline: none;
+}
+
+/* Listbox nhận focus bằng bàn phím thì viền popover sáng lên để báo vị trí. */
+.list:focus-visible {
+  box-shadow: var(--nt-shadow-pop), var(--nt-focus);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mục đang trỏ (chuột hoặc phím mũi tên). */
+.option[data-active='true'] {
+  background: var(--nt-hover);
+}
+
+/* Mục đang chọn: chữ đậm màu chữ chính trên nền nhấn nhạt, kèm dấu tích màu nhấn — không dựa
+   vào một màu nền đơn lẻ như danh sách gốc của hệ điều hành. */
+.option[aria-selected='true'] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--nt-primary) 18%, transparent);
+}
+
+.option[aria-selected='true'][data-active='true'] {
+  background: color-mix(in srgb, var(--nt-primary) 26%, transparent);
+}
+
+.check {
+  flex: none;
+  color: var(--nt-primary-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .chevron {
+    transition: none;
+  }
+}
