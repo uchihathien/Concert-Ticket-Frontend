@@ -29,7 +29,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiErrorState } from './ApiErrorState';
 import styles from './booking.module.css';
-import { VENUE_3D_PANEL_ID, Venue3DPanel, Venue3DZoneButton } from './venue-3d/Venue3DPanel';
+import {
+  VENUE_3D_PANEL_ID,
+  Venue3DPanel,
+  Venue3DZoneButton,
+  useSeatPicker3D,
+} from './venue-3d/Venue3DPanel';
 import { tierLabel } from '@nexaticket/ui';
 import { zoneColorsByPrice, type ZonePrice } from '@nexaticket/ui/zone-pricing';
 
@@ -260,18 +265,14 @@ export function SeatPicker({
   const pickedZones = useMemo(() => new Set(picked.map((line) => line.offer.zoneCode)), [picked]);
 
   /**
-   * Những khu có đường bao trên mặt bằng — chỉ chúng mới có chỗ để đặt camera 3D. Mặt bằng toàn vé
-   * đứng thì không khu nào: hình của nó tự xếp, không phải vị trí thật, và `Venue3DPanel` cũng ẩn
-   * mô hình ấy — để nút "Xem góc nhìn 3D" lại thì nút bấm không ra gì.
+   * Mô hình 3D và những khu được mời "ngồi thử". Nút ở từng dòng khu và khung 3D đọc cùng một
+   * quyết định (`useSeatPicker3D`), nên không còn nút nào bấm vào mà không mở ra gì.
    */
-  const zonesIn3d = useMemo(
-    () =>
-      new Set(
-        (floorPlan?.zones.every((zone) => zone.kind === 'STANDING') ? [] : (floorPlan?.zones ?? []))
-          .filter((zone) => zone.outline.length >= 3)
-          .map((zone) => zone.zoneCode),
-      ),
-    [floorPlan],
+  const { binding: venue3d, zoneCodes: zonesIn3d } = useSeatPicker3D(
+    eventSlug,
+    eventTitle,
+    floorPlan,
+    offers,
   );
 
   function setQuantity(zoneCode: string, quantity: number) {
@@ -411,12 +412,9 @@ export function SeatPicker({
 
         {/* Độc lập với hai nhánh sơ đồ ở trên: mô hình 3D dựng từ đường bao khu của mặt bằng,
             không cần toạ độ từng ghế, nên vẫn có khi sơ đồ 2D bị ẩn vì toạ độ ghế không khớp. */}
-        {floorPlan ? (
+        {venue3d ? (
           <Venue3DPanel
-            eventId={eventSlug}
-            title={eventTitle}
-            floorPlan={floorPlan}
-            zones={offers}
+            binding={venue3d}
             open={view3dOpen}
             onOpenChange={setView3dOpen}
             selectedZone={previewZone}

@@ -65,6 +65,11 @@ export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
   const main = venue.stage.platforms[0]?.polygon ?? [];
   const stageX = main.reduce((sum, [x]) => sum + x, 0) / Math.max(1, main.length);
   const stageZ = main.reduce((sum, [, z]) => sum + z, 0) / Math.max(1, main.length);
+  // Chữ co theo bề rộng sân khấu: rạp nhỏ (sân khấu ~10 m) mà giữ cỡ của sân vận động thì chữ
+  // tràn ra đè lên khu ghế.
+  const stageWidth =
+    main.length > 0 ? Math.max(...main.map(([x]) => x)) - Math.min(...main.map(([x]) => x)) : 0;
+  const stageFont = Math.min(5.5, stageWidth / 6);
 
   return (
     <figure className={styles.map2d}>
@@ -118,7 +123,7 @@ export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
           <text
             x={stageX}
             y={stageZ}
-            fontSize={5.5}
+            fontSize={stageFont}
             fontWeight={700}
             fill="#070913"
             textAnchor="middle"

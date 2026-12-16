@@ -14,16 +14,41 @@ import styles from './venue-3d.module.css';
 export const VENUE_3D_PANEL_ID = 'venue-3d-panel';
 
 export interface Venue3DPanelProps {
-  eventId: string;
-  title: string;
-  floorPlan: FloorPlan;
-  /** Các khu đang bán của suất này — chỉ cần mã khu, giá và loại vé. */
-  zones: ZonePricing[];
+  /** Mô hình đã được `useSeatPicker3D` xác nhận là được phép hiện. */
+  binding: Venue3DBinding;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** `zoneCode` đang ngồi thử; `null` là nhìn toàn cảnh. */
   selectedZone: string | null;
   onSelectZone: (zoneCode: string | null) => void;
+}
+
+/**
+ * Mô hình 3D của màn chọn vé, kèm tập khu được mời "ngồi thử".
+ *
+ * Khung 3D và nút "Xem góc nhìn 3D" ở từng dòng khu PHẢI đọc cùng một quyết định. Trước đây nút
+ * chỉ kiểm khu có đường bao, còn khung lại ẩn mô hình khi toạ độ khu do backend tự xếp thành một
+ * cột (`resolveSeatMapViews`) — nút hiện ra mà bấm không có gì mở, cũng không báo lỗi.
+ */
+export function useSeatPicker3D(
+  eventSlug: string,
+  title: string,
+  floorPlan: FloorPlan | null | undefined,
+  zones: ZonePricing[],
+): { binding: Venue3DBinding | null; zoneCodes: Set<string> } {
+  const built = useEventVenue3D(eventSlug, title, floorPlan, zones);
+  return useMemo(() => {
+    const none = { binding: null, zoneCodes: new Set<string>() };
+    if (!built || !floorPlan) return none;
+    // Cùng quy tắc với trang sự kiện: toàn vé đứng, hoặc toạ độ khu do backend tự xếp thành một
+    // cột, thì mô hình tự sinh là hình giả định — không mời xem. Mô hình dựng tay luôn được.
+    const { views } = resolveSeatMapViews({ floorPlan, handBuilt: built.source === 'hand-built' });
+    if (!views.includes('3d')) return none;
+    const zoneCodes = new Set(
+      zones.map((zone) => zone.zoneCode).filter((code) => built.zoneIdFor(code) !== null),
+    );
+    return { binding: built, zoneCodes };
+  }, [built, floorPlan, zones]);
 }
 
 /**
@@ -41,27 +66,12 @@ export interface Venue3DPanelProps {
  * trong danh sách.
  */
 export function Venue3DPanel({
-  eventId,
-  title,
-  floorPlan,
-  zones,
+  binding,
   open,
   onOpenChange,
   selectedZone,
   onSelectZone,
 }: Venue3DPanelProps) {
-  const binding = useEventVenue3D(eventId, title, floorPlan, zones);
-
-  if (!binding) return null;
-  // Cùng quy tắc với trang sự kiện (`resolveSeatMapViews`): toàn vé đứng, hoặc toạ độ khu do
-  // backend tự xếp thành một cột, thì mô hình tự sinh là hình giả định — không mời xem. Mô hình
-  // dựng tay luôn được.
-  const { views } = resolveSeatMapViews({
-    floorPlan,
-    handBuilt: binding.source === 'hand-built',
-  });
-  if (!views.includes('3d')) return null;
-
   return (
     <section id={VENUE_3D_PANEL_ID} className={styles.panel} aria-label="Góc nhìn 3D từ chỗ ngồi">
       <div className={styles.panelHead}>
@@ -182,8 +192,8 @@ export function Venue3DSeatView({
         {zone && view ? (
           <>
             <strong>{zone.name}</strong> — cách sân khấu khoảng {Math.round(view.distanceM)} m.{' '}
-            {view.summary}{' '}
-            Góc nhìn minh hoạ từ một vị trí đại diện của khu, không phải từ từng ghế.{' '}
+            {view.summary} Góc nhìn minh hoạ từ một vị trí đại diện của khu, không phải từ từng
+            ghế.{' '}
           </>
         ) : null}
         {binding.source === 'hand-built'
