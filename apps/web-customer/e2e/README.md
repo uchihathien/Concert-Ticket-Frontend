@@ -52,7 +52,7 @@ token do chính issuer giả cấp, nên một trang lỡ gọi API không kèm 
 
 | Hành trình | Vì sao chưa | Điều kiện để phủ |
 | --- | --- | --- |
-| Màn đăng nhập/đăng ký của Keycloak (form mật khẩu, quên mật khẩu, đăng ký tài khoản mới, Google IdP) | Đó là UI của Keycloak, không phải của app; issuer giả bỏ qua nó. | Keycloak dev của repo (`deploy/keycloak/nexaticket-realm.json`) đang chạy ở `KEYCLOAK_ISSUER`, một tài khoản test trong realm, và realm có IdP `google` cấu hình thật (cho nút Google). |
+| Màn đăng nhập/đăng ký của Keycloak (form mật khẩu, quên mật khẩu, đăng ký tài khoản mới) | Đó là UI của Keycloak, không phải của app; issuer giả bỏ qua nó. | Keycloak dev của repo (`deploy/keycloak/nexaticket-realm.json`) đang chạy ở `KEYCLOAK_ISSUER`, một tài khoản test trong realm. |
 | Trang thanh toán của payOS | Trang bên thứ ba; link chỉ được kiểm `href`. Webhook được giả lập bằng `POST /__orders/:id/pay`. | Tài khoản sandbox payOS + payment-service thật nhận webhook ký. |
 | Làm mới access token khi hết hạn / phiên bị thu hồi giữa chừng | Token giả sống 300 giây, dài hơn mọi test. | Issuer giả cấp `expires_in` rất ngắn, hoặc một endpoint test để thu hồi refresh token. |
 | Cập nhật sơ đồ chỗ realtime (WebSocket) | Máy chủ giả không có realtime-gateway. | realtime-gateway thật hoặc giả. |

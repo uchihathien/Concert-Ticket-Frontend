@@ -32,7 +32,6 @@ export default function LoginScreen() {
         ) : (
           <View style={styles.actions}>
             <LoginButton />
-            <LoginButton mode="google" variant="secondary" />
             <LoginButton mode="register" variant="link" label="Chưa có tài khoản? Tạo tài khoản" />
           </View>
         )}

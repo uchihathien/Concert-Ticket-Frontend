@@ -153,8 +153,6 @@ export type { SelectOption, SelectProps } from './components/Select';
 
 export { SignInHighlights, SignInScreen } from './components/SignInScreen';
 export type { SignInHighlightsProps, SignInScreenProps } from './components/SignInScreen';
-export { GoogleButton } from './components/GoogleButton';
-export type { GoogleButtonProps } from './components/GoogleButton';
 
 export { SignOutForm } from './components/SignOutForm';
 export type { SignOutFormProps } from './components/SignOutForm';

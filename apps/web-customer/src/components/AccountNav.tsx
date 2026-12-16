@@ -26,7 +26,7 @@ export function AccountNavPlaceholder() {
   );
 }
 
-export function AccountNav({ googleEnabled = false }: { googleEnabled?: boolean }) {
+export function AccountNav() {
   const { state, refresh } = useSessionState();
   const [dialogOpen, setDialogOpen] = useState(false);
   const pathname = usePathname();
@@ -62,7 +62,6 @@ export function AccountNav({ googleEnabled = false }: { googleEnabled?: boolean 
       </Link>
 
       <AuthDialog
-        googleEnabled={googleEnabled}
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         onAuthenticated={refresh}

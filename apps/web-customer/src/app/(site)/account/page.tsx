@@ -23,9 +23,6 @@ export const metadata: Metadata = {
  * Chỉ hiện những gì phiên đăng nhập thật sự biết. Hồ sơ (tên, ảnh, mật khẩu) do Keycloak giữ và
  * chưa có endpoint nào qua gateway để ghi lại — dựng form sửa rồi không lưu được đi đâu thì tệ
  * hơn là chưa có.
- *
- * Cũng không hiện "đăng nhập bằng Google hay mật khẩu": với `kc_idp_hint`, cả hai đường đều về
- * cùng một provider `keycloak`, nên phiên không phân biệt được. Đoán bừa còn tệ hơn im lặng.
  */
 export default async function AccountPage() {
   const session = await auth();

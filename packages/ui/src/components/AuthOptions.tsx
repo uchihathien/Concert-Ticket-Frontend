@@ -2,18 +2,6 @@ import type { ReactNode } from 'react';
 import styles from './signin.module.css';
 
 export interface AuthOptionsProps {
-  /**
-   * Đăng nhập qua nhà cung cấp ngoài — hiện là Google, đặt TRÊN đường mật khẩu.
-   *
-   * Thứ tự này là có chủ ý: phần lớn người dùng đã đăng nhập Google sẵn trên máy, nên đặt nó
-   * trước giúp họ xong trong một cú bấm. Ai không dùng Google vẫn thấy đường quen thuộc ngay bên
-   * dưới, không phải tìm.
-   *
-   * Bỏ trống thì cả khối phân cách cũng biến mất — ba app nội bộ không có đăng nhập mạng xã hội.
-   */
-  social?: ReactNode;
-  /** Nhãn giữa đường kẻ phân cách. */
-  dividerLabel?: string;
   /** Đường đăng nhập chính (email/mật khẩu qua Keycloak). */
   primary: ReactNode;
   /**
@@ -34,7 +22,7 @@ export interface AuthOptionsProps {
 }
 
 /**
- * Khối lựa chọn đăng nhập: Google → phân cách → email → đăng ký → chú thích.
+ * Khối lựa chọn đăng nhập: email → quên mật khẩu → đăng ký → chú thích.
  *
  * Tồn tại để **trang `/login` và modal ở header vẽ ra đúng một thứ**. Trước đây modal tự dựng lại
  * ba cái nút cho giống trang login; mọi lần chỉnh `Button` hay `signin.module.css` là hai bên lệch
@@ -45,8 +33,6 @@ export interface AuthOptionsProps {
  * dạng thì không được phép khác.
  */
 export function AuthOptions({
-  social,
-  dividerLabel = 'hoặc',
   primary,
   forgotPasswordHref,
   secondary,
@@ -54,15 +40,6 @@ export function AuthOptions({
 }: AuthOptionsProps) {
   return (
     <>
-      {social ? (
-        <>
-          {social}
-          <div className={styles.divider}>
-            <span>{dividerLabel}</span>
-          </div>
-        </>
-      ) : null}
-
       <div className={styles.actions}>
         {primary}
         {forgotPasswordHref ? (

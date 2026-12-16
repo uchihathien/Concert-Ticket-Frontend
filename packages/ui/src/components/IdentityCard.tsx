@@ -6,7 +6,7 @@ export interface IdentityCardProps {
   /** Tên hiển thị. Thiếu thì rơi về phần trước `@` của email. */
   name?: string | null;
   email?: string | null;
-  /** Ảnh đại diện do IdP trả về (Google có, đăng nhập mật khẩu thường không). */
+  /** Ảnh đại diện do IdP trả về (nếu có). */
   imageUrl?: string | null;
   /** Huy hiệu phụ: cách đăng nhập, vai trò, tổ chức… */
   meta?: ReactNode;

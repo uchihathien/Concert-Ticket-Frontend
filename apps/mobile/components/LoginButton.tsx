@@ -13,15 +13,14 @@ import {
 } from '@/lib/auth-session';
 
 /**
- * Ba lối vào giống hệt web (`/auth/start?mode=…`): đăng nhập thường, tạo tài khoản (trang
- * `/registrations` của Keycloak), và Google (`kc_idp_hint=google` — bỏ qua form, đi thẳng sang Google).
+ * Hai lối vào giống hệt web (`/auth/start?mode=…`): đăng nhập thường và tạo tài khoản (trang
+ * `/registrations` của Keycloak).
  */
-export type LoginMode = 'login' | 'register' | 'google';
+export type LoginMode = 'login' | 'register';
 
 const DEFAULT_LABEL: Record<LoginMode, string> = {
   login: 'Đăng nhập',
   register: 'Tạo tài khoản',
-  google: 'Tiếp tục với Google',
 };
 
 /** `link`: dòng chữ nhỏ thay vì nút lớn — dùng ở màn đăng nhập nhân viên cho tài khoản email. */
@@ -42,10 +41,10 @@ export function LoginButton({
       usePKCE: true,
       // Bắt Keycloak luôn hỏi tài khoản: phiên SSO còn sống (của app khác hoặc tài khoản vừa thoát)
       // không được tự đăng nhập vào app này.
-      // Trang tạo tài khoản không nhận `prompt=login`; Google thì không cần form của Keycloak.
+      // Trang tạo tài khoản không nhận `prompt=login`.
       prompt: mode === 'login' ? AuthSession.Prompt.Login : undefined,
       // Trang đăng nhập Keycloak luôn hiện tiếng Việt, kể cả khi điện thoại để tiếng Anh.
-      extraParams: mode === 'google' ? { ui_locales: 'vi', kc_idp_hint: 'google' } : { ui_locales: 'vi' },
+      extraParams: { ui_locales: 'vi' },
     },
     mode === 'register' ? registrationDiscovery : discovery,
   );

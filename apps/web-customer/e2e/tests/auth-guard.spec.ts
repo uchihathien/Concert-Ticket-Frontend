@@ -59,11 +59,11 @@ test.describe('route cần đăng nhập', () => {
 });
 
 test.describe('trang đăng nhập', () => {
-  test('hiện đủ các lối vào: email, Google, tạo tài khoản', async ({ page }) => {
+  test('hiện đủ các lối vào: email, tạo tài khoản; không có Google', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Đăng nhập để mua vé' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Đăng nhập bằng email' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Google/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Tạo tài khoản mới' })).toBeVisible();
   });
 

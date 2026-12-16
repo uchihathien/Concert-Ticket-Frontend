@@ -1,7 +1,6 @@
 import { resetPasswordUrlFromEnv, safeReturnUrl, signInNotice } from '@nexaticket/auth';
-import { BrandLogo, Button, GoogleButton, SignInHighlights, SignInScreen } from '@nexaticket/ui';
-import { startGoogleSignIn, startRegister, startSignIn } from '@/app/actions/auth';
-import { googleSignInEnabled } from '@/lib/auth-providers';
+import { BrandLogo, Button, SignInHighlights, SignInScreen } from '@nexaticket/ui';
+import { startRegister, startSignIn } from '@/app/actions/auth';
 
 /**
  * C-LOGIN — trang thật, không phải bản dự phòng của modal.
@@ -38,14 +37,6 @@ export default async function LoginPage({
             'Xem lại lịch sử mua và hoá đơn bất cứ lúc nào',
           ]}
         />
-      }
-      social={
-        googleSignInEnabled() ? (
-          <form action={startGoogleSignIn}>
-            {hidden}
-            <GoogleButton />
-          </form>
-        ) : null
       }
       action={startSignIn}
       buttonLabel="Đăng nhập bằng email"
