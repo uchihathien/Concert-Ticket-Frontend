@@ -349,7 +349,7 @@ describe('SeatPicker', () => {
       };
       renderWithApi(
         // Trùng slug của một show demo có mô hình nhà hát mẫu (`venue-3d/events/demo-theaters.ts`).
-        <SeatPicker eventSessionId="s1" eventSlug="demo-show-gan-het-ve" eventTitle="Gần Tết" />,
+        <SeatPicker eventSessionId="s1" eventSlug="demo-show-gan-het-ve" eventTitle="Xuân Sớm" />,
         routes({
           'GET /v1/sessions/s1/seats': () => ({ status: 200, body: seats }),
           // Như prod: mặt bằng do backend tự xếp thành một cột — vẽ từ nó thì không bấm được gì.
@@ -360,7 +360,7 @@ describe('SeatPicker', () => {
         }),
       );
 
-      const map = await screen.findByRole('group', { name: /Sơ đồ chỗ Nhà hát mô phỏng/ });
+      const map = await screen.findByRole('group', { name: /Sơ đồ chỗ Sân khấu Mây Trắng/ });
       const block = map.querySelector<SVGGElement>('[data-zone-code="GHE"]')!;
       expect(block).not.toBeNull();
       await user.click(block);

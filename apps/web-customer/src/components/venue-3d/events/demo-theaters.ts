@@ -1,6 +1,6 @@
 /**
- * Các show demo ở "Nhà hát mô phỏng" — sự kiện thử nghiệm của hệ thống, không có sơ đồ của ban tổ
- * chức. Mô hình là một nhà hát hộp đen điển hình, đủ để khách hình dung khu ghế, khu đứng và góc
+ * Bảy sự kiện mô phỏng dùng khi trình diễn hệ thống (slug `demo-*`) — không có sơ đồ của ban tổ
+ * chức. Tên show và tên địa điểm ở đây phải khớp với catalog. Mô hình là một nhà hát hộp đen điển hình, đủ để khách hình dung khu ghế, khu đứng và góc
  * nhìn tới sân khấu:
  * - sân khấu khung tên phía trước;
  * - khu đứng (DUNG) sát sân khấu, mặt phẳng;
@@ -43,13 +43,19 @@ const LAYOUTS: Record<Layout, PlanBlock[]> = {
   ],
 };
 
-function demoTheater(id: string, title: string, city: string, layout: Layout): VenueEvent3D {
+function demoTheater(
+  id: string,
+  title: string,
+  venueName: string,
+  city: string,
+  layout: Layout,
+): VenueEvent3D {
   const { zones, categories } = blocksToModel(LAYOUTS[layout], (code) => COLORS[code] ?? '#8089a8');
   return {
     id,
     title,
-    subtitle: `Nhà hát mô phỏng · ${city}`,
-    venueName: `Nhà hát mô phỏng ${city}`,
+    subtitle: `${venueName} · ${city}`,
+    venueName,
     kind: 'livehouse-theater',
     bowl: { halfWidth: 14, halfLength: 28, exponent: 8 },
     tiers: {},
@@ -70,33 +76,44 @@ function demoTheater(id: string, title: string, city: string, layout: Layout): V
 export const demoTheaters: VenueEvent3D[] = [
   demoTheater(
     'demo-chong-dat-trung-mot-ghe',
-    '[DEMO] Thử nghiệm chống đặt trùng',
-    'Hồ Chí Minh',
+    'Phòng Trà Gió Nam',
+    'Phòng trà Gió Nam',
+    'TP. Hồ Chí Minh',
     'ghe',
   ),
-  demoTheater('demo-dem-nhac-het-ve', '[DEMO] Đêm nhạc Cuối năm', 'Hồ Chí Minh', 'ghe'),
-  demoTheater('demo-show-gan-het-ve', '[DEMO] Live show Gần Tết', 'Hà Nội', 'ghe-dung'),
+  demoTheater(
+    'demo-dem-nhac-het-ve',
+    'Khép Lại 2026',
+    'Phòng hoà nhạc Nhịp Phố',
+    'TP. Hồ Chí Minh',
+    'ghe',
+  ),
+  demoTheater('demo-show-gan-het-ve', 'Xuân Sớm', 'Sân khấu Mây Trắng', 'Hà Nội', 'ghe-dung'),
   demoTheater(
     'demo-hoa-nhac-giang-sinh-som',
-    '[DEMO] Hoà nhạc Giáng sinh sớm',
+    'Đêm Đông Ấm Áp',
+    'Nhà hát Ánh Sao',
     'Hà Nội',
     'vip-thuong-dung',
   ),
   demoTheater(
     'demo-lien-hoan-ban-nhac-tre',
-    '[DEMO] Liên hoan Ban nhạc Trẻ',
+    'Sóng Trẻ Đà Nẵng 2026',
+    'Sân khấu Sóng Trẻ',
     'Đà Nẵng',
     'vip-thuong-dung',
   ),
   demoTheater(
     'demo-acoustic-night-sai-gon',
-    '[DEMO] Acoustic Night Sài Gòn',
-    'Hồ Chí Minh',
+    'Sài Gòn Unplugged',
+    'Sân khấu Gỗ Mộc',
+    'TP. Hồ Chí Minh',
     'vip-thuong-dung',
   ),
   demoTheater(
     'demo-dem-nhac-mua-thu-ha-noi',
-    '[DEMO] Đêm nhạc Mùa thu Hà Nội',
+    'Hà Nội Mùa Thu Vàng',
+    'Nhà hát Phố Cũ',
     'Hà Nội',
     'vip-thuong-dung',
   ),
