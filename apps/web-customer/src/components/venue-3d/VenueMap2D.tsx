@@ -98,7 +98,7 @@ export function VenueMap2D({ venue }: { venue: VenueEvent3D }) {
           <polygon
             key={index}
             points={points(platform.polygon)}
-            fill="#eef1fb"
+            fill={platform.color ?? '#eef1fb'}
             stroke="#070913"
             strokeWidth={0.45}
           />
