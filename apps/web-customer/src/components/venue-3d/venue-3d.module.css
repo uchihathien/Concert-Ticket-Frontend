@@ -446,6 +446,26 @@
   max-height: 520px;
 }
 
+.map2dZone {
+  cursor: pointer;
+  outline: none;
+}
+
+.map2dZone:hover polygon,
+.map2dZone:focus-visible polygon {
+  fill-opacity: 1;
+  stroke: #ffffff;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map2dHint {
+  margin: 0 0 var(--nt-space-2);
+  font-size: 13px;
+  color: #c9cfe6;
+  text-align: center;
+}
+
 .map2dLegend {
   display: flex;
   flex-wrap: wrap;

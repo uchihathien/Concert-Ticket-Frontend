@@ -90,11 +90,23 @@ describe('resolveSeatMapViews', () => {
     expect(resolveSeatMapViews({ floorPlan: arc }).views).toEqual(['2d', '3d']);
   });
 
-  it('ảnh + mặt bằng đặt tay: ảnh là mặc định, vẫn có 2D và 3D', () => {
+  it('ảnh + mặt bằng đặt tay: sơ đồ 2D bấm được là mặc định, ảnh xếp cuối', () => {
     expect(resolveSeatMapViews({ seatMapImageUrl: 'u', floorPlan: arc }).views).toEqual([
-      'image',
       '2d',
       '3d',
+      'image',
+    ]);
+  });
+
+  it('ảnh + mô hình dựng tay: 2D, 3D rồi mới tới ảnh', () => {
+    expect(
+      resolveSeatMapViews({ seatMapImageUrl: 'u', floorPlan: seated, handBuilt: true }).views,
+    ).toEqual(['2d', '3d', 'image']);
+  });
+
+  it('chỉ có ảnh (khu tự xếp): ảnh vẫn hiện', () => {
+    expect(resolveSeatMapViews({ seatMapImageUrl: 'u', floorPlan: seated }).views).toEqual([
+      'image',
     ]);
   });
 

@@ -336,6 +336,39 @@ describe('SeatPicker', () => {
       expect(screen.getByRole('button', { name: 'Xem góc nhìn 3D từ Khu B' })).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'Góc nhìn 3D từ chỗ ngồi' })).toBeInTheDocument();
     });
+
+    it('sự kiện có mô hình dựng tay: bấm một khu trên sơ đồ là thêm 1 vé ở khu đó', async () => {
+      const user = userEvent.setup();
+      // jsdom không cuộn; bấm khu trên sơ đồ sẽ cuộn tới dòng của khu đó.
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const seats: SeatMap = {
+        ...SEAT_MAP,
+        seats: [seat('G-1', 'GHE', 'AVAILABLE', 500_000), seat('G-2', 'GHE', 'AVAILABLE', 500_000)],
+        standingZones: [{ ...SEAT_MAP.standingZones[0]!, zoneCode: 'DUNG' }],
+      };
+      renderWithApi(
+        // Trùng slug của một show demo có mô hình nhà hát mẫu (`venue-3d/events/demo-theaters.ts`).
+        <SeatPicker eventSessionId="s1" eventSlug="demo-show-gan-het-ve" eventTitle="Gần Tết" />,
+        routes({
+          'GET /v1/sessions/s1/seats': () => ({ status: 200, body: seats }),
+          // Như prod: mặt bằng do backend tự xếp thành một cột — vẽ từ nó thì không bấm được gì.
+          'GET /v1/events/demo-show-gan-het-ve/floor-plan': () => ({
+            status: 200,
+            body: floorPlan(-2.5, 0),
+          }),
+        }),
+      );
+
+      const map = await screen.findByRole('group', { name: /Sơ đồ chỗ Nhà hát mô phỏng/ });
+      const block = map.querySelector<SVGGElement>('[data-zone-code="GHE"]')!;
+      expect(block).not.toBeNull();
+      await user.click(block);
+
+      expect(await screen.findByText(/Tạm tính|Tổng/)).toBeInTheDocument();
+      expect(block).toHaveAttribute('aria-pressed', 'true');
+      expect(scroll).toHaveBeenCalled();
+    });
   });
 
   describe('mã khuyến mãi', () => {

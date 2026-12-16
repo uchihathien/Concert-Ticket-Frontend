@@ -134,7 +134,16 @@ export function EventSeatMapPreview({
       <ZoomableMapImage src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" onRatio={setImageRatio} />
     );
   } else if (view === '2d' && handBuilt && modelled) {
-    figure = <VenueMap2D venue={modelled.venue} />;
+    figure = (
+      <VenueMap2D
+        venue={modelled.venue}
+        zoneCodeOf={modelled.zoneCodeOf}
+        onSelectZone={toggle}
+        highlightedZones={highlighted}
+        labelOf={(code) => priceByZone.get(code)?.name}
+        hint="Bấm một khu trên sơ đồ hoặc ở bảng giá để chọn"
+      />
+    );
   } else if (view === '2d' && floorPlan) {
     figure = (
       <div className={styles.canvas}>
