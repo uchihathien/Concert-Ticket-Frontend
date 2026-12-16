@@ -213,71 +213,6 @@
 
 /* Đường phân cách ----------------------------------------------------------- */
 
-.divider {
-  display: flex;
-  align-items: center;
-  gap: var(--nt-space-3);
-  font-size: 13px;
-  color: var(--nt-text-muted);
-}
-
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--nt-border);
-}
-
-/* Nút Google ----------------------------------------------------------------
-   Theo hướng dẫn thương hiệu của Google: nền trắng, viền trung tính, chữ tối, logo bốn màu
-   nguyên bản. Bo góc lấy theo token của hệ thống — Google cho phép vuông, bo hoặc bo tròn hẳn. */
-
-.google {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--nt-space-3);
-  /* Bằng chiều cao nút size="lg" để hai đường đăng nhập nhìn ngang hàng nhau. */
-  min-height: 52px;
-  padding: 0 var(--nt-space-6);
-  font-family: inherit;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1;
-  /* Bảng màu nền tối chính thức của Google. Cả bốn app đều chạy nền tối nên đây là mặc định;
-     bản nền trắng không dùng nữa. */
-  color: #e3e3e3;
-  background: #131314;
-  border: 1px solid #8e918f;
-  border-radius: var(--nt-radius);
-  cursor: pointer;
-}
-
-.googleBlock {
-  width: 100%;
-}
-
-.google:hover {
-  background: #1e1f20;
-}
-
-.google:focus-visible {
-  outline: none;
-  box-shadow: var(--nt-focus);
-}
-
-.google:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.googleMark {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-
 /* Tông Framer: cột giới thiệu là thẻ gradient (không dùng đỏ cũ), chữ trắng, dấu tick trắng. */
 :global([data-theme='framer']) .panel {
   color: #ffffff;
@@ -300,8 +235,4 @@
 
 :global([data-theme='framer']) .card {
   border-color: transparent;
-}
-
-:global([data-theme='framer']) .google {
-  border-radius: 100px;
 }

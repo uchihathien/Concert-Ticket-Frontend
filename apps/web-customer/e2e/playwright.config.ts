@@ -91,7 +91,6 @@ export default defineConfig({
         REDIS_URL: '',
         API_BASE_URL: STUB_URL,
         NEXT_PUBLIC_API_BASE_URL: STUB_URL,
-        AUTH_GOOGLE_ENABLED: 'true',
       },
     },
   ],

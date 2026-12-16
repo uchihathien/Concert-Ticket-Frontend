@@ -6,7 +6,7 @@ import { brandLogo, loginTheme } from '@/constants/login-theme';
 /**
  * Đăng nhập của bản NexaTicket Staff.
  *
- * Nhân viên đăng nhập bằng CHÍNH tài khoản NexaTicket họ đã tự đăng ký (email, hoặc Google) — cùng
+ * Nhân viên đăng nhập bằng CHÍNH tài khoản NexaTicket họ đã tự đăng ký bằng email — cùng
  * luồng trình duyệt + PKCE với app khách. Ban tổ chức không tạo tài khoản hộ nữa: họ thêm tài khoản
  * này vào tổ chức với vai Staff ở mục Thành viên, rồi gán sự kiện gần ngày diễn.
  *

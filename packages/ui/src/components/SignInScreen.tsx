@@ -24,18 +24,6 @@ export interface SignInScreenProps {
    */
   hiddenFields?: ReactNode;
   /**
-   * Đăng nhập qua nhà cung cấp ngoài — hiện là Google, đặt TRÊN đường mật khẩu.
-   *
-   * Thứ tự này là có chủ ý: phần lớn người dùng đã đăng nhập Google sẵn trên máy, nên đặt nó
-   * trước giúp họ xong trong một cú bấm. Ai không dùng Google vẫn thấy đường quen thuộc ngay bên
-   * dưới, không phải tìm.
-   *
-   * Bỏ trống thì cả khối phân cách cũng biến mất — ba app nội bộ không có đăng nhập mạng xã hội.
-   */
-  social?: ReactNode;
-  /** Nhãn giữa đường kẻ phân cách. */
-  dividerLabel?: string;
-  /**
    * Đường tới màn hình "quên mật khẩu" của Keycloak — dựng bằng `resetPasswordUrlFromEnv`.
    *
    * Trang đăng nhập của Keycloak vốn đã có sẵn nút đó, nhưng người quên mật khẩu chưa chắc đã bấm
@@ -82,8 +70,6 @@ export function SignInScreen({
   action,
   buttonLabel = 'Đăng nhập',
   hiddenFields,
-  social,
-  dividerLabel = 'hoặc',
   forgotPasswordHref,
   secondary,
   footer,
@@ -114,8 +100,6 @@ export function SignInScreen({
 
           {/* Cùng khối này với modal ở header — xem `AuthOptions`. */}
           <AuthOptions
-            social={social}
-            dividerLabel={dividerLabel}
             primary={
               <form action={action}>
                 {hiddenFields}

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { googleSignInEnabled } from '../auth-providers';
 import { openAuthPopup, redirectToAuth } from '../auth-popup';
 
 afterEach(() => {
@@ -26,7 +25,7 @@ describe('openAuthPopup', () => {
     expect(openAuthPopup('login')).toBeNull();
 
     vi.spyOn(window, 'open').mockReturnValue({ closed: true } as Window);
-    expect(openAuthPopup('google')).toBeNull();
+    expect(openAuthPopup('register')).toBeNull();
   });
 
   it('cửa sổ nhỏ hơn popup thì không đặt toạ độ âm', () => {
@@ -53,16 +52,5 @@ describe('redirectToAuth', () => {
     expect(url.pathname).toBe('/auth/start');
     expect(url.searchParams.get('mode')).toBe('login');
     expect(url.searchParams.get('returnTo')).toBe('/events/a?x=1&y=2#suat');
-  });
-});
-
-describe('googleSignInEnabled', () => {
-  it('chỉ bật khi biến môi trường đúng là "true"', () => {
-    vi.stubEnv('AUTH_GOOGLE_ENABLED', 'true');
-    expect(googleSignInEnabled()).toBe(true);
-    vi.stubEnv('AUTH_GOOGLE_ENABLED', '1');
-    expect(googleSignInEnabled()).toBe(false);
-    vi.stubEnv('AUTH_GOOGLE_ENABLED', '');
-    expect(googleSignInEnabled()).toBe(false);
   });
 });

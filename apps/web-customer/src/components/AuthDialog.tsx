@@ -1,7 +1,7 @@
 'use client';
 
 import { clearAccessToken } from '@nexaticket/auth/client';
-import { AuthOptions, Button, GoogleButton } from '@nexaticket/ui';
+import { AuthOptions, Button } from '@nexaticket/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTH_POPUP_MESSAGE, openAuthPopup, redirectToAuth, type AuthMode } from '@/lib/auth-popup';
 
@@ -12,14 +12,6 @@ export interface AuthDialogProps {
   onAuthenticated: () => void;
   /** Chỗ người dùng đang đứng — dùng cho đường dự phòng khi popup bị chặn. */
   returnUrl: string;
-  /**
-   * Có hiện "Tiếp tục với Google" hay không.
-   *
-   * Quyết định ở server rồi truyền xuống, chứ không đọc biến `NEXT_PUBLIC_` tại chỗ: nút chỉ chạy
-   * được khi realm Keycloak đã khai identity provider `google`, và một nút dẫn thẳng tới trang lỗi
-   * còn tệ hơn là không có nút nào.
-   */
-  googleEnabled?: boolean;
 }
 
 /**
@@ -37,7 +29,6 @@ export function AuthDialog({
   onClose,
   onAuthenticated,
   returnUrl,
-  googleEnabled = false,
 }: AuthDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const popupRef = useRef<Window | null>(null);
@@ -156,16 +147,6 @@ export function AuthDialog({
             hành vi: bấm là mở popup, không phải submit form. */}
         <div className="mt-6 flex flex-col gap-6">
           <AuthOptions
-            social={
-              googleEnabled ? (
-                <GoogleButton
-                  type="button"
-                  onClick={() => start('google')}
-                  disabled={pending !== null}
-                  aria-busy={pending === 'google'}
-                />
-              ) : null
-            }
             primary={
               <Button
                 size="lg"
