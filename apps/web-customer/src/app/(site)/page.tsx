@@ -28,7 +28,7 @@ import styles from './page.module.css';
  *
  *   1. Mở đầu: tiêu đề cỡ áp phích + số liệu thật từ catalog + hai nút viên thuốc.
  *   2. Băng rôn xoay vòng — nằm trong màn hình đầu: nội dung vẫn đi trước thương hiệu.
- *   3. Dải sáng "khám phá theo thể loại" (`CategoryDiscovery`) → lưới "Mới mở bán" → dải "Đang hot".
+ *   3. Dải sáng "khám phá theo thể loại" (`CategoryDiscovery`) → lưới "Mới mở bán" → dải "Bán chạy".
  *   4. Hai thẻ gradient: trợ lý AI và lối vào cho ban tổ chức.
  *   5. Các dải theo thể loại → "Sắp diễn ra" dạng lịch diễn (đổi chế độ hiển thị để ngắt nhịp).
  *
@@ -128,6 +128,17 @@ async function loadHome() {
 
 type ScheduledEvent = PublicEventCard & { nextSessionAt: string };
 
+/**
+ * Chỉ sự kiện còn suất sắp diễn mới được lên các hàng thẻ của trang chủ.
+ *
+ * Catalog vẫn trả sự kiện đã diễn xong (để trang chi tiết và lịch sử đơn còn mở được), và thống kê
+ * "bán chạy" đếm cả vé đã bán cho chúng. Để lọt lên trang chủ thì khách thấy thẻ "Đã diễn ra" kèm
+ * giá "Từ 350.000 ₫", bấm vào và không mua được — đúng lỗi làm mất lòng tin nhất.
+ */
+function isUpcoming(event: PublicEventCard): event is ScheduledEvent {
+  return event.nextSessionAt !== null;
+}
+
 export default async function HomePage() {
   const result = await loadHome();
 
@@ -175,13 +186,14 @@ export default async function HomePage() {
           (event) => event.category === entry.value && event.posterUrl,
         )?.posterUrl ?? null,
     }));
-  const featured = latest.items.slice(0, 8);
+  const featured = latest.items.filter(isUpcoming).slice(0, 8);
+  const hot = trending.filter(isUpcoming);
   // "Tạo sự kiện" dẫn sang app của ban tổ chức — khác app, nên là link tuyệt đối (như header).
   const organizerUrl = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
 
   // Sự kiện chưa có suất nào thì không thuộc về khối "sắp diễn ra" — xếp nó vào đâu cũng sai.
   const upcoming = latest.items
-    .filter((event): event is ScheduledEvent => event.nextSessionAt !== null)
+    .filter(isUpcoming)
     .sort((a, b) => a.nextSessionAt.localeCompare(b.nextSessionAt))
     .slice(0, AGENDA_LENGTH);
 
@@ -215,16 +227,12 @@ export default async function HomePage() {
           </h1>
         </div>
         <div className={styles.introAside}>
-          <p className={styles.lead}>
-            Ca nhạc, sân khấu, thể thao, hội thảo — chọn chỗ, thanh toán, và vé điện tử nằm sẵn
-            trong ví của bạn.
-          </p>
+          <p className={styles.lead}>Tìm show, chọn ghế, nhận vé điện tử — chỉ trong vài phút.</p>
+          {/* Một nút duy nhất: "Vé của tôi" đã có trên header và bottom nav, nhắc lại lần thứ ba ở
+              đây chỉ tranh chỗ với nút chính. */}
           <div className={styles.actions}>
             <Link className={`${styles.pill} ${styles.pillPrimary}`} href="/events">
-              Khám phá sự kiện
-            </Link>
-            <Link className={`${styles.pill} ${styles.pillSecondary}`} href="/me/tickets">
-              Vé của tôi
+              Tìm sự kiện
             </Link>
           </div>
         </div>
@@ -248,7 +256,7 @@ export default async function HomePage() {
           <SectionHead
             id="featured-title"
             title="Mới mở bán"
-            lead="Những sự kiện vừa lên sàn NexaTicket."
+            lead="Vừa mở bán — chọn được chỗ đẹp."
           />
           <div className={styles.grid}>{featured.map(toCard)}</div>
         </section>
@@ -259,10 +267,10 @@ export default async function HomePage() {
         đặt DƯỚI "Mới mở bán" vì hàng kia luôn có nội dung, còn hàng này rỗng khi chưa ai mua
         vé. Một hàng rỗng ở ngay đầu trang làm trang chủ trông như hỏng.
       */}
-      {trending.length > 0 ? (
+      {hot.length > 0 ? (
         <div className={`${styles.container} ${styles.row}`}>
-          <CarouselRow title="Đang hot" seeAllHref="/events">
-            {trending.map(toCard)}
+          <CarouselRow title="Bán chạy" seeAllHref="/events">
+            {hot.map(toCard)}
           </CarouselRow>
         </div>
       ) : null}
@@ -326,12 +334,12 @@ export default async function HomePage() {
 
       {CATEGORY_ROWS.map((row) => {
         const page = categories.find((entry) => entry.value === row.category)?.page;
-        if (!page || page.items.length === 0) return null;
+        if (!page || !page.items.some(isUpcoming)) return null;
 
         return (
           <div key={row.category} className={`${styles.container} ${styles.row}`}>
             <CarouselRow title={row.title} seeAllHref={`/events?category=${row.category}`}>
-              {page.items.map(toCard)}
+              {page.items.filter(isUpcoming).map(toCard)}
             </CarouselRow>
           </div>
         );

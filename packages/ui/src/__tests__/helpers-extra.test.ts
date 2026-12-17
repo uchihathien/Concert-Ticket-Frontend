@@ -154,6 +154,8 @@ describe('nhãn hiển thị', () => {
     expect(roleTone('CUSTOMER')).toBe('neutral');
     expect(eventCategoryLabel('the-thao')).toBe('Thể thao');
     expect(eventCategoryLabel('moi')).toBe('moi');
+    expect(eventCategoryLabel('CONCERT')).toBe('Ca nhạc');
+    expect(eventCategoryLabel('Sports')).toBe('Thể thao');
     expect(EVENT_CATEGORY_FILTERS[0]).toEqual({ value: 'all', label: 'Tất cả' });
   });
 });

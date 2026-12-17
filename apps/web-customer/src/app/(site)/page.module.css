@@ -108,7 +108,9 @@
  */
 .display {
   margin: 0;
-  font-size: clamp(52px, 7.6vw, 104px);
+  /* Nhỏ hơn bản đầu (tới 104px): tiêu đề và băng rôn từng tranh nhau vai chính, băng rôn — thứ
+     khách thật sự bấm — bị đẩy xuống mép màn hình đầu. */
+  font-size: clamp(44px, 5.6vw, 76px);
   font-weight: 600;
   line-height: 0.98;
   letter-spacing: -0.05em;

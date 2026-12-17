@@ -18,7 +18,7 @@ function renderSection(categories = FIVE) {
 describe('CategoryDiscovery', () => {
   it('đầu khối: tiêu đề làm nhãn của section, link "Xem tất cả" giữ nguyên /events', () => {
     renderSection();
-    expect(screen.getByRole('region', { name: 'Một thế giới trải nghiệm.' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Bạn muốn đi xem gì?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Xem tất cả sự kiện/ })).toHaveAttribute(
       'href',
       '/events',

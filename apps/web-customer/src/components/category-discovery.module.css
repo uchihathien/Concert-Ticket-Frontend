@@ -26,7 +26,9 @@
 }
 
 .inner {
-  max-width: 1440px;
+  /* Cùng khung với các khối khác của trang chủ (page.module.css .container: 1280px + 24px) — khung
+     1440px làm khối này lệch mép trái 80px so với mọi thứ trên và dưới nó. */
+  max-width: 1280px;
   margin-inline: auto;
   padding-inline: var(--cd-gutter);
 }
@@ -214,11 +216,13 @@
   position: absolute;
   inset: 0;
   z-index: 1;
+  /* Poster thật thường đầy chữ (tên show, ngày, logo nhà tài trợ); lớp phủ phải đủ đậm để tên thể
+     loại đọc được trên bất kỳ poster nào, không chỉ poster tối. */
   background: linear-gradient(
     to top,
-    rgb(0 0 0 / 85%) 0%,
-    rgb(0 0 0 / 58%) 38%,
-    rgb(0 0 0 / 20%) 100%
+    rgb(0 0 0 / 92%) 0%,
+    rgb(0 0 0 / 74%) 45%,
+    rgb(0 0 0 / 42%) 100%
   );
   transition: opacity 500ms var(--cd-ease);
 }

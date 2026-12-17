@@ -89,6 +89,30 @@ export async function generateMetadata({
   };
 }
 
+/** Gộp mọi khoảng trắng (kể cả xuống dòng) để so hai đoạn chữ theo nội dung, không theo cách ngắt dòng. */
+function squash(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Tóm tắt đáng hiện dưới tiêu đề — hay `null` nếu nó chỉ là đầu của phần mô tả.
+ *
+ * Dữ liệu nhập từ nguồn ngoài thường lấy luôn 100 ký tự đầu của mô tả làm tóm tắt, cắt giữa câu
+ * ("… Lưu ý: 1/ Về hoạt động benefits:"). Hiện nó ngay dưới tiêu đề là nhắc lại đúng đoạn khách sẽ
+ * đọc ở "Giới thiệu", lại cụt ngủn — nên bỏ, để thông tin ngày giờ/địa điểm lên sát tiêu đề.
+ */
+function displaySummary(event: PublicEventDetail): string | null {
+  const summary = squash(event.summary ?? '')
+    .replace(/(…|\.\.\.)$/, '')
+    .trim();
+  if (!summary) return null;
+  if (event.description && squash(event.description).startsWith(summary)) return null;
+  return event.summary;
+}
+
+/** Tên dài hơn mức này thì dùng cỡ chữ nhỏ hơn: tên 60 ký tự ở cỡ 68px chiếm bốn dòng hero. */
+const LONG_TITLE = 36;
+
 /**
  * Mô tả ngắn cho thẻ meta: `summary` nếu ban tổ chức có viết, không thì tự ghép từ ngày diễn và
  * địa điểm — trang không có mô tả thì Google tự cắt một đoạn bất kỳ, thường là chữ của menu.
@@ -183,6 +207,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   const prices = sellable.map(fromPriceOf).filter((price): price is number => price !== null);
   const fromPrice = prices.length > 0 ? Math.min(...prices) : null;
   const ended = event.sessions.length > 0 && sellable.length === 0;
+  const summary = displaySummary(event);
 
   const venueLine = [event.venueName, event.city].filter(Boolean).join(', ');
   const mapQuery = [event.venueName, event.venueAddress, event.city].filter(Boolean).join(', ');
@@ -237,8 +262,13 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                 {ended ? <Badge tone="warn">Đã kết thúc</Badge> : null}
               </div>
 
-              <h1 className={styles.title}>{event.title}</h1>
-              {event.summary ? <p className={styles.summary}>{event.summary}</p> : null}
+              <h1
+                className={styles.title}
+                data-long={event.title.length > LONG_TITLE ? 'true' : undefined}
+              >
+                {event.title}
+              </h1>
+              {summary ? <p className={styles.summary}>{summary}</p> : null}
 
               <dl className={styles.facts}>
                 <div className={styles.fact}>
