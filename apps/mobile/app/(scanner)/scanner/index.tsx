@@ -9,8 +9,11 @@ import { useMobileAuth } from '@/lib/auth-context';
 import { purgeExpired } from '@/lib/offline/store';
 import { formatClock, formatSessionDate } from '@/lib/scan-verdicts';
 import {
-  loadScannerContext,
+  beginShift,
+  loadMyShifts,
   scanParams,
+  shiftScanParams,
+  type MyShiftItem,
   type ScannerAssignment,
   type ScannerContext,
   type ScannerSession,
@@ -31,15 +34,19 @@ export default function AssignedEventsScreen() {
   const { signOut } = useMobileAuth();
   const { pick } = useLocalSearchParams<{ pick?: string }>();
   const [context, setContext] = useState<ScannerContext | null>(null);
+  const [shifts, setShifts] = useState<MyShiftItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const [shiftError, setShiftError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     // Dữ liệu vé của suất đã kết thúc quá 6 giờ không còn lý do ở lại trên máy.
     purgeExpired();
-    return loadScannerContext()
+    return loadMyShifts()
       .then((value) => {
-        setContext(value);
+        setContext(value.scanner);
+        setShifts(value.shifts);
         setError(null);
       })
       .catch((cause: unknown) => {
@@ -59,6 +66,26 @@ export default function AssignedEventsScreen() {
   );
 
   const manager = context !== null && !context.assignedOnly && context.organizations.length > 0;
+  // Ca đã kết thúc không còn việc gì để làm trên màn này.
+  const openShifts = shifts.filter((shift) => shift.state !== 'ENDED');
+
+  async function start(shift: MyShiftItem) {
+    setStartingId(shift.id);
+    setShiftError(null);
+    try {
+      await beginShift(shift);
+      router.push({ pathname: '/scanner/scan', params: shiftScanParams(shift) });
+      void load();
+    } catch (cause) {
+      setShiftError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Không bắt đầu được ca. Kiểm tra kết nối rồi thử lại.',
+      );
+    } finally {
+      setStartingId(null);
+    }
+  }
   const assignments = context?.assignments ?? [];
   const showPicker = Boolean(pick) || manager || (context !== null && context.organizations.length === 0);
 
@@ -102,6 +129,40 @@ export default function AssignedEventsScreen() {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
+        {/*
+          Không có ca nào mà tài khoản chỉ có vai soát vé: bấm vào suất bên dưới sẽ bị backend từ
+          chối (SHIFT_NOT_ACTIVE). Nói trước ở đây, kèm đúng chỗ ban tổ chức phải thao tác.
+        */}
+        {context !== null && context.assignedOnly && openShifts.length === 0 && assignments.length > 0 ? (
+          <View style={styles.shiftBlock}>
+            <Text style={styles.kicker}>CHƯA CÓ CA TRỰC</Text>
+            <Text style={styles.pickerCopy}>
+              Bạn được gán sự kiện nhưng ban tổ chức chưa tạo ca trực nào cho bạn, nên máy quét sẽ từ
+              chối. Nhờ ban tổ chức vào Phân công soát vé để tạo ca cho suất này.
+            </Text>
+          </View>
+        ) : null}
+
+        {openShifts.length > 0 ? (
+          <View style={styles.shiftBlock}>
+            <Text style={styles.kicker}>CA TRỰC CỦA TÔI</Text>
+            <Text style={styles.pickerCopy}>
+              Nhân viên soát vé phải bắt đầu ca mới quét được vé. Mở được sớm nhất 30 phút trước giờ ca.
+            </Text>
+            {openShifts.map((shift) => (
+              <ShiftCard
+                key={shift.id}
+                shift={shift}
+                starting={startingId === shift.id}
+                disabled={startingId !== null}
+                onStart={() => void start(shift)}
+                onOpen={() => router.push({ pathname: '/scanner/scan', params: shiftScanParams(shift) })}
+              />
+            ))}
+            {shiftError ? <Text style={styles.error}>{shiftError}</Text> : null}
+          </View>
+        ) : null}
+
         {context === null && !error ? (
           <View style={styles.loading}><ActivityIndicator color="#FFFFFF" size="large" /></View>
         ) : null}
@@ -136,6 +197,69 @@ export default function AssignedEventsScreen() {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * Một ca trực: cổng, khung giờ, và nút mở phiên ca.
+ *
+ * Ba trạng thái, ba nút khác nhau — nhân viên ở cửa không phải đoán vì sao máy quét từ chối:
+ * đang trong ca thì vào thẳng máy quét, tới giờ thì bắt đầu ca, chưa tới giờ thì nói rõ còn chờ.
+ */
+function ShiftCard({
+  shift,
+  starting,
+  disabled,
+  onStart,
+  onOpen,
+}: {
+  shift: MyShiftItem;
+  starting: boolean;
+  disabled: boolean;
+  onStart: () => void;
+  onOpen: () => void;
+}) {
+  const inShift = shift.myStartedAt !== null;
+  return (
+    <View style={[styles.card, inShift && styles.cardActive]}>
+      <Text style={styles.cardOrg}>{shift.organizationName.toUpperCase()}</Text>
+      <Text style={styles.cardTitle}>{shift.eventTitle ?? 'Sự kiện'}</Text>
+      <Text style={styles.cardMeta}>
+        Cổng {shift.gateName} · {formatClock(shift.startsAt)}–{formatClock(shift.endsAt)}{' '}
+        {formatSessionDate(shift.startsAt)}
+      </Text>
+      <Text style={[styles.cardStatus, inShift && styles.cardStatusActive]}>
+        {inShift ? 'ĐANG TRONG CA' : shift.canStart ? 'ĐẾN GIỜ BẮT ĐẦU CA' : 'CHƯA TỚI GIỜ'}
+      </Text>
+
+      {inShift ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onOpen}
+          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+          <Text style={styles.primaryText}>Mở máy quét</Text>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: disabled || !shift.canStart }}
+          disabled={disabled || !shift.canStart}
+          onPress={onStart}
+          style={({ pressed }) => [
+            styles.primary,
+            pressed && styles.pressed,
+            !shift.canStart && styles.primaryOff,
+          ]}>
+          <Text style={styles.primaryText}>{starting ? 'Đang bắt đầu ca...' : 'Bắt đầu ca'}</Text>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
+      )}
+
+      {!inShift && !shift.canStart ? (
+        <Text style={styles.cardMeta}>Quay lại lúc {formatClock(shift.startsAt)} — mở được sớm 30 phút.</Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -207,6 +331,8 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 34, lineHeight: 40, fontFamily: 'Inter_900Black' },
   subtitle: { color: '#999999', fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21 },
   loading: { paddingVertical: 40, alignItems: 'center' },
+  shiftBlock: { gap: 10 },
+  primaryOff: { opacity: 0.45 },
   error: { color: '#FF8A80', fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 19 },
   empty: { padding: 18, borderRadius: 10, borderWidth: 1, borderColor: '#262626', backgroundColor: '#141414' },
   emptyTitle: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Inter_800ExtraBold' },
