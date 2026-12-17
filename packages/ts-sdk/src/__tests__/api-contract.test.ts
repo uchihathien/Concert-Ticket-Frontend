@@ -338,6 +338,61 @@ describe('ticketing', () => {
   });
 });
 
+describe('seating — bố cục khu đi lên dây ở dạng PHẲNG', () => {
+  // Lỗi đã xảy ra trên production: `ZoneRequest` của backend khai `layoutShape`/`originX`/…
+  // ở ngay cấp khu, nên gửi `layout: { … }` lồng là mọi khu tới nơi với layout null. Backend
+  // tự xếp chúng thành một cột, và vị trí ban tổ chức kéo không bao giờ được lưu.
+  const draft = {
+    stage: { shape: 'RECTANGLE' as const, x: 0, y: -7, width: 24, height: 4 },
+    zones: [
+      {
+        zoneCode: 'A',
+        name: 'Khu A',
+        kind: 'SEATED' as const,
+        rowCount: 3,
+        seatsPerRow: 10,
+        sortOrder: 0,
+        layout: { shape: 'GRID' as const, originX: -7, originY: -3, rotationDeg: 0 },
+      },
+      // Khu chưa đặt vị trí: KHÔNG được bịa toạ độ, backend phải thấy null để tự xếp.
+      { zoneCode: 'B', name: 'Khu B', kind: 'STANDING' as const, capacity: 50, sortOrder: 1 },
+    ],
+  };
+
+  it('configureVenueZones: PUT …/zones với layout dẹt ra cấp khu', async () => {
+    await configureVenueZones(client, 'org1', 'v1', draft);
+
+    const call = only();
+    expect(`${call.method} ${call.url}`).toBe('PUT /v1/organizations/org1/venues/v1/zones');
+    const zones = (call.body as { zones: Array<Record<string, unknown>> }).zones;
+    expect(zones[0]).toMatchObject({
+      zoneCode: 'A',
+      layoutShape: 'GRID',
+      originX: -7,
+      originY: -3,
+      rotationDeg: 0,
+    });
+    expect(zones[0]).not.toHaveProperty('layout');
+    expect(zones[1]!.layoutShape).toBeUndefined();
+    expect(zones[1]!.originX).toBeUndefined();
+    expect((call.body as { stage: unknown }).stage).toEqual(draft.stage);
+  });
+
+  it('previewFloorPlan: POST …/floor-plan/preview với cùng hình dạng body', async () => {
+    await previewFloorPlan(client, 'org1', 'v1', draft);
+
+    const call = only();
+    expect(`${call.method} ${call.url}`).toBe(
+      'POST /v1/organizations/org1/venues/v1/floor-plan/preview',
+    );
+    expect((call.body as { zones: Array<Record<string, unknown>> }).zones[0]).toMatchObject({
+      layoutShape: 'GRID',
+      originX: -7,
+      originY: -3,
+    });
+  });
+});
+
 describe('catalog quản trị', () => {
   it('đi đúng method + đường dẫn cho từng thao tác', async () => {
     await listVenues(client, 'org1');
