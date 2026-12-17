@@ -48,7 +48,9 @@ test.describe('duyệt /events', () => {
   test('liệt kê đủ sự kiện đang bán kèm tổng số', async ({ page }) => {
     await page.goto('/events');
     await expect(page.getByRole('heading', { level: 1, name: 'Sự kiện' })).toBeVisible();
-    await expect(page.getByText('5 sự kiện')).toBeVisible();
+    // `exact`: thanh phân trang cũng ghi "Hiển thị 1–5 / 5 sự kiện" — khớp chuỗi con thì ra hai
+    // phần tử và Playwright báo lỗi strict mode. Dòng cần kiểm là con số đếm ở đầu trang.
+    await expect(page.getByText('5 sự kiện', { exact: true })).toBeVisible();
     expect(await cardTitles(page)).toHaveLength(5);
     expect(await lastListQuery()).toEqual({ page: '0', size: '24' });
   });
