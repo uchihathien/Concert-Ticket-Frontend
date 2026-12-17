@@ -136,6 +136,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.price[data-unavailable='true'] {
+  color: var(--nt-text-muted);
+}
+
 /* CategoryChips ------------------------------------------------------------ */
 
 .chips {

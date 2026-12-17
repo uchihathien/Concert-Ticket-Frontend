@@ -1,7 +1,14 @@
 'use client';
 
 import { usePublicFloorPlan, type PublicSession } from '@nexaticket/ts-sdk';
-import { MoneyText, SeatMapCanvas, Skeleton, formatVnd, tierLabel } from '@nexaticket/ui';
+import {
+  MoneyText,
+  SeatMapCanvas,
+  Skeleton,
+  formatVnd,
+  isSessionPurchasable,
+  tierLabel,
+} from '@nexaticket/ui';
 import {
   extraTierLabels,
   sortedZonePrices,
@@ -18,6 +25,7 @@ import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
 import { VenueMap2D } from './venue-3d/VenueMap2D';
 import { zoneColorsOf } from './venue-3d/binding';
 import { ZoomableMapImage } from './ZoomableMapImage';
+import { useSaleClock } from '@/lib/use-sale-clock';
 
 export interface EventSeatMapPreviewProps {
   eventSlug: string;
@@ -30,6 +38,8 @@ export interface EventSeatMapPreviewProps {
    * đã dùng để bán vé ngoài đời — có lối vào, hướng sân khấu, nhiều khi in sẵn cả giá.
    */
   seatMapImageUrl?: string | null;
+  /** Giờ server dựng trang — mốc cho lần hydrate đầu của `useSaleClock`. */
+  renderedAt: number;
 }
 
 /** Từ bao nhiêu hạng vé thì hiện ô tìm khu. Dưới mức này cả bảng đã nằm gọn trong một màn hình. */
@@ -64,8 +74,19 @@ export function EventSeatMapPreview({
   eventSlug,
   sessions,
   seatMapImageUrl,
+  renderedAt,
 }: EventSeatMapPreviewProps) {
   const { data: floorPlan, isPending } = usePublicFloorPlan(eventSlug);
+
+  // Nút mua ở khối này chỉ được dẫn vào suất CÒN BÁN — bản trước dẫn thẳng vào suất duy nhất kể cả
+  // khi nó đã đóng bán, nên khách vào trang chọn chỗ rồi mới bị từ chối. Giá vẫn gộp qua mọi suất:
+  // giá tham khảo là thông tin, không phải lời mời mua.
+  const saleWindows = useMemo(
+    () => sessions.map((session) => ({ ...session, tierCount: session.tiers.length })),
+    [sessions],
+  );
+  const now = useSaleClock(saleWindows, renderedAt);
+  const buyable = sessions.filter((_, index) => isSessionPurchasable(saleWindows[index]!, now));
 
   /** Khoảng giá của từng khu, gộp qua mọi suất (logic dùng chung với app mobile). */
   const priceByZone = useMemo(() => summarizeZonePrices(sessions), [sessions]);
@@ -175,13 +196,13 @@ export function EventSeatMapPreview({
   // Một suất có bán khu này thì vào thẳng trang chọn chỗ với khu đã chọn; nhiều suất thì khách
   // phải chọn suất trước, ở mục "Thông tin vé".
   const sessionsWithZone = selected
-    ? sessions.filter((s) => s.tiers.some((tier) => tier.zoneCode === selected))
+    ? buyable.filter((s) => s.tiers.some((tier) => tier.zoneCode === selected))
     : [];
   const buyHref =
     selected && sessionsWithZone.length === 1
       ? `/booking/${sessionsWithZone[0]!.id}?event=${encodeURIComponent(eventSlug)}&zone=${encodeURIComponent(selected)}`
       : '#thong-tin-ve';
-  const onlySession = sessions.length === 1 ? sessions[0] : undefined;
+  const onlySession = buyable.length === 1 ? buyable[0] : undefined;
   const bookHref = onlySession
     ? `/booking/${onlySession.id}?event=${encodeURIComponent(eventSlug)}`
     : '#thong-tin-ve';
@@ -234,7 +255,11 @@ export function EventSeatMapPreview({
         </div>
       </div>
 
-      {selected && selectedName ? (
+      {buyable.length === 0 ? (
+        <p className={styles.noMap} role="status">
+          Hiện không có suất nào đang mở bán — sơ đồ và giá vé chỉ để tham khảo.
+        </p>
+      ) : selected && selectedName ? (
         <Link className={styles.buyZone} href={buyHref}>
           {sessionsWithZone.length === 1 ? `Chọn vé ${selectedName}` : 'Chọn suất diễn để mua'}
         </Link>

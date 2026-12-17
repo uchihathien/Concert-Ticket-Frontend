@@ -1,7 +1,14 @@
 'use client';
 
 import { getPublicEvent, type PublicEventDetail } from '@nexaticket/ts-sdk';
-import { EmptyState, EventCard, eventCategoryLabel, formatDate, Skeleton } from '@nexaticket/ui';
+import {
+  EmptyState,
+  EventCard,
+  eventCategoryLabel,
+  eventSaleStatus,
+  formatDate,
+  Skeleton,
+} from '@nexaticket/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
@@ -72,7 +79,9 @@ export function SavedEventsList({ limit }: { limit?: number }) {
         const next = [...event.sessions]
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
           .find((session) => Date.parse(session.startsAt) > now);
-        const prices = event.sessions.flatMap((session) => session.tiers.map((tier) => tier.priceVnd));
+        const prices = event.sessions.flatMap((session) =>
+          session.tiers.map((tier) => tier.priceVnd),
+        );
         return (
           <SavableCard key={slug} slug={slug} title={event.title}>
             <EventCard
@@ -82,6 +91,11 @@ export function SavedEventsList({ limit }: { limit?: number }) {
               dateLabel={next ? formatDate(next.startsAt) : 'Không còn suất sắp diễn'}
               venueLabel={event.venueName ?? event.city ?? '—'}
               fromPriceVnd={prices.length > 0 ? Math.min(...prices) : null}
+              // Ở đây có đủ suất và khung bán, nên trạng thái tính đầy đủ (khác thẻ danh sách).
+              saleStatus={eventSaleStatus(
+                event.sessions.map((session) => ({ ...session, tierCount: session.tiers.length })),
+                now,
+              )}
               imageUrl={event.posterUrl ?? undefined}
               coverSeed={event.slug}
             />

@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { EventSeatMapPreview } from '../EventSeatMapPreview';
 import { renderWithApi, type FakeRoute } from './harness';
 
+/** Giờ dựng trang giả cho lần hydrate đầu — trước mọi suất trong file này. */
+const RENDERED_AT = Date.parse('2026-12-01T00:00:00Z');
+
 // Khung 3D thật cần WebGL, mà jsdom không có. Thứ được kiểm ở đây là khối sơ đồ ĐIỀU KHIỂN nó thế
 // nào — mở lúc nào, đang ngồi khu nào — nên một bản thế in ra đúng hai điều đó là đủ.
 vi.mock('../venue-3d/Venue3DViewer', () => ({
@@ -93,6 +96,7 @@ const withFloorPlan =
 function renderPreview(options: { floorPlan?: FloorPlan | null; seatMapImageUrl?: string } = {}) {
   return renderWithApi(
     <EventSeatMapPreview
+      renderedAt={RENDERED_AT}
       eventSlug="su-kien-thu"
       sessions={SESSIONS}
       seatMapImageUrl={options.seatMapImageUrl}
@@ -210,6 +214,7 @@ describe('EventSeatMapPreview', () => {
     });
     renderWithApi(
       <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
         // Trùng `id` của mô hình sân Mỹ Đình trong `venue-3d/events/`.
         eventSlug="bigbang-my-dinh"
         sessions={[
@@ -301,6 +306,7 @@ describe('EventSeatMapPreview', () => {
   it('không lặp tên hạng vé khi nó chỉ là tên khu viết khác ("Diamond" / "DIAMOND")', async () => {
     renderWithApi(
       <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
         eventSlug="su-kien-thu"
         sessions={[
           {
@@ -339,6 +345,7 @@ describe('EventSeatMapPreview', () => {
   it('không lặp tên hạng vé khi tên khu đã chứa nó ("Tầng 2 · Hạng 1 Triệu")', async () => {
     renderWithApi(
       <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
         eventSlug="su-kien-thu"
         sessions={[
           {
@@ -371,6 +378,27 @@ describe('EventSeatMapPreview', () => {
       '/booking/s1?event=su-kien-thu',
     );
   });
+  it('suất duy nhất đã đóng bán: không còn link vào trang chọn chỗ, nói rõ giá chỉ để tham khảo', async () => {
+    const closed: PublicSession[] = [
+      { ...SESSIONS[0]!, startsAt: '2026-11-01T12:00:00Z', salesCloseAt: '2026-11-01T11:00:00Z' },
+    ];
+    renderWithApi(
+      <EventSeatMapPreview
+        renderedAt={Date.parse('2026-11-01T11:30:00Z')}
+        eventSlug="su-kien-thu"
+        sessions={closed}
+      />,
+      withFloorPlan(FLOOR_PLAN),
+    );
+    expect(
+      await screen.findByText(
+        'Hiện không có suất nào đang mở bán — sơ đồ và giá vé chỉ để tham khảo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Đặt vé ngay' })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="/booking/"]')).toBeNull();
+  });
+
   it('mặt bằng do backend tự xếp thành một cột: không vẽ 2D, không mời 3D, nói rõ chưa có sơ đồ', async () => {
     const auto = (await import('./fixtures/floor-plan-auto-seated.json'))
       .default as unknown as FloorPlan;
@@ -388,7 +416,7 @@ describe('EventSeatMapPreview', () => {
       },
     ];
     renderWithApi(
-      <EventSeatMapPreview eventSlug="su-kien-thu" sessions={sessions} />,
+      <EventSeatMapPreview renderedAt={RENDERED_AT} eventSlug="su-kien-thu" sessions={sessions} />,
       withFloorPlan(auto),
     );
 
@@ -402,6 +430,7 @@ describe('EventSeatMapPreview', () => {
       .default as unknown as FloorPlan;
     const { calls } = renderWithApi(
       <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
         eventSlug="su-kien-thu"
         sessions={SESSIONS}
         seatMapImageUrl="https://anh.test/a.png"
@@ -449,7 +478,11 @@ describe('EventSeatMapPreview', () => {
       capacity: 100,
     }));
     renderWithApi(
-      <EventSeatMapPreview eventSlug="su-kien-thu" sessions={[{ ...SESSIONS[0]!, tiers }]} />,
+      <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
+        eventSlug="su-kien-thu"
+        sessions={[{ ...SESSIONS[0]!, tiers }]}
+      />,
       withFloorPlan(null),
     );
 

@@ -12,6 +12,9 @@ const INDEX: SessionIndex = {
     eventTitle: 'Đêm nhạc Hạ',
     startsAt: '2026-11-01T12:00:00Z',
     endsAt: null,
+    salesOpenAt: null,
+    salesCloseAt: null,
+    tierCount: 1,
     venueName: 'Nhà hát Lớn',
     city: 'Hà Nội',
     posterUrl: null,
@@ -66,7 +69,10 @@ const ALL: Order[] = [
   order('o6', 'MANUAL_REVIEW'),
 ];
 
-function mount(orders: Order[], extra: (call: FakeCall) => { status: number; body?: unknown } | null = () => null) {
+function mount(
+  orders: Order[],
+  extra: (call: FakeCall) => { status: number; body?: unknown } | null = () => null,
+) {
   return renderWithApi(<OrderList sessionIndex={INDEX} />, (call) => {
     const custom = extra(call);
     if (custom) return custom;
@@ -143,7 +149,9 @@ describe('OrderList', () => {
 
     expect(await screen.findByText('Đã huỷ đơn')).toBeInTheDocument();
     await waitFor(() =>
-      expect(calls.filter((c) => c.path.startsWith('/v1/me/orders')).length).toBeGreaterThanOrEqual(2),
+      expect(calls.filter((c) => c.path.startsWith('/v1/me/orders')).length).toBeGreaterThanOrEqual(
+        2,
+      ),
     );
   });
 

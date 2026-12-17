@@ -24,10 +24,16 @@ import {
   formatNumber,
   formatVnd,
   groupZonesByPrice,
+  isPurchasable,
+  sessionSaleStatus,
+  type SaleStatus,
+  type SaleWindow,
 } from '@nexaticket/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiErrorState } from './ApiErrorState';
+import { SaleUnavailable } from './SaleUnavailable';
+import { useSaleClock } from '@/lib/use-sale-clock';
 import styles from './booking.module.css';
 import {
   VENUE_3D_PANEL_ID,
@@ -48,6 +54,10 @@ export interface SeatPickerProps {
   seatMapImageUrl?: string | null;
   /** Khu chọn sẵn 1 vé khi vào trang (bấm khu trên sơ đồ ở trang sự kiện). */
   initialZone?: string;
+  /** Khung bán của suất — để khoá trang đúng lúc đóng bán, không đợi khách bấm rồi mới báo lỗi. */
+  saleWindow: SaleWindow;
+  /** Giờ server dựng trang, mốc cho lần hydrate đầu. */
+  renderedAt: number;
 }
 
 /**
@@ -87,8 +97,20 @@ export function SeatPicker({
   eventTitle,
   seatMapImageUrl,
   initialZone,
+  saleWindow,
+  renderedAt,
 }: SeatPickerProps) {
   const router = useRouter();
+  // Suất có thể đóng bán NGAY lúc khách đang chọn vé. Đồng hồ này nhảy đúng mốc đóng bán; còn nếu
+  // inventory từ chối (`SALES_CLOSED` — đồng hồ máy khách lệch, hay ban tổ chức vừa dừng bán) thì
+  // lời của backend thắng.
+  const saleWindows = useMemo(() => [saleWindow], [saleWindow]);
+  const saleNow = useSaleClock(saleWindows, renderedAt);
+  const [closedByServer, setClosedByServer] = useState(false);
+  const clockStatus = sessionSaleStatus(saleWindow, saleNow);
+  const saleStatus: SaleStatus =
+    closedByServer && isPurchasable(clockStatus) ? 'SALES_CLOSED' : clockStatus;
+  const salesOpen = isPurchasable(saleStatus);
   const client = useApiClient();
   // Gốc realtime-gateway; bỏ trống thì SDK suy ra từ gốc API (cùng máy, cổng 8100).
   const { data, isPending, isError, error, refetch } = useSeatMap(eventSessionId, {
@@ -347,6 +369,12 @@ export function SeatPicker({
     } catch (error) {
       // Giữ chỗ hỏng gần như luôn vì người khác vừa lấy mất chỗ, hoặc vì chạm trần mua. Cả hai đều
       // cần số liệu mới: giữ nguyên màn hình cũ thì khách bấm lại đúng con số vừa bị từ chối.
+      if (error instanceof ApiError && error.code === 'SALES_CLOSED') {
+        // Không làm mới sơ đồ, không cho bấm lại: thử lại bao nhiêu lần cũng bị từ chối.
+        setClosedByServer(true);
+        setSubmitting(false);
+        return;
+      }
       setFailure(messageOf(error));
       // Mã bị từ chối lúc chốt đơn (vừa hết lượt, vừa hết hạn): bỏ mã để lần bấm sau không vấp lại.
       if (error instanceof ApiError && error.code === 'PROMOTION_INVALID') setPromo(null);
@@ -364,6 +392,12 @@ export function SeatPicker({
         <Skeleton height={220} />
       </div>
     );
+  }
+
+  // Đóng bán khi đang chọn: thay cả trang bằng lời giải thích. Đang gửi thì để lượt gửi đi hết —
+  // lượt giữ chỗ tạo trước mốc đóng là hợp lệ và đi tiếp sang thanh toán theo TTL hiện có.
+  if (!salesOpen && !submitting) {
+    return <SaleUnavailable status={saleStatus} session={saleWindow} eventSlug={eventSlug} />;
   }
 
   if (isError || !map) {
