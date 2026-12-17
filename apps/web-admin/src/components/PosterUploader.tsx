@@ -90,6 +90,10 @@ export function PosterUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Tỉ lệ thật của ảnh sơ đồ (rộng/cao). Sơ đồ có thể dọc, vuông hay ngang: khung 16:9 cố định để
+  // lại hai dải trống lớn với ảnh dọc. Chỉ dùng khi `contain`; poster vẫn giữ khung 16:9.
+  const [ratio, setRatio] = useState<{ url: string; value: number } | null>(null);
+  const naturalRatio = ratio && ratio.url === posterUrl ? ratio.value : null;
 
   async function choose(file: File) {
     setFailure(null);
@@ -134,17 +138,44 @@ export function PosterUploader({
       <div
         className={styles.preview}
         data-fit={previewFit}
-        style={posterUrl ? undefined : { background: coverGradient(coverSeed) }}
+        data-orientation={
+          previewFit === 'contain' && naturalRatio
+            ? naturalRatio > 1.05
+              ? 'landscape'
+              : naturalRatio < 0.95
+                ? 'portrait'
+                : 'square'
+            : undefined
+        }
+        style={
+          posterUrl
+            ? previewFit === 'contain' && naturalRatio
+              ? { aspectRatio: String(naturalRatio) }
+              : undefined
+            : { background: coverGradient(coverSeed) }
+        }
       >
         {/*
           `<img>` thường chứ không phải `next/image`: ảnh nằm trên kho vật thể của chính mình, và
           bật tối ưu của Next cho một host cấu hình được lúc chạy nghĩa là phải khai `remotePatterns`
           cho một giá trị chỉ biết ở runtime.
         */}
-        {/* eslint-disable-next-line @next/next/no-img-element -- host kho ảnh cấu hình được lúc
-            chạy, nên `remotePatterns` của next/image không khai trước được. Đây cũng là màn quản
-            trị: một người xem, không có ngân sách LCP như trang khách. */}
-        {posterUrl ? <img src={posterUrl} alt={text.alt} /> : null}
+        {/* Host kho ảnh cấu hình được lúc chạy, nên `remotePatterns` của next/image không khai
+            trước được. Đây cũng là màn quản trị: một người xem, không có ngân sách LCP như trang
+            khách. */}
+        {posterUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- xem lý do ở chú thích ngay trên.
+          <img
+            src={posterUrl}
+            alt={text.alt}
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth > 0 && naturalHeight > 0) {
+                setRatio({ url: posterUrl, value: naturalWidth / naturalHeight });
+              }
+            }}
+          />
+        ) : null}
         {!posterUrl ? <span className={styles.empty}>{text.empty}</span> : null}
       </div>
 

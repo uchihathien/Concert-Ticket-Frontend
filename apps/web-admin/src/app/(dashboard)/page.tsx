@@ -4,6 +4,7 @@ import {
   ApiError,
   useAdminEvents,
   useCreateEvent,
+  useCreateVenue,
   usePublishEvent,
   useVenues,
   type AdminEventRow,
@@ -108,6 +109,9 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
   const events = useAdminEvents(organizationId);
   const venues = useVenues(organizationId);
   const createEvent = useCreateEvent(organizationId);
+  const createVenue = useCreateVenue(organizationId);
+  /** Chọn địa điểm có sẵn, hay khai địa điểm mới ngay trong form (tạo địa điểm trước rồi tới sự kiện). */
+  const [newVenue, setNewVenue] = useState(false);
   const publish = usePublishEvent(organizationId);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -169,11 +173,28 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
   const filtering = Boolean(query.trim() || status || category || venue || session);
   const loading = events.isPending;
   const fail = (error: unknown) => toast.showError(error instanceof ApiError ? error : null);
+  const hasVenue = (venues.data ?? []).length > 0;
 
-  const submit = (formData: FormData) => {
+  const submit = async (formData: FormData) => {
+    let venueId = String(formData.get('venueId') ?? '');
+    if (newVenue || !hasVenue) {
+      // Địa điểm mới: tạo nó trước (cùng API với trang Địa điểm), rồi gắn sự kiện vào. Hỏng ở bước
+      // này thì dừng — không có sự kiện nào bị tạo dở.
+      try {
+        const venue = await createVenue.mutateAsync({
+          name: String(formData.get('venueName') ?? '').trim(),
+          city: String(formData.get('venueCity') ?? '').trim(),
+          address: String(formData.get('venueAddress') ?? '').trim() || undefined,
+        });
+        venueId = venue.id;
+      } catch (error) {
+        fail(error);
+        return;
+      }
+    }
     createEvent.mutate(
       {
-        venueId: String(formData.get('venueId') ?? ''),
+        venueId,
         title: String(formData.get('title') ?? '').trim(),
         category: String(formData.get('category') ?? 'khac'),
         summary: String(formData.get('summary') ?? '').trim() || undefined,
@@ -184,6 +205,7 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
         // nào về bước tiếp theo.
         onSuccess: (event) => {
           setFormOpen(false);
+          setNewVenue(false);
           router.push(`/events/${event.id}?org=${organizationId}`);
         },
         onError: fail,
@@ -191,7 +213,6 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
     );
   };
 
-  const hasVenue = (venues.data ?? []).length > 0;
   const noEventsAtAll = !loading && (data ?? []).length === 0;
 
   return (
@@ -206,7 +227,7 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
               <LayoutTemplate size={18} aria-hidden="true" />
               Từ khung mẫu
             </Button>
-            <Button onClick={() => setFormOpen(true)} disabled={!hasVenue}>
+            <Button onClick={() => setFormOpen(true)} disabled={venues.isPending}>
               <CalendarPlus size={18} aria-hidden="true" />
               Tạo sự kiện
             </Button>
@@ -458,14 +479,21 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
 
       <Modal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setNewVenue(false);
+        }}
         title="Tạo sự kiện"
         footer={
           <>
             <Button variant="secondary" onClick={() => setFormOpen(false)}>
               Huỷ
             </Button>
-            <Button type="submit" form="create-event" loading={createEvent.isPending}>
+            <Button
+              type="submit"
+              form="create-event"
+              loading={createEvent.isPending || createVenue.isPending}
+            >
               Tạo nháp
             </Button>
           </>
@@ -473,15 +501,46 @@ function EventsContent({ organization }: { organization: OrganizationSummary }) 
       >
         <form id="create-event" action={submit} className="grid grid-cols-1 gap-4">
           <Input name="title" label="Tên sự kiện" required maxLength={200} />
-          <Select
-            name="venueId"
-            label="Địa điểm"
-            required
-            options={(venues.data ?? []).map((venue) => ({
-              value: venue.id,
-              label: `${venue.name} · ${venue.city}`,
-            }))}
-          />
+          {hasVenue && !newVenue ? (
+            <div className="grid gap-1">
+              <Select
+                name="venueId"
+                label="Địa điểm"
+                required
+                options={(venues.data ?? []).map((venue) => ({
+                  value: venue.id,
+                  label: `${venue.name} · ${venue.city} · ${venue.zones.length} khu`,
+                }))}
+              />
+              <button
+                type="button"
+                className="justify-self-start text-sm text-primary-text underline"
+                onClick={() => setNewVenue(true)}
+              >
+                + Thêm địa điểm mới
+              </button>
+            </div>
+          ) : (
+            <fieldset className="grid gap-3 rounded-lg border border-border p-3">
+              <legend className="px-1 text-sm font-semibold">Địa điểm mới</legend>
+              <Input name="venueName" label="Tên địa điểm" required maxLength={200} />
+              <Input name="venueCity" label="Tỉnh/Thành phố" required maxLength={100} />
+              <Input name="venueAddress" label="Địa chỉ" />
+              <p className="m-0 text-[13px] text-muted">
+                Sau khi tạo, thêm các khu (đứng/ngồi, sức chứa) ở trang Địa điểm — mỗi khu là một
+                hạng vé có thể bán.
+              </p>
+              {hasVenue ? (
+                <button
+                  type="button"
+                  className="justify-self-start text-sm text-primary-text underline"
+                  onClick={() => setNewVenue(false)}
+                >
+                  Chọn địa điểm có sẵn
+                </button>
+              ) : null}
+            </fieldset>
+          )}
           <Select name="category" label="Thể loại" required options={EVENT_CATEGORIES} />
           <Input
             name="summary"
