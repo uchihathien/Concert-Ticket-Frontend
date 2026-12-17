@@ -25,12 +25,16 @@ export function useConfigureVenueZones(organizationId: string, venueId: string) 
   return useMutation({
     mutationFn: (request: ConfigureZonesRequest) =>
       configureVenueZones(client, organizationId, venueId, request),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.venues(organizationId) });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.catalog.venueFloorPlan(organizationId, venueId),
-      });
-    },
+    // Chờ danh sách địa điểm nạp lại xong mới coi là lưu xong: trình sửa đóng ngay sau khi lưu, và
+    // mở lại trước khi danh sách kịp nạp thì nó dựng bản nháp từ địa điểm CŨ — khu hiện về chỗ cũ,
+    // và bấm lưu lần nữa là ghi đè mất vị trí vừa đặt.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.catalog.venues(organizationId) }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.catalog.venueFloorPlan(organizationId, venueId),
+        }),
+      ]),
   });
 }
 

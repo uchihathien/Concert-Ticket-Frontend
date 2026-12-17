@@ -165,13 +165,23 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
     setSelected(rest[0]?.zoneCode ?? null);
   }
 
+  // Lỗi lưu hiện tại chỗ và ở lại: toast tự tắt sau vài giây, ban tổ chức đóng hộp mà không biết
+  // lần lưu đã bị từ chối, mở lại thì thấy khu "tự về chỗ cũ".
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   async function commit() {
+    setSaveError(null);
     try {
       await save.mutateAsync(draft);
       toast.show({ tone: 'success', message: 'Đã lưu sơ đồ' });
       onSaved();
     } catch (error) {
       toast.showError(error instanceof ApiError ? error : null);
+      setSaveError(
+        error instanceof ApiError && error.status === 409
+          ? `Chưa lưu được: ${error.message}. Địa điểm có sự kiện không ở trạng thái nháp (đang bán, đã huỷ hoặc đã diễn) thì không sửa sơ đồ được — gỡ bán sự kiện, hoặc tạo địa điểm mới cho sơ đồ này.`
+          : `Chưa lưu được: ${error instanceof Error ? error.message : 'lỗi không rõ'}. Vị trí vừa kéo vẫn còn trong hộp này, đừng đóng hộp.`,
+      );
     }
   }
 
@@ -286,6 +296,12 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
                 }) nên trang khách chưa có Góc nhìn 3D. Kéo từng khu, hoặc chọn khu rồi bấm “Ghim tại chỗ này”, sau đó lưu.`
               : 'Mọi khu đã có vị trí: sau khi lưu, trang khách có Sơ đồ 2D và Góc nhìn 3D.'}
         </p>
+
+        {saveError ? (
+          <p className={styles.saveError} role="alert">
+            {saveError}
+          </p>
+        ) : null}
 
         <div className={styles.actions}>
           <Button loading={save.isPending} onClick={() => void commit()}>
