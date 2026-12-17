@@ -179,7 +179,7 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
       toast.showError(error instanceof ApiError ? error : null);
       setSaveError(
         error instanceof ApiError && error.status === 409
-          ? `Chưa lưu được: ${error.message}. Địa điểm có sự kiện không ở trạng thái nháp (đang bán, đã huỷ hoặc đã diễn) thì không sửa sơ đồ được — gỡ bán sự kiện, hoặc tạo địa điểm mới cho sơ đồ này.`
+          ? `Chưa lưu được: ${error.message}. Địa điểm này đã khoá sơ đồ vì có sự kiện từng lên bán — “Gỡ bán” không mở khoá lại. Cách duy nhất là tạo địa điểm mới, thêm khu và đặt vị trí ở đó, rồi tạo sự kiện mới tại địa điểm ấy.`
           : `Chưa lưu được: ${error instanceof Error ? error.message : 'lỗi không rõ'}. Vị trí vừa kéo vẫn còn trong hộp này, đừng đóng hộp.`,
       );
     }
@@ -317,8 +317,11 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
           `ConfigureVenueZonesHandler`, và lỗi nó trả về đọc rất khó hiểu nếu không biết luật.
         */}
         <p className={styles.warning}>
-          Lưu sơ đồ sẽ bị từ chối nếu địa điểm này đã có sự kiện từng lên bán — tồn kho bên
-          Inventory đã dựng theo đúng những mã khu hiện tại. Rút sự kiện xuống trước.
+          Lưu sơ đồ sẽ bị từ chối nếu địa điểm này đã có sự kiện <b>từng lên bán</b> — tồn kho đã
+          dựng theo đúng những mã khu hiện tại, và ghế đã bán vẫn thuộc về người mua. “Gỡ bán”{' '}
+          <b>không mở khoá lại</b>: sự kiện chuyển sang “đã rút xuống”, vẫn khác bản nháp. Địa điểm
+          đã khoá thì phải tạo địa điểm mới và tạo sự kiện ở đó. Hãy dựng xong sơ đồ <b>trước</b>{' '}
+          khi xuất bản sự kiện đầu tiên.
         </p>
       </div>
     </div>
