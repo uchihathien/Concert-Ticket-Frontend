@@ -36,11 +36,23 @@ export function isActive(assignment: StaffAssignment): boolean {
   return assignment.status !== 'EXPIRED';
 }
 
+/**
+ * Phạm vi của một phân công: id suất, hay `null` nghĩa là cả sự kiện.
+ *
+ * Phải dùng `?? null` chứ không so `=== null`: backend gán theo CẢ SỰ KIỆN thì bỏ hẳn trường
+ * `eventSessionId` ra khỏi JSON, nên ở đây nhận được `undefined`. So thẳng với `null` sẽ trượt,
+ * và cả sự kiện bị hiểu nhầm thành "một suất tên là undefined" — ô chọn không tích, người dùng
+ * tưởng chưa gán, bấm Lưu là xoá sạch phân công thật.
+ */
+function scopeOf(assignment: StaffAssignment): string | null {
+  return assignment.eventSessionId ?? null;
+}
+
 /** Các mục CÒN HIỆU LỰC của một Staff, đúng dạng gửi lên API. */
 export function activeTargets(assignments: StaffAssignment[]): AssignmentTarget[] {
   return assignments
     .filter(isActive)
-    .map((assignment) => ({ eventId: assignment.eventId, eventSessionId: assignment.eventSessionId }));
+    .map((assignment) => ({ eventId: assignment.eventId, eventSessionId: scopeOf(assignment) }));
 }
 
 /** Gom phân công còn hiệu lực theo sự kiện. Đã gán cả sự kiện thì các suất riêng không còn ý nghĩa. */
@@ -48,10 +60,11 @@ export function selectionFromAssignments(assignments: StaffAssignment[]): Map<st
   const selection = new Map<string, EventSelection>();
   for (const assignment of assignments.filter(isActive)) {
     const current = selection.get(assignment.eventId);
-    if (assignment.eventSessionId === null || current === 'ALL') {
+    const sessionId = scopeOf(assignment);
+    if (sessionId === null || current === 'ALL') {
       selection.set(assignment.eventId, 'ALL');
     } else {
-      selection.set(assignment.eventId, [...(current ?? []), assignment.eventSessionId]);
+      selection.set(assignment.eventId, [...(current ?? []), sessionId]);
     }
   }
   return selection;

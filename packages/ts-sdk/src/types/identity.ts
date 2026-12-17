@@ -255,8 +255,15 @@ export type CheckinAssignmentStatus = 'UPCOMING' | 'ONGOING' | 'EXPIRED' | 'UNKN
 
 export interface StaffAssignment {
   eventId: string;
-  /** `null` khi gán cả sự kiện (mọi suất, kể cả suất thêm sau). */
-  eventSessionId: string | null;
+  /**
+   * `null` khi gán cả sự kiện (mọi suất, kể cả suất thêm sau).
+   *
+   * Khai BẮT BUỘC CÓ THỂ VẮNG vì backend bỏ hẳn trường này khỏi JSON khi gán cả sự kiện — đọc
+   * được `undefined` chứ không phải `null`. Để kiểu là `string | null` thì `=== null` trông đúng
+   * mà chạy thì sai, và đã sai thật một lần: ô chọn "Gán sự kiện soát vé" không tích lại những
+   * sự kiện đã gán.
+   */
+  eventSessionId?: string | null;
   eventTitle: string | null;
   /** Giờ bắt đầu của suất đầu tiên trong phạm vi được gán. */
   startsAt: string | null;

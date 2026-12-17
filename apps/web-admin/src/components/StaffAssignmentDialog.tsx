@@ -11,6 +11,7 @@ import {
 import { Button, Modal, formatDate, useToast } from '@nexaticket/ui';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  activeTargets,
   assignableSessions,
   isAssignable,
   selectionFromAssignments,
@@ -41,10 +42,23 @@ export function StaffAssignmentDialog({ organizationId, member, onClose }: Staff
   const save = useSetStaffAssignments(organizationId);
   const [selection, setSelection] = useState<Map<string, EventSelection>>(new Map());
 
-  // Mở cho người khác là bắt đầu lại từ phân công của chính người đó.
+  /**
+   * Khoá theo NỘI DUNG, không theo danh tính object.
+   *
+   * Trang cha dựng `member` bằng một object mới ở mỗi lần vẽ. Phụ thuộc thẳng vào `member` thì mọi
+   * lần cha vẽ lại — react-query refetch khi cửa sổ lấy lại tiêu điểm chẳng hạn — đều đặt lại lựa
+   * chọn và nuốt mất những ô người dùng vừa tích. Còn phụ thuộc mỗi `userId` thì ngược lại: phân
+   * công về sau lúc đang mở hộp sẽ không bao giờ được nạp vào.
+   */
+  const assignmentKey = useMemo(
+    () => JSON.stringify([member?.userId ?? null, activeTargets(member?.assignments ?? [])]),
+    [member],
+  );
+  const assignments = member?.assignments;
   useEffect(() => {
-    setSelection(selectionFromAssignments(member?.assignments ?? []));
-  }, [member]);
+    setSelection(selectionFromAssignments(assignments ?? []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cố ý: nạp lại khi đổi người hoặc khi phân công trên máy chủ đổi thật.
+  }, [assignmentKey]);
 
   const sessionsByEvent = useMemo(() => {
     const byEvent = new Map<string, StatsSession[]>();
