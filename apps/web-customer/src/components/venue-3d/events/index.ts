@@ -4,6 +4,7 @@ import { bigbangMyDinh } from './bigbang-my-dinh';
 import { demoTheaters } from './demo-theaters';
 import { haAnhTuanCircusOfFriends } from './ha-anh-tuan-circus-of-friends';
 import { kosmikHanoiHomecoming } from './kosmik-hanoi-homecoming';
+import { nhungThanhPhoMoMangSummerTour } from './nhung-thanh-pho-mo-mang-summer-tour';
 
 /** Mọi sự kiện có mô hình 3D. Thêm sự kiện mới: viết một tệp cấu hình rồi ghi tên vào đây. */
 export const VENUE_EVENTS_3D: VenueEvent3D[] = [
@@ -11,6 +12,7 @@ export const VENUE_EVENTS_3D: VenueEvent3D[] = [
   haAnhTuanCircusOfFriends,
   banTamQuangHungMasterd,
   kosmikHanoiHomecoming,
+  nhungThanhPhoMoMangSummerTour,
   ...demoTheaters,
 ];
 

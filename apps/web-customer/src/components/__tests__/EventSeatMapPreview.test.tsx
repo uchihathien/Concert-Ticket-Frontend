@@ -257,6 +257,63 @@ describe('EventSeatMapPreview', () => {
     expect(shown).not.toBe('CAT1');
     expect(row).toHaveAttribute('aria-pressed', 'true');
   });
+  it('mô hình đo trên ảnh sơ đồ (NTPMM): ảnh tĩnh là mặc định và bấm thẳng lên khu trên ảnh để chọn', async () => {
+    const user = userEvent.setup();
+    const tier = (zoneCode: string, zoneName: string, priceVnd: number) => ({
+      id: `t-${zoneCode}`,
+      name: zoneName,
+      priceVnd,
+      zoneCode,
+      zoneName,
+      capacity: 100,
+    });
+    renderWithApi(
+      <EventSeatMapPreview
+        renderedAt={RENDERED_AT}
+        eventSlug="nhung-thanh-pho-mo-mang-summer-tour"
+        seatMapImageUrl="https://anh.test/ntpmm.jpg"
+        sessions={[
+          {
+            ...SESSIONS[0]!,
+            tiers: [
+              tier('STANDING-A', 'STANDING A', 699_000),
+              tier('SEATING-A', 'SEATING A', 649_000),
+            ],
+          },
+        ]}
+      />,
+      withFloorPlan({
+        ...FLOOR_PLAN,
+        zones: [zone('STANDING-A', 'STANDING', -3, 40), zone('SEATING-A', 'SEATED', 41, 60)],
+      }),
+    );
+
+    const img = await screen.findByRole('img', { name: 'Sơ đồ khu vực ghế' });
+    expect(await screen.findByRole('button', { name: 'Sơ đồ tĩnh' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    Object.defineProperty(img, 'naturalWidth', { value: 2000 });
+    Object.defineProperty(img, 'naturalHeight', { value: 2000 });
+    fireEvent.load(img);
+
+    const overlay = await screen.findByRole('group', { name: /Các khu trên sơ đồ/ });
+    const seatingA = overlay.querySelector<SVGGElement>('[data-zone-code="SEATING-A"]')!;
+    expect(seatingA).not.toBeNull();
+    await user.click(seatingA);
+    const priceRow = within(screen.getByRole('list', { name: 'Hạng vé' })).getByRole('button', {
+      name: /SEATING A/,
+    });
+    expect(priceRow).toHaveAttribute('aria-pressed', 'true');
+    expect(seatingA).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Chọn vé SEATING A' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('zone=SEATING-A'),
+    );
+    // Sân khấu, LIVE CAM, FOH không phải vùng bấm.
+    expect(overlay.querySelectorAll('[data-zone-code]')).toHaveLength(2);
+  });
+
   it('bảng hạng vé: chấm màu khớp màu khu trên sơ đồ 2D, cùng một màu cho cùng một khu', async () => {
     const { container } = renderPreview();
 

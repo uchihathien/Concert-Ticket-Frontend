@@ -100,6 +100,11 @@ export interface SeatMapViewsInput {
   floorPlan?: Pick<FloorPlan, 'stage' | 'zones'> | null;
   /** Sự kiện có mô hình dựng tay (hình sân thật, không phải mặt bằng). */
   handBuilt?: boolean;
+  /**
+   * Mô hình dựng tay đo thẳng trên ảnh sơ đồ (`imagePlan`): ảnh tĩnh bấm chọn khu được, nên nó
+   * là cách xem mặc định — đúng tấm sơ đồ khách đã thấy ở mọi kênh bán của chương trình.
+   */
+  imageInteractive?: boolean;
 }
 
 export interface SeatMapViews {
@@ -122,6 +127,7 @@ export function resolveSeatMapViews({
   seatMapImageUrl,
   floorPlan,
   handBuilt = false,
+  imageInteractive = false,
 }: SeatMapViewsInput): SeatMapViews {
   const geometry = planGeometry(floorPlan);
   const views: SeatMapView[] = [];
@@ -129,6 +135,9 @@ export function resolveSeatMapViews({
   const withImage = () => (seatMapImageUrl ? [...views, 'image' as const] : views);
 
   if (handBuilt) {
+    if (imageInteractive && seatMapImageUrl) {
+      return { views: ['image', '2d', '3d'], geometry, illustrative: false };
+    }
     views.push('2d', '3d');
     return { views: withImage(), geometry, illustrative: false };
   }

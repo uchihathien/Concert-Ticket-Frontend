@@ -216,3 +216,10 @@
   outline: none;
   box-shadow: var(--nt-focus);
 }
+
+.successTitle {
+  margin: 0 0 var(--nt-space-1);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--nt-success, #17c964);
+}

@@ -123,6 +123,7 @@ export function OrderTickets({ orderId, sessionIndex }: OrderTicketsProps) {
 
   return (
     <div className={styles.wrap}>
+      <h2 className={styles.successTitle}>Thanh toán thành công</h2>
       <p className={styles.count} role="status">
         Đã phát {issuedTickets.length} vé cho đơn {order.data?.orderNumber ?? ''}. Đưa mã QR cho
         nhân viên soát vé ở cửa vào.
@@ -194,7 +195,7 @@ export function OrderTickets({ orderId, sessionIndex }: OrderTicketsProps) {
 
       <div className={styles.footActions}>
         <Link className={styles.primary} href="/me/tickets">
-          Xem tất cả vé của tôi
+          Vé của tôi
         </Link>
         <Link className={styles.secondary} href="/events">
           Tiếp tục xem sự kiện

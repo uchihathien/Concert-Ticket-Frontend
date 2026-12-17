@@ -145,3 +145,11 @@
   z-index: 1000;
   margin: 0;
 }
+
+/* Lớp đè (vùng bấm chọn khu): cùng khung, cùng transform với ảnh. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  transition: transform 120ms ease-out;
+}
