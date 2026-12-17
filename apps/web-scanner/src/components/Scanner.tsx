@@ -101,7 +101,12 @@ export function Scanner({
         if (error instanceof ApiError && error.status === 401) {
           setFailure('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.');
         } else if (error instanceof ApiError && error.status === 403) {
-          setFailure('Tài khoản chưa được cấp quyền soát vé cho tổ chức này.');
+          // Backend phân biệt ba lý do khác nhau — chưa được gán suất, phân công hết hạn, chưa bắt
+          // đầu ca — và câu của nó nói đúng cách xử lý. Gộp cả ba thành "chưa được cấp quyền" là
+          // chỉ sai chỗ cho người đang đứng ở cửa.
+          // `detail` chứ không phải `message`: thiếu detail thì message rơi về MÃ lỗi
+          // ("SHIFT_NOT_ACTIVE"), và dán một mã tiếng Anh lên màn hình ở cửa thì vô dụng.
+          setFailure(error.detail ?? 'Tài khoản chưa được cấp quyền soát vé cho tổ chức này.');
         } else {
           setFailure('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
         }
