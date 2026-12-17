@@ -1,8 +1,9 @@
-import { formatDateLong, formatTime } from '@nexaticket/ui';
+import { formatDateLong, formatTime, isPurchasable, sessionSaleStatus } from '@nexaticket/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookingSteps } from '@/components/BookingSteps';
 import { ScrollToTop } from '@/components/ScrollToTop';
+import { SaleUnavailable } from '@/components/SaleUnavailable';
 import { SeatPicker } from '@/components/SeatPicker';
 import { getPublicEvent } from '@nexaticket/ts-sdk';
 import { findSession } from '@/lib/session-index';
@@ -45,11 +46,25 @@ export default async function BookingPage({
   // 404 với khách — 404 không tiết lộ suất đó có tồn tại hay không.
   if (!session) notFound();
 
+  // Kiểm trạng thái bán NGAY khi vào trang — link cũ, link chia sẻ, hay tab mở từ hôm qua đều có
+  // thể trỏ vào suất đã đóng bán. Không chặn ở đây thì khách chọn vé xong mới bị inventory từ chối.
+  // Đây vẫn chỉ là lớp giao diện: inventory kiểm lại khung bán ở mỗi lượt giữ chỗ.
+  const saleWindow = {
+    startsAt: session.startsAt,
+    endsAt: session.endsAt,
+    salesOpenAt: session.salesOpenAt,
+    salesCloseAt: session.salesCloseAt,
+    tierCount: session.tierCount,
+  };
+  const renderedAt = Date.now();
+  const saleStatus = sessionSaleStatus(saleWindow, renderedAt);
+  const closed = !isPurchasable(saleStatus);
+
   // Sơ đồ ban tổ chức tải lên. Lấy ở server chứ không để SeatPicker tự hỏi: trang này đã chờ một
   // lượt gọi catalog rồi, và thêm một lượt nữa từ trình duyệt nghĩa là khối sơ đồ nhảy vào sau khi
   // khách đã bắt đầu đọc bảng giá. Hỏng thì bỏ qua — sơ đồ là thứ phụ, không phải điều kiện để bán
   // vé.
-  const seatMapImageUrl = await loadSeatMapImage(session.slug);
+  const seatMapImageUrl = closed ? null : await loadSeatMapImage(session.slug);
 
   return (
     <main className={styles.page}>
@@ -67,7 +82,7 @@ export default async function BookingPage({
         <Link href={`/events/${session.slug}`}>{session.eventTitle}</Link>
       </nav>
 
-      <BookingSteps current="seats" />
+      {closed ? null : <BookingSteps current="seats" />}
 
       <header className={styles.header}>
         <h1 className={styles.title}>{session.eventTitle}</h1>
@@ -78,13 +93,19 @@ export default async function BookingPage({
         </p>
       </header>
 
-      <SeatPicker
-        eventSessionId={sessionId}
-        eventSlug={session.slug}
-        eventTitle={session.eventTitle}
-        seatMapImageUrl={seatMapImageUrl}
-        initialZone={initialZone}
-      />
+      {closed ? (
+        <SaleUnavailable status={saleStatus} session={saleWindow} eventSlug={session.slug} />
+      ) : (
+        <SeatPicker
+          eventSessionId={sessionId}
+          eventSlug={session.slug}
+          eventTitle={session.eventTitle}
+          seatMapImageUrl={seatMapImageUrl}
+          initialZone={initialZone}
+          saleWindow={saleWindow}
+          renderedAt={renderedAt}
+        />
+      )}
     </main>
   );
 }

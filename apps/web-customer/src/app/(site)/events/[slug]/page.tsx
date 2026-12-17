@@ -1,20 +1,12 @@
-import {
-  ApiError,
-  fromPriceOf,
-  getPublicEvent,
-  type PublicEventDetail,
-  type PublicSession,
-} from '@nexaticket/ts-sdk';
+import { ApiError, getPublicEvent, type PublicEventDetail } from '@nexaticket/ts-sdk';
 import {
   Badge,
-  Button,
-  MoneyText,
   PosterImage,
   coverGradient,
   eventCategoryLabel,
-  formatDate,
   formatDateLong,
   formatTime,
+  isSessionPurchasable,
 } from '@nexaticket/ui';
 import type { Metadata } from 'next';
 import { cache } from 'react';
@@ -23,11 +15,16 @@ import { notFound } from 'next/navigation';
 import { serverApi } from '@/lib/server-api';
 import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/site';
 import { EventSeatMapPreview } from '@/components/EventSeatMapPreview';
-import { TicketTiers } from '@/components/TicketTiers';
 import styles from './detail.module.css';
 import { SaveEventButton } from '@/components/SaveEventButton';
 import { AskAssistantButton } from '@/components/AskAssistantButton';
 import { PageEventRegistrar } from '@/components/PageEventRegistrar';
+import {
+  EventBuyArea,
+  EventSaleBadge,
+  SessionCard,
+  TicketsLead,
+} from '@/components/EventSaleState';
 
 /** Backend đặt Cache-Control 2 phút; ISR khớp theo. */
 export const revalidate = 120;
@@ -157,10 +154,9 @@ function eventJsonLd(event: PublicEventDetail) {
             priceCurrency: 'VND',
             lowPrice: Math.min(...prices),
             highPrice: Math.max(...prices),
-            availability:
-              salesCloseOf(session) > Date.now()
-                ? 'https://schema.org/InStock'
-                : 'https://schema.org/SoldOut',
+            availability: isSessionPurchasable({ ...session, tierCount: session.tiers.length })
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/SoldOut',
             validFrom: session.salesOpenAt ?? undefined,
           }
         : undefined;
@@ -197,16 +193,10 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
   // "và N suất khác" chỉ đếm suất chưa diễn: đếm cả suất đã qua là hứa những ngày không còn mua được.
   const otherUpcoming = Math.max(0, upcoming.length - 1);
 
-  // Suất còn bán được (hoặc sắp mở bán). Sự kiện đã qua vẫn giữ trang để tra cứu, nhưng nó không
-  // được hiện giá và nút mua — bản trước vẫn mời "Mua vé ngay" ngay bên trên dòng
-  // "Đã hết hạn bán vé" của chính suất đó.
-  const sellable = event.sessions.filter((session) => salesCloseOf(session) > now);
-
-  // Giá thấp nhất trong các suất CÒN BÁN, không phải của riêng suất đầu: khách đọc "từ 300.000đ"
-  // rồi mở ra thấy suất nào cũng 500.000đ thì đó là con số sai, dù suất đầu tiên có đúng.
-  const prices = sellable.map(fromPriceOf).filter((price): price is number => price !== null);
-  const fromPrice = prices.length > 0 ? Math.min(...prices) : null;
-  const ended = event.sessions.length > 0 && sellable.length === 0;
+  // Còn mua được hay không, giá "từ" và nút mua do các component client trong `EventSaleState`
+  // tính theo quy tắc chung `sessionSaleStatus`: trang này là ISR, `now` ở server đứng yên trong
+  // HTML, nên nút mua của một suất vừa đóng bán phải tự biến mất ở trình duyệt. `now` chỉ được
+  // truyền xuống làm mốc cho lần hydrate đầu.
   const summary = displaySummary(event);
 
   const venueLine = [event.venueName, event.city].filter(Boolean).join(', ');
@@ -258,8 +248,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             <div className={styles.heroInfo}>
               <div className={styles.heroTags}>
                 <Badge tone="accent">{eventCategoryLabel(event.category)}</Badge>
-                {event.sessions.length === 0 ? <Badge tone="warn">Chưa mở bán</Badge> : null}
-                {ended ? <Badge tone="warn">Đã kết thúc</Badge> : null}
+                <EventSaleBadge sessions={event.sessions} renderedAt={now} />
               </div>
 
               <h1
@@ -309,24 +298,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
               </dl>
 
               <div className={styles.heroBuy}>
-                <p className={styles.heroPrice}>
-                  {fromPrice === null ? (
-                    <span className={styles.heroPriceOff}>
-                      {ended ? 'Đã hết hạn bán vé' : 'Chưa mở bán'}
-                    </span>
-                  ) : (
-                    <>
-                      <span className={styles.heroPriceLabel}>Giá từ</span>
-                      <MoneyText amountVnd={fromPrice} strong />
-                    </>
-                  )}
-                </p>
-
-                {sellable.length > 0 ? (
-                  <a className={styles.heroCta} href={`#${TICKETS_ANCHOR}`}>
-                    Mua vé ngay
-                  </a>
-                ) : null}
+                <EventBuyArea
+                  sessions={event.sessions}
+                  renderedAt={now}
+                  anchor={TICKETS_ANCHOR}
+                  variant="hero"
+                />
 
                 <AskAssistantButton eventSlug={event.slug} eventTitle={event.title} />
                 <PageEventRegistrar eventSlug={event.slug} eventTitle={event.title} />
@@ -375,12 +352,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             Nói thẳng vì sao nút khoá. `title` không hiện trên màn cảm ứng, nên nếu không có dòng
             này thì trên điện thoại nút chỉ đơn giản là bấm không ăn.
           */}
-          {sellable.length > 0 ? (
-            <p className={styles.note}>
-              Chọn khu và số lượng vé, hệ thống tự xếp ghế tốt nhất còn trống. Chỗ được giữ 10 phút
-              để bạn thanh toán bằng chuyển khoản.
-            </p>
-          ) : null}
+          <TicketsLead sessions={event.sessions} renderedAt={now} />
           {event.sessions.length === 0 ? (
             <p className={styles.note}>Sự kiện chưa có suất diễn nào đang mở bán.</p>
           ) : (
@@ -393,6 +365,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   session={session}
                   eventSlug={event.slug}
                   defaultOpen={index === 0}
+                  renderedAt={now}
                 />
               ))}
             </ul>
@@ -414,6 +387,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
             </p>
             <EventSeatMapPreview
               eventSlug={event.slug}
+              renderedAt={now}
               sessions={event.sessions}
               seatMapImageUrl={event.seatMapImageUrl}
             />
@@ -484,124 +458,13 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
 
       {/* CTA dính đáy, chỉ trên màn hẹp: ở đó băng rôn đã cuộn khuất từ lâu. */}
       <div className={styles.stickyCta}>
-        <span className={styles.stickyPrice}>
-          {fromPrice === null ? (
-            ended ? (
-              'Đã hết hạn bán vé'
-            ) : (
-              'Chưa mở bán'
-            )
-          ) : (
-            <>
-              Từ <MoneyText amountVnd={fromPrice} strong />
-            </>
-          )}
-        </span>
-        {sellable.length > 0 ? (
-          <a className={styles.heroCta} href={`#${TICKETS_ANCHOR}`}>
-            Mua vé ngay
-          </a>
-        ) : null}
+        <EventBuyArea
+          sessions={event.sessions}
+          renderedAt={now}
+          anchor={TICKETS_ANCHOR}
+          variant="sticky"
+        />
       </div>
     </main>
-  );
-}
-
-/**
- * Một suất diễn: ngày giờ, cửa sổ bán vé, và bảng hạng vé.
- *
- * Bản trước chỉ nối tên hạng vé bằng dấu chấm giữa. Giá từng hạng là thứ khách cần để quyết định
- * và backend đã trả sẵn trong `tiers` — không hiện ra là bắt họ bấm vào mới biết.
- */
-/**
- * Mốc ngừng bán của một suất.
- *
- * `salesCloseAt` có thể để trống, khi đó lấy giờ diễn: không ai bán vé cho một suất đã diễn xong.
- * Băng rôn và danh sách suất phải dùng chung hàm này, nếu không hai chỗ sẽ bất đồng về việc sự
- * kiện còn bán hay không.
- */
-function salesCloseOf(session: PublicSession): number {
-  const closes = session.salesCloseAt
-    ? Date.parse(session.salesCloseAt)
-    : Date.parse(session.startsAt);
-  return Number.isNaN(closes) ? 0 : closes;
-}
-
-function SessionCard({
-  session,
-  eventSlug,
-  defaultOpen,
-}: {
-  session: PublicSession;
-  /** Gắn vào link mua để trang đặt vé tra thẳng sự kiện này, không phải đọc cả catalog. */
-  eventSlug: string;
-  /** Bảng hạng vé dài có mở sẵn không — xem `TicketTiers`. */
-  defaultOpen: boolean;
-}) {
-  const price = fromPriceOf(session);
-  const now = Date.now();
-
-  // Chỉ hiện giờ kết thúc khi nó rơi vào cùng ngày. Suất chạy qua nửa đêm sẽ hiện "18:00 – 00:00",
-  // đọc như thể kết thúc trước lúc bắt đầu.
-  const sameDayEnd =
-    session.endsAt !== null && formatDate(session.startsAt) === formatDate(session.endsAt);
-
-  const opensAt = session.salesOpenAt ? Date.parse(session.salesOpenAt) : null;
-
-  // Ba trạng thái tách bạch: chưa tới giờ mở bán, đã đóng, hoặc đang bán.
-  const notYetOpen = opensAt !== null && opensAt > now;
-  const closed = salesCloseOf(session) <= now;
-
-  return (
-    <li className={styles.session}>
-      <div className={styles.sessionHead}>
-        <div>
-          <p className={styles.sessionDate}>{formatDateLong(session.startsAt)}</p>
-          <p className={styles.sessionTime}>
-            {formatTime(session.startsAt)}
-            {sameDayEnd ? ` – ${formatTime(session.endsAt as string)}` : ''}
-          </p>
-        </div>
-
-        <div className={styles.sessionAction}>
-          {price === null ? (
-            <span className={styles.notOnSale}>Chưa có hạng vé</span>
-          ) : (
-            <span className={styles.sessionPrice}>
-              Từ <MoneyText amountVnd={price} strong />
-            </span>
-          )}
-          {/* Suất đã đóng bán thì không còn nút: một nút "Chọn chỗ" ngay trên dòng
-              "Đã hết hạn bán vé" chỉ khiến người đọc phải bấm thử mới biết. */}
-          {closed ? null : notYetOpen ? (
-            // Chưa tới giờ mở bán: nút vẫn hiện nhưng khoá, và dòng "Mở bán từ …" ngay bên dưới
-            // nói vì sao. Ẩn hẳn nút thì khách không biết suất này rồi sẽ bán.
-            <Button variant="primary" disabled aria-describedby={`sale-${session.id}`}>
-              Chọn chỗ
-            </Button>
-          ) : (
-            // `Link` mang style của nút thay vì `<Button onClick={router.push}>`: đây là một
-            // điều hướng thật, nên nó phải mở được bằng Ctrl+click và chuột giữa, và phải hiện
-            // đích ở thanh trạng thái. Một nút giả link lấy mất cả ba.
-            <Link
-              className={styles.sessionCta}
-              href={`/booking/${session.id}?event=${encodeURIComponent(eventSlug)}`}
-            >
-              Chọn chỗ
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {notYetOpen || closed ? (
-        <p className={styles.saleWindow} id={`sale-${session.id}`}>
-          {notYetOpen
-            ? `Mở bán từ ${formatDate(session.salesOpenAt as string)} · ${formatTime(session.salesOpenAt as string)}`
-            : 'Đã hết hạn bán vé'}
-        </p>
-      ) : null}
-
-      <TicketTiers tiers={session.tiers} defaultOpen={defaultOpen} />
-    </li>
   );
 }

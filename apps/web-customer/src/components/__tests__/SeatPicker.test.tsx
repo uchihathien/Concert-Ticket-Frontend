@@ -1,9 +1,17 @@
 import type { SeatMap } from '@nexaticket/ts-sdk';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeatPicker } from '../SeatPicker';
 import { renderWithApi, type FakeCall, type FakeRoute } from './harness';
+
+/** Suất đang mở bán: đóng bán sau một năm kể từ lúc chạy test. */
+const OPEN_WINDOW = {
+  startsAt: new Date(Date.now() + 366 * 86_400_000).toISOString(),
+  salesOpenAt: new Date(Date.now() - 86_400_000).toISOString(),
+  salesCloseAt: new Date(Date.now() + 365 * 86_400_000).toISOString(),
+  tierCount: 1,
+};
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -112,7 +120,13 @@ function routes(overrides: Partial<Record<string, FakeRoute>> = {}): FakeRoute {
 
 function mount(route = routes()) {
   return renderWithApi(
-    <SeatPicker eventSessionId="s1" eventSlug="show" eventTitle="Đêm nhạc Hạ" />,
+    <SeatPicker
+      eventSessionId="s1"
+      eventSlug="show"
+      eventTitle="Đêm nhạc Hạ"
+      saleWindow={OPEN_WINDOW}
+      renderedAt={Date.now()}
+    />,
     route,
   );
 }
@@ -257,7 +271,7 @@ describe('SeatPicker', () => {
       routes({
         'POST /v1/sessions/s1/holds': () => ({
           status: 409,
-          body: { code: 'SALES_CLOSED', detail: 'Sales window is closed' },
+          body: { code: 'SEAT_UNAVAILABLE', detail: 'Seat is no longer available' },
         }),
       }),
     );
@@ -268,7 +282,7 @@ describe('SeatPicker', () => {
     await user.click(submitButton());
 
     const alert = await screen.findByRole('alert');
-    expect(alert).not.toHaveTextContent('Sales window is closed');
+    expect(alert).not.toHaveTextContent('Seat is no longer available');
     expect(alert.textContent?.trim().length).toBeGreaterThan(0);
     expect(screen.getByText('Chọn khu và số lượng vé để tiếp tục.')).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
@@ -280,6 +294,66 @@ describe('SeatPicker', () => {
         true,
       ),
     );
+  });
+
+  it('inventory báo SALES_CLOSED (đóng bán khi đang chọn): thay trang bằng lời giải thích và đường quay về, không đặt đơn', async () => {
+    const user = userEvent.setup();
+    const { calls } = mount(
+      routes({
+        'POST /v1/sessions/s1/holds': () => ({
+          status: 409,
+          body: { code: 'SALES_CLOSED', detail: 'Sales window is closed' },
+        }),
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+
+    await user.click(plus('Khu A'));
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(submitButton());
+
+    expect(await screen.findByText('Suất diễn này đã đóng bán vé.')).toBeInTheDocument();
+    expect(screen.queryByText('Sales window is closed')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quay lại trang sự kiện' })).toHaveAttribute(
+      'href',
+      '/events/show',
+    );
+    // Không còn nút giữ chỗ để bấm lại một lượt chắc chắn bị từ chối.
+    expect(screen.queryByRole('button', { name: /Giữ chỗ và thanh toán/ })).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.path === '/v1/orders')).toBe(false);
+  });
+
+  it('suất tới mốc đóng bán trong lúc khách đang chọn: tự khoá, không cần tải lại trang', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const closesAt = Date.now() + 60_000;
+      renderWithApi(
+        <SeatPicker
+          eventSessionId="s1"
+          eventSlug="show"
+          eventTitle="Đêm nhạc Hạ"
+          saleWindow={{
+            startsAt: new Date(closesAt + 30 * 60_000).toISOString(),
+            salesOpenAt: new Date(Date.now() - 86_400_000).toISOString(),
+            salesCloseAt: new Date(closesAt).toISOString(),
+            tierCount: 1,
+          }}
+          renderedAt={Date.now()}
+        />,
+        routes(),
+      );
+      await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+
+      expect(await screen.findByText('Suất diễn này đã đóng bán vé.')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Khu A', level: 3 })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hết sạch chỗ thì báo "Suất này đã bán hết"', async () => {
@@ -349,7 +423,13 @@ describe('SeatPicker', () => {
       };
       renderWithApi(
         // Trùng slug của một show demo có mô hình nhà hát mẫu (`venue-3d/events/demo-theaters.ts`).
-        <SeatPicker eventSessionId="s1" eventSlug="demo-show-gan-het-ve" eventTitle="Xuân Sớm" />,
+        <SeatPicker
+          eventSessionId="s1"
+          eventSlug="demo-show-gan-het-ve"
+          eventTitle="Xuân Sớm"
+          saleWindow={OPEN_WINDOW}
+          renderedAt={Date.now()}
+        />,
         routes({
           'GET /v1/sessions/s1/seats': () => ({ status: 200, body: seats }),
           // Như prod: mặt bằng do backend tự xếp thành một cột — vẽ từ nó thì không bấm được gì.

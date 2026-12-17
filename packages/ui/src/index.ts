@@ -112,6 +112,21 @@ export type {
 } from './components/Dashboard';
 
 export { eventScheduleLabel } from './event-schedule';
+export {
+  CLOSING_SOON_MS,
+  SALE_STATUS_LABEL,
+  SALE_STATUS_TONE,
+  SESSION_FALLBACK_DURATION_MS,
+  cardSaleStatus,
+  eventSaleStatus,
+  isPurchasable,
+  isSessionPurchasable,
+  nextSaleBoundary,
+  saleStatusMessage,
+  saleTimes,
+  sessionSaleStatus,
+} from './sale-status';
+export type { SaleStatus, SaleStatusTone, SaleWindow } from './sale-status';
 export { SelectMenu } from './components/SelectMenu';
 export type { SelectMenuOption, SelectMenuProps } from './components/SelectMenu';
 export { ADMIN_PAGE_SIZES, Paginator, pageSlots, usePagedRows } from './components/Paginator';

@@ -1,4 +1,9 @@
-import { listPublicEvents, listTrendingEvents, type PublicEventCard } from '@nexaticket/ts-sdk';
+import {
+  getPublicEvent,
+  listPublicEvents,
+  listTrendingEvents,
+  type PublicEventCard,
+} from '@nexaticket/ts-sdk';
 import {
   CarouselRow,
   EmptyState,
@@ -6,6 +11,9 @@ import {
   EventCard,
   coverGradient,
   eventCategoryLabel,
+  cardSaleStatus,
+  eventSaleStatus,
+  isPurchasable,
   eventScheduleLabel,
   formatDate,
   formatNumber,
@@ -128,6 +136,38 @@ async function loadHome() {
 
 type ScheduledEvent = PublicEventCard & { nextSessionAt: string };
 
+/** Số slide của băng rôn, và số sự kiện tối đa được tra chi tiết để chọn ra chúng. */
+const HERO_SLIDES = 3;
+const HERO_CANDIDATES = 6;
+
+/**
+ * Sự kiện cho băng rôn "Mua vé ngay" — chỉ những sự kiện CÒN MUA ĐƯỢC.
+ *
+ * Thẻ danh sách chỉ biết suất kế tiếp chưa bắt đầu, không biết nó đã đóng bán chưa (đóng bán
+ * thường trước giờ diễn 30–60 phút). Băng rôn là chỗ duy nhất có nút mua trên trang chủ, nên tra
+ * chi tiết vài ứng viên đầu và lọc bằng quy tắc chung. Tra hỏng thì giữ ứng viên đó: trang sự kiện
+ * vẫn tự nói đúng trạng thái, và băng rôn trống còn tệ hơn.
+ */
+async function pickHeroEvents(featured: ScheduledEvent[]): Promise<ScheduledEvent[]> {
+  const candidates = featured.slice(0, HERO_CANDIDATES);
+  const now = Date.now();
+  const checks = await Promise.all(
+    candidates.map((event) =>
+      getPublicEvent(serverApi, event.slug)
+        .then((detail) =>
+          isPurchasable(
+            eventSaleStatus(
+              detail.sessions.map((session) => ({ ...session, tierCount: session.tiers.length })),
+              now,
+            ),
+          ),
+        )
+        .catch(() => true),
+    ),
+  );
+  return candidates.filter((_, index) => checks[index]).slice(0, HERO_SLIDES);
+}
+
 /**
  * Chỉ sự kiện còn suất sắp diễn mới được lên các hàng thẻ của trang chủ.
  *
@@ -197,7 +237,8 @@ export default async function HomePage() {
     .sort((a, b) => a.nextSessionAt.localeCompare(b.nextSessionAt))
     .slice(0, AGENDA_LENGTH);
 
-  const slides: HeroSlide[] = featured.slice(0, 3).map((event) => ({
+  const heroEvents = await pickHeroEvents(featured);
+  const slides: HeroSlide[] = heroEvents.map((event) => ({
     href: `/events/${event.slug}`,
     kicker: event.city ?? 'Sắp diễn ra',
     title: event.title,
@@ -422,6 +463,7 @@ function toCard(event: PublicEventCard) {
         title={event.title}
         tag={eventCategoryLabel(event.category)}
         dateLabel={eventScheduleLabel(event)}
+        saleStatus={cardSaleStatus(event)}
         venueLabel={event.venueName ?? event.city ?? '—'}
         fromPriceVnd={event.fromPriceVnd}
         imageUrl={event.posterUrl ?? undefined}

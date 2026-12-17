@@ -22,6 +22,10 @@ export interface SessionInfo {
   eventTitle: string;
   startsAt: string;
   endsAt: string | null;
+  /** Khung bán — để trang chọn chỗ chặn suất đã đóng bán trước khi khách kịp chọn vé. */
+  salesOpenAt: string | null;
+  salesCloseAt: string | null;
+  tierCount: number;
   venueName: string | null;
   city: string | null;
   posterUrl: string | null;
@@ -110,6 +114,9 @@ function sessionsOf(event: PublicEventDetail): SessionIndex {
       eventTitle: event.title,
       startsAt: session.startsAt,
       endsAt: session.endsAt,
+      salesOpenAt: session.salesOpenAt,
+      salesCloseAt: session.salesCloseAt,
+      tierCount: session.tiers.length,
       venueName: event.venueName,
       city: event.city,
       posterUrl: event.posterUrl,

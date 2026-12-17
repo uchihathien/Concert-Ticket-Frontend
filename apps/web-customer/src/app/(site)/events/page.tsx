@@ -5,6 +5,7 @@ import {
   EmptyState,
   EventCard,
   eventCategoryLabel,
+  cardSaleStatus,
   eventScheduleLabel,
   quickFilterParams,
 } from '@nexaticket/ui';
@@ -125,6 +126,7 @@ export default async function EventsPage({
                       title={event.title}
                       tag={eventCategoryLabel(event.category)}
                       dateLabel={eventScheduleLabel(event)}
+                      saleStatus={cardSaleStatus(event)}
                       venueLabel={event.venueName ?? event.city ?? '—'}
                       fromPriceVnd={event.fromPriceVnd}
                       imageUrl={event.posterUrl ?? undefined}

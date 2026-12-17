@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./errors": "./src/errors.ts",
+    "./sale-status": "./src/sale-status.ts",
     "./format": "./src/format.ts",
     "./tier-label": "./src/tier-label.ts",
     "./quick-filters": "./src/quick-filters.ts",

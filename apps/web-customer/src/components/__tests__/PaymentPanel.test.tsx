@@ -18,6 +18,9 @@ const INDEX: SessionIndex = {
     eventTitle: 'Đêm nhạc Hạ',
     startsAt: '2026-11-01T12:00:00Z',
     endsAt: null,
+    salesOpenAt: null,
+    salesCloseAt: null,
+    tierCount: 1,
     venueName: 'Nhà hát Lớn',
     city: 'Hà Nội',
     posterUrl: null,
@@ -116,7 +119,10 @@ describe('PaymentPanel', () => {
     expect(await screen.findByText(title)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Thanh toán qua payOS' })).toBeNull();
     expect(container.querySelector('svg[aria-label*="VietQR"], [aria-label*="VietQR"]')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Chọn sự kiện khác' })).toHaveAttribute('href', '/events');
+    expect(screen.getByRole('link', { name: 'Chọn sự kiện khác' })).toHaveAttribute(
+      'href',
+      '/events',
+    );
   });
 
   it('tiền tới sau khi đơn hết hạn: nói rõ là ĐÃ nhận tiền và sẽ hoàn', async () => {

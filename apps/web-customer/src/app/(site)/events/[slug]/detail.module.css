@@ -537,3 +537,18 @@
     gap: 2px;
   }
 }
+
+/* Trạng thái bán của từng suất — nhãn ngay dưới giờ diễn. */
+.sessionStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nt-space-2);
+  margin: var(--nt-space-2) 0 0;
+}
+
+.sessionStatusNote {
+  color: var(--nt-warn-text);
+  font-size: 13px;
+  font-weight: 600;
+}

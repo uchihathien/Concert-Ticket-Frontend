@@ -5,6 +5,12 @@ import { PosterImage } from './PosterImage';
 import { coverGradient } from '../cover';
 import { cx } from '../cx';
 import { formatVnd } from '../format';
+import {
+  SALE_STATUS_LABEL,
+  SALE_STATUS_TONE,
+  isPurchasable,
+  type SaleStatus,
+} from '../sale-status';
 import styles from './catalog.module.css';
 
 export interface EventCardProps {
@@ -34,6 +40,12 @@ export interface EventCardProps {
   tag?: ReactNode;
   /** "Sắp mở bán" / "Sắp hết vé". Chỉ một nhãn, và chỉ khi thật sự có ý nghĩa. */
   badge?: ReactNode;
+  /**
+   * Trạng thái bán (`eventSaleStatus` / `cardSaleStatus`). `null`/bỏ trống = không biết, thẻ không
+   * đoán. Biết thì nhãn trạng thái hiện ở góc poster (khi không có `badge` riêng), và khi không
+   * còn mua được thì dòng giá nói trạng thái thay vì mời "Từ …".
+   */
+  saleStatus?: SaleStatus | null;
   className?: string;
 }
 
@@ -53,8 +65,14 @@ export function EventCard({
   coverSeed,
   tag,
   badge,
+  saleStatus,
   className,
 }: EventCardProps) {
+  const statusBadge =
+    !badge && saleStatus && saleStatus !== 'NO_SESSIONS' ? (
+      <Badge tone={SALE_STATUS_TONE[saleStatus]}>{SALE_STATUS_LABEL[saleStatus]}</Badge>
+    ) : null;
+  const unavailable = saleStatus ? !isPurchasable(saleStatus) : false;
   return (
     <Link href={href} className={cx(styles.card, className)}>
       <article>
@@ -71,14 +89,22 @@ export function EventCard({
             <span className={styles.badge}>
               <Badge tone="accent">{badge}</Badge>
             </span>
+          ) : statusBadge ? (
+            <span className={styles.badge} data-sale-status={saleStatus}>
+              {statusBadge}
+            </span>
           ) : null}
         </div>
         <h3 className={styles.title}>{title}</h3>
         <p className={styles.meta}>
           {dateLabel} · {venueLabel}
         </p>
-        <p className={styles.price}>
-          {fromPriceVnd === null ? 'Chưa mở bán' : `Từ ${formatVnd(fromPriceVnd)}`}
+        <p className={styles.price} data-unavailable={unavailable ? 'true' : undefined}>
+          {unavailable && saleStatus
+            ? SALE_STATUS_LABEL[saleStatus]
+            : fromPriceVnd === null
+              ? 'Chưa mở bán'
+              : `Từ ${formatVnd(fromPriceVnd)}`}
         </p>
       </article>
     </Link>
