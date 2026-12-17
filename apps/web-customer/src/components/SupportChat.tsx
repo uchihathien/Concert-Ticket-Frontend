@@ -189,8 +189,7 @@ export function SupportChat({
     return (
       <div className={styles.gate}>
         <p className={styles.gateText}>
-          Trò chuyện với bộ phận hỗ trợ cần đăng nhập — trợ lý tra được đơn hàng của chính bạn, nên
-          nó phải biết chắc bạn là ai.
+          Đăng nhập để nhận hỗ trợ và tra cứu nhanh vé của bạn.
         </p>
         <Link className={styles.gateLink} href={loginHref}>
           Đăng nhập để bắt đầu
