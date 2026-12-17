@@ -380,6 +380,11 @@ function SessionPanel({
           <Button
             variant="secondary"
             disabled={!editable || missing.length === 0}
+            title={
+              missing.length === 0
+                ? 'Mọi khu đã có giá. Thêm khu ở trang Địa điểm để có thêm hạng vé.'
+                : undefined
+            }
             onClick={onAddPrice}
           >
             Thêm hạng vé
@@ -456,16 +461,25 @@ function SessionPanel({
         // chỉ liệt kê những khu ĐÃ khai giá. Khi không còn khu nào thì vẫn phải nói ra, nếu không
         // nút "Thêm hạng vé" mờ đi mà không ai biết vì sao.
         <p className="m-0 mt-3 text-muted">
-          {missing.length === 0
-            ? 'Mọi khu của địa điểm đều đã có giá ở suất này.'
-            : // Liệt kê hết 91 tên khu cho ra một đoạn văn 1.800 ký tự mà không ai đọc. Nêu vài cái
+          {missing.length === 0 ? (
+            <>
+              Mọi khu của địa điểm đều đã có giá ở suất này — mỗi khu chỉ có một hạng vé mỗi suất.
+              Địa điểm có {formatNumber(event.venue.zones.length)} khu; muốn thêm hạng vé, thêm khu ở
+              trang{' '}
+              <Link href="/venues" className="font-semibold text-primary-text underline">
+                Địa điểm
+              </Link>
+              .
+            </>
+          ) : ( // Liệt kê hết 91 tên khu cho ra một đoạn văn 1.800 ký tự mà không ai đọc. Nêu vài cái
               // đầu để nhận ra dãy nào còn thiếu, còn con số mới là thứ cần biết.
               `Chưa có giá ${formatNumber(missing.length)} khu: ${missing
                 .slice(0, 6)
                 .map((zone) => `${zone.zoneCode} · ${zone.name}`)
                 .join(
                   ', ',
-                )}${missing.length > 6 ? `, và ${formatNumber(missing.length - 6)} khu nữa` : ''}.`}
+                )}${missing.length > 6 ? `, và ${formatNumber(missing.length - 6)} khu nữa` : ''}.`
+          )}
         </p>
       ) : null}
     </Panel>
@@ -681,7 +695,7 @@ function TicketTypeDialog({
                 item.kind === 'SEATED' ? item.seatCount : (item.capacity ?? 0),
               )} chỗ`,
             }))}
-            hint="Chỉ liệt kê khu chưa có giá ở suất này — mỗi khu chỉ có đúng một mức giá."
+            hint="Chỉ liệt kê khu chưa có giá ở suất này — mỗi khu chỉ có đúng một mức giá. Sức chứa lấy từ khu (số hàng × ghế, hoặc sức chứa khu đứng); muốn thêm khu hay đổi sức chứa, sửa ở trang Địa điểm."
           />
         )}
 

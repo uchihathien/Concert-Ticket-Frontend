@@ -166,3 +166,10 @@
   border-inline-start: 2px solid var(--nt-warn);
   padding-inline-start: var(--nt-space-3);
 }
+
+/* Có ảnh nền thì khu phải trong để thấy nét ảnh bên dưới mà kéo cho khớp. */
+.canvas[data-tracing] .zoneShape {
+  fill-opacity: 0.45;
+  stroke: var(--nt-primary, currentColor);
+  stroke-width: 0.2;
+}

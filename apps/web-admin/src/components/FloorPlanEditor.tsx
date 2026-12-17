@@ -15,7 +15,7 @@ import {
   type ZoneInput,
 } from '@nexaticket/ts-sdk';
 import { Button, ErrorState, Input, Select, Skeleton, cx, useDebouncedValue, useToast } from '@nexaticket/ui';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './floor-plan-editor.module.css';
 
 export interface FloorPlanEditorProps {
@@ -29,6 +29,47 @@ const STAGE_SHAPES: Array<{ value: StageShape; label: string }> = [
   { value: 'CIRCLE', label: 'Tròn giữa khán phòng' },
   { value: 'THRUST', label: 'Nhô ra (chữ U)' },
 ];
+
+/**
+ * Ảnh nền để đồ theo — thường là ảnh sơ đồ tĩnh ban tổ chức đã có. Ảnh chỉ nằm trong trình duyệt
+ * (object URL), không tải lên đâu cả: nó là thước để kéo khu cho khớp, còn thứ được lưu vẫn là
+ * toạ độ khu. Vị trí, độ rộng, độ mờ của ảnh nhớ theo từng địa điểm trong sessionStorage (dự án cấm
+ * localStorage) để chọn lại đúng ảnh ấy trong phiên làm việc là khớp ngay.
+ */
+interface TraceImage {
+  url: string | null;
+  /** Rộng / cao của ảnh, đọc khi ảnh tải xong. */
+  aspect: number;
+  /** Góc trên-trái và bề ngang, theo đơn vị mặt bằng (mét). */
+  x: number;
+  y: number;
+  width: number;
+  opacity: number;
+}
+
+const DEFAULT_TRACE: TraceImage = { url: null, aspect: 1, x: -25, y: -12, width: 50, opacity: 0.5 };
+
+const traceKey = (venueId: string) => `nexaticket.floor-plan-trace.${venueId}`;
+
+function loadTrace(venueId: string): TraceImage {
+  try {
+    const raw = window.sessionStorage.getItem(traceKey(venueId));
+    if (!raw) return DEFAULT_TRACE;
+    const saved = JSON.parse(raw) as Partial<TraceImage>;
+    return { ...DEFAULT_TRACE, ...saved, url: null };
+  } catch {
+    return DEFAULT_TRACE;
+  }
+}
+
+function saveTrace(venueId: string, trace: TraceImage) {
+  try {
+    const { x, y, width, opacity } = trace;
+    window.sessionStorage.setItem(traceKey(venueId), JSON.stringify({ x, y, width, opacity }));
+  } catch {
+    // Chế độ ẩn danh hay hết hạn mức: mất chỗ nhớ căn chỉnh, sơ đồ vẫn dùng được.
+  }
+}
 
 const LAYOUT_SHAPES: Array<{ value: LayoutShape; label: string }> = [
   { value: 'GRID', label: 'Khối chữ nhật' },
@@ -70,6 +111,19 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
 
   const zone = draft.zones.find((item) => item.zoneCode === selected) ?? null;
 
+  const [trace, setTrace] = useState<TraceImage>(DEFAULT_TRACE);
+  useEffect(() => setTrace(loadTrace(venue.id)), [venue.id]);
+  useEffect(() => {
+    if (trace.url) saveTrace(venue.id, trace);
+  }, [venue.id, trace]);
+  // Trả object URL khi đổi ảnh hay đóng trình sửa, không thì ảnh nằm lại trong bộ nhớ tab.
+  useEffect(() => {
+    const url = trace.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [trace.url]);
+
   const patchZone = useCallback(
     (zoneCode: string, patch: Partial<ZoneInput>) => {
       setDraft((current) => ({
@@ -107,6 +161,7 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
         ) : (
           <PlanCanvas
             plan={preview.data}
+            trace={trace.url ? trace : null}
             selected={selected}
             onSelect={setSelected}
             onMove={(zoneCode, originX, originY) => {
@@ -129,11 +184,17 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
           />
         )}
         <p className={styles.hint}>
-          Kéo một khu để đổi chỗ. Góc quét và bán kính nhập ở cột bên phải.
+          Kéo một khu để đổi chỗ. Góc quét và bán kính nhập ở cột bên phải. Có sẵn ảnh sơ đồ? Đặt nó
+          làm ảnh nền rồi kéo khu khớp lên — sơ đồ 2D/3D cho khách dựng từ chính các khu này.
         </p>
       </div>
 
       <div className={styles.controls}>
+        <TraceControls
+          trace={trace}
+          onChange={(patch) => setTrace((current) => ({ ...current, ...patch }))}
+        />
+
         <StageControls
           stage={draft.stage}
           onChange={(stage) => setDraft((current) => ({ ...current, stage }))}
@@ -185,11 +246,13 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
 
 function PlanCanvas({
   plan,
+  trace,
   selected,
   onSelect,
   onMove,
 }: {
   plan: FloorPlan;
+  trace: TraceImage | null;
   selected: string | null;
   onSelect: (zoneCode: string) => void;
   onMove: (zoneCode: string, originX: number, originY: number) => void;
@@ -199,7 +262,17 @@ function PlanCanvas({
     null,
   );
 
-  const rect = useMemo(() => floorPlanRect(plan.bounds), [plan.bounds]);
+  const traceHeight = trace ? trace.width / trace.aspect : 0;
+  // Khung nhìn phải ôm cả ảnh nền, không thì phần ảnh nằm ngoài các khu bị cắt và không đồ được.
+  const rect = useMemo(() => {
+    const base = floorPlanRect(plan.bounds);
+    if (!trace) return base;
+    const minX = Math.min(base.x, trace.x);
+    const minY = Math.min(base.y, trace.y);
+    const maxX = Math.max(base.x + base.width, trace.x + trace.width);
+    const maxY = Math.max(base.y + base.height, trace.y + traceHeight);
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  }, [plan.bounds, trace, traceHeight]);
 
   return (
     <svg
@@ -208,6 +281,7 @@ function PlanCanvas({
       viewBox={floorPlanViewBox(rect)}
       role="group"
       aria-label={`Sơ đồ ${plan.venueName}`}
+      data-tracing={trace ? '' : undefined}
       onPointerMove={(event) => {
         const drag = dragRef.current;
         const svg = svgRef.current;
@@ -215,9 +289,11 @@ function PlanCanvas({
 
         // Đổi khoảng dịch của con trỏ (pixel) sang đơn vị mặt bằng. Không có phép quy đổi này thì
         // cùng một cú kéo dịch khác nhau tuỳ kích thước cửa sổ.
+        // SVG co theo kiểu `meet`: một hệ số chung cho cả hai trục, là hệ số của trục chật hơn.
         const box = svg.getBoundingClientRect();
-        const dx = ((event.clientX - drag.x) / box.width) * rect.width;
-        const dy = ((event.clientY - drag.y) / box.height) * rect.height;
+        const scale = Math.max(rect.width / box.width, rect.height / box.height);
+        const dx = (event.clientX - drag.x) * scale;
+        const dy = (event.clientY - drag.y) * scale;
 
         // Làm tròn 0,5 đơn vị: toạ độ lưu ở NUMERIC(8,2), và một khu đặt ở 12,3847 không chính xác
         // hơn một khu đặt ở 12,5 — chỉ khó đọc hơn khi cần chỉnh tay.
@@ -230,6 +306,19 @@ function PlanCanvas({
         dragRef.current = null;
       }}
     >
+      {trace?.url ? (
+        <image
+          href={trace.url}
+          x={trace.x}
+          y={trace.y}
+          width={trace.width}
+          height={traceHeight}
+          opacity={trace.opacity}
+          preserveAspectRatio="none"
+          pointerEvents="none"
+        />
+      ) : null}
+
       <Stage plan={plan} />
 
       {plan.zones.map((zone) => (
@@ -355,9 +444,31 @@ function ZoneControls({
       <p className={styles.zoneMeta}>
         {zone.name} ·{' '}
         {zone.kind === 'SEATED'
-          ? `${zone.rowCount} hàng × ${zone.seatsPerRow} ghế`
-          : `${zone.capacity} chỗ đứng`}
+          ? `${(zone.rowCount ?? 0) * (zone.seatsPerRow ?? 0)} ghế`
+          : `${zone.capacity ?? 0} chỗ đứng`}
       </p>
+
+      {/* Sức chứa của hạng vé lấy từ đây — trang sự kiện không có ô nhập sức chứa riêng. */}
+      {zone.kind === 'SEATED' ? (
+        <div className={styles.pair}>
+          <IntField
+            label="Số hàng"
+            value={zone.rowCount ?? 1}
+            onChange={(rowCount) => onChange({ rowCount })}
+          />
+          <IntField
+            label="Ghế mỗi hàng"
+            value={zone.seatsPerRow ?? 1}
+            onChange={(seatsPerRow) => onChange({ seatsPerRow })}
+          />
+        </div>
+      ) : (
+        <IntField
+          label="Sức chứa (chỗ đứng)"
+          value={zone.capacity ?? 1}
+          onChange={(capacity) => onChange({ capacity })}
+        />
+      )}
 
       <Select
         label="Cách xếp"
@@ -439,6 +550,113 @@ function ZoneControls({
         </p>
       )}
     </div>
+  );
+}
+
+function IntField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <Input
+      label={label}
+      type="number"
+      step="1"
+      min={1}
+      value={String(value)}
+      onChange={(event) => {
+        const next = Math.floor(Number(event.target.value));
+        if (Number.isFinite(next) && next >= 1) onChange(next);
+      }}
+    />
+  );
+}
+
+function TraceControls({
+  trace,
+  onChange,
+}: {
+  trace: TraceImage;
+  onChange: (patch: Partial<TraceImage>) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function choose(file: File) {
+    const url = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      const aspect = probe.naturalHeight > 0 ? probe.naturalWidth / probe.naturalHeight : 1;
+      onChange({ url, aspect });
+    };
+    probe.onerror = () => URL.revokeObjectURL(url);
+    probe.src = url;
+  }
+
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.groupTitle}>Ảnh nền để đồ theo</h3>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        aria-label="Chọn ảnh sơ đồ làm nền"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) choose(file);
+          event.target.value = '';
+        }}
+      />
+      <div className={styles.pair}>
+        <Button variant="secondary" onClick={() => inputRef.current?.click()}>
+          {trace.url ? 'Đổi ảnh' : 'Chọn ảnh sơ đồ'}
+        </Button>
+        {trace.url ? (
+          <Button variant="secondary" onClick={() => onChange({ url: null })}>
+            Bỏ ảnh
+          </Button>
+        ) : null}
+      </div>
+
+      {trace.url ? (
+        <>
+          <div className={styles.pair}>
+            <NumberField label="Trái (x)" value={trace.x} onChange={(x) => onChange({ x })} />
+            <NumberField label="Trên (y)" value={trace.y} onChange={(y) => onChange({ y })} />
+          </div>
+          <div className={styles.pair}>
+            <NumberField
+              label="Bề ngang ảnh"
+              value={trace.width}
+              min={1}
+              onChange={(width) => width > 0 && onChange({ width })}
+            />
+            <Input
+              label="Độ mờ"
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={String(trace.opacity)}
+              onChange={(event) => onChange({ opacity: Number(event.target.value) })}
+            />
+          </div>
+          <p className={styles.fieldHint}>
+            Căn ảnh để sân khấu trong ảnh trùng sân khấu của sơ đồ, rồi kéo từng khu đè lên khu
+            tương ứng. Ảnh không được tải lên — chỉ toạ độ khu được lưu.
+          </p>
+        </>
+      ) : (
+        <p className={styles.fieldHint}>
+          Dùng ảnh sơ đồ tĩnh làm nền để đặt khu cho khớp. Ảnh chỉ nằm trên máy bạn.
+        </p>
+      )}
+    </section>
   );
 }
 
