@@ -2,6 +2,34 @@ import type { ApiClient } from '../http/client';
 import type { FloorPlan } from '../types/floor-plan';
 import type { ConfigureZonesRequest, ConfigureZonesResult, SeatMapImages } from '../types/seating';
 
+/**
+ * Bố cục khu đi lên dây ở dạng **phẳng**, không phải object `layout` lồng bên trong.
+ *
+ * `ZoneRequest` của backend (`OrganizationSeatingController`) khai `layoutShape`, `originX`,
+ * `originY`, `rotationDeg`, `innerRadius`, `startAngleDeg`, `endAngleDeg` ở ngay cấp khu. Gửi
+ * `layout: { … }` thì Jackson bỏ qua cả object ấy: mọi khu tới nơi với `layout = null`, backend
+ * coi là "chưa đặt vị trí" và tự xếp chúng thành một cột dưới sân khấu. Hậu quả ban tổ chức thấy
+ * là khu kéo xong lại nhảy về cột cũ, và trang khách không bao giờ có Góc nhìn 3D.
+ *
+ * Kiểu `ZoneInput` giữ `layout` lồng vì nó là hình dạng đúng cho người gọi; phép dẹt chỉ xảy ra ở
+ * đúng ranh giới HTTP này — xem `api-contract.test.ts`.
+ */
+function toWire(request: ConfigureZonesRequest) {
+  return {
+    ...request,
+    zones: request.zones.map(({ layout, ...zone }) => ({
+      ...zone,
+      layoutShape: layout?.shape,
+      originX: layout?.originX,
+      originY: layout?.originY,
+      rotationDeg: layout?.rotationDeg,
+      innerRadius: layout?.innerRadius,
+      startAngleDeg: layout?.startAngleDeg,
+      endAngleDeg: layout?.endAngleDeg,
+    })),
+  };
+}
+
 /** Thay toàn bộ sơ đồ khu của một địa điểm. */
 export async function configureVenueZones(
   client: ApiClient,
@@ -11,7 +39,7 @@ export async function configureVenueZones(
 ): Promise<ConfigureZonesResult> {
   const response = await client.put<ConfigureZonesResult>(
     `/v1/organizations/${organizationId}/venues/${venueId}/zones`,
-    request,
+    toWire(request),
   );
   return response.data;
 }
@@ -30,7 +58,7 @@ export async function previewFloorPlan(
 ): Promise<FloorPlan> {
   const response = await client.post<FloorPlan>(
     `/v1/organizations/${organizationId}/venues/${venueId}/floor-plan/preview`,
-    request,
+    toWire(request),
   );
   return response.data;
 }
