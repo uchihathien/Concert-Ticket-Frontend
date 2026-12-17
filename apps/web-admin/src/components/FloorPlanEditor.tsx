@@ -14,7 +14,16 @@ import {
   type StageShape,
   type ZoneInput,
 } from '@nexaticket/ts-sdk';
-import { Button, ErrorState, Input, Select, Skeleton, cx, useDebouncedValue, useToast } from '@nexaticket/ui';
+import {
+  Button,
+  ErrorState,
+  Input,
+  Select,
+  Skeleton,
+  cx,
+  useDebouncedValue,
+  useToast,
+} from '@nexaticket/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './floor-plan-editor.module.css';
 
@@ -127,25 +136,52 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
     };
   }, [trace.url]);
 
-  const patchZone = useCallback(
-    (zoneCode: string, patch: Partial<ZoneInput>) => {
-      setDraft((current) => ({
-        ...current,
-        zones: current.zones.map((item) =>
-          item.zoneCode === zoneCode ? { ...item, ...patch } : item,
-        ),
-      }));
-    },
-    [],
-  );
+  const patchZone = useCallback((zoneCode: string, patch: Partial<ZoneInput>) => {
+    setDraft((current) => ({
+      ...current,
+      zones: current.zones.map((item) =>
+        item.zoneCode === zoneCode ? { ...item, ...patch } : item,
+      ),
+    }));
+  }, []);
+
+  // Khu chưa có `layout` là khu hệ thống tự xếp thành một cột dưới sân khấu. Trang khách không dựng
+  // 3D từ vị trí giả đó (xem `seat-map-views.ts` bên web-customer), nên phải nói rõ ở đây — nơi
+  // duy nhất sửa được — thay vì để ban tổ chức tự hỏi vì sao không có nút 3D.
+  const unplaced = draft.zones.filter((item) => !item.layout).map((item) => item.zoneCode);
+  const standingOnly = draft.zones.every((item) => item.kind === 'STANDING');
+
+  function removeZone(zoneCode: string) {
+    if (draft.zones.length <= 1) return;
+    const ok = window.confirm(
+      `Xoá khu ${zoneCode}? Hạng vé của khu này ở các sự kiện còn nháp cũng bị xoá khi lưu sơ đồ.`,
+    );
+    if (!ok) return;
+    const rest = draft.zones.filter((item) => item.zoneCode !== zoneCode);
+    setDraft((current) => ({
+      ...current,
+      zones: current.zones.filter((item) => item.zoneCode !== zoneCode),
+    }));
+    setSelected(rest[0]?.zoneCode ?? null);
+  }
+
+  // Lỗi lưu hiện tại chỗ và ở lại: toast tự tắt sau vài giây, ban tổ chức đóng hộp mà không biết
+  // lần lưu đã bị từ chối, mở lại thì thấy khu "tự về chỗ cũ".
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   async function commit() {
+    setSaveError(null);
     try {
       await save.mutateAsync(draft);
       toast.show({ tone: 'success', message: 'Đã lưu sơ đồ' });
       onSaved();
     } catch (error) {
       toast.showError(error instanceof ApiError ? error : null);
+      setSaveError(
+        error instanceof ApiError && error.status === 409
+          ? `Chưa lưu được: ${error.message}. Địa điểm có sự kiện không ở trạng thái nháp (đang bán, đã huỷ hoặc đã diễn) thì không sửa sơ đồ được — gỡ bán sự kiện, hoặc tạo địa điểm mới cho sơ đồ này.`
+          : `Chưa lưu được: ${error instanceof Error ? error.message : 'lỗi không rõ'}. Vị trí vừa kéo vẫn còn trong hộp này, đừng đóng hộp.`,
+      );
     }
   }
 
@@ -219,9 +255,53 @@ export function FloorPlanEditor({ organizationId, venue, onSaved }: FloorPlanEdi
           </div>
 
           {zone ? (
-            <ZoneControls zone={zone} onChange={(patch) => patchZone(zone.zoneCode, patch)} />
+            <ZoneControls
+              zone={zone}
+              onChange={(patch) => patchZone(zone.zoneCode, patch)}
+              onPin={
+                preview.data
+                  ? () => {
+                      const solved = preview.data.zones.find(
+                        (item) => item.zoneCode === zone.zoneCode,
+                      );
+                      if (!solved) return;
+                      patchZone(zone.zoneCode, {
+                        layout: {
+                          shape: solved.layout.shape,
+                          originX: solved.layout.originX,
+                          originY: solved.layout.originY,
+                          rotationDeg: solved.layout.rotationDeg ?? undefined,
+                          innerRadius: solved.layout.innerRadius ?? undefined,
+                          startAngleDeg: solved.layout.startAngleDeg ?? undefined,
+                          endAngleDeg: solved.layout.endAngleDeg ?? undefined,
+                        },
+                      });
+                    }
+                  : undefined
+              }
+              onRemove={draft.zones.length > 1 ? () => removeZone(zone.zoneCode) : undefined}
+            />
           ) : null}
         </section>
+
+        <p
+          className={unplaced.length > 0 || standingOnly ? styles.warning : styles.ok}
+          role="status"
+        >
+          {standingOnly
+            ? 'Địa điểm chỉ có khu đứng: trang khách không hiện sơ đồ 2D/3D, chỉ có bảng giá và ảnh sơ đồ.'
+            : unplaced.length > 0
+              ? `Còn ${unplaced.length} khu chưa đặt vị trí (${unplaced.slice(0, 6).join(', ')}${
+                  unplaced.length > 6 ? ', …' : ''
+                }) nên trang khách chưa có Góc nhìn 3D. Kéo từng khu, hoặc chọn khu rồi bấm “Ghim tại chỗ này”, sau đó lưu.`
+              : 'Mọi khu đã có vị trí: sau khi lưu, trang khách có Sơ đồ 2D và Góc nhìn 3D.'}
+        </p>
+
+        {saveError ? (
+          <p className={styles.saveError} role="alert">
+            {saveError}
+          </p>
+        ) : null}
 
         <div className={styles.actions}>
           <Button loading={save.isPending} onClick={() => void commit()}>
@@ -261,9 +341,13 @@ function PlanCanvas({
   onMove: (zoneCode: string, originX: number, originY: number) => void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{ zoneCode: string; x: number; y: number; originX: number; originY: number } | null>(
-    null,
-  );
+  const dragRef = useRef<{
+    zoneCode: string;
+    x: number;
+    y: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   // Độ dời của khu đang kéo, vẽ ngay tại chỗ. Server chỉ được hỏi một lần khi thả chuột: hỏi theo
   // từng nhịp di chuột thì khu đứng yên cho tới khi mạng trả lời, và trông như không kéo được.
   // Giữ độ dời sau khi thả cho tới khi bản xem trước mới về, để khu không giật ngược về chỗ cũ.
@@ -321,7 +405,11 @@ function PlanCanvas({
           setOffset(null);
           return;
         }
-        setOffset({ zoneCode: drag.zoneCode, dx: originX - drag.originX, dy: originY - drag.originY });
+        setOffset({
+          zoneCode: drag.zoneCode,
+          dx: originX - drag.originX,
+          dy: originY - drag.originY,
+        });
         onMove(drag.zoneCode, originX, originY);
       }}
       onPointerCancel={() => {
@@ -436,8 +524,16 @@ function StageControls({
         onChange={(event) => onChange({ ...current, shape: event.target.value as StageShape })}
       />
       <div className={styles.pair}>
-        <NumberField label="Ngang (x)" value={current.x} onChange={(x) => onChange({ ...current, x })} />
-        <NumberField label="Dọc (y)" value={current.y} onChange={(y) => onChange({ ...current, y })} />
+        <NumberField
+          label="Ngang (x)"
+          value={current.x}
+          onChange={(x) => onChange({ ...current, x })}
+        />
+        <NumberField
+          label="Dọc (y)"
+          value={current.y}
+          onChange={(y) => onChange({ ...current, y })}
+        />
       </div>
       <div className={styles.pair}>
         <NumberField
@@ -463,9 +559,15 @@ function StageControls({
 function ZoneControls({
   zone,
   onChange,
+  onPin,
+  onRemove,
 }: {
   zone: ZoneInput;
   onChange: (patch: Partial<ZoneInput>) => void;
+  /** Ghim khu đang tự xếp tại đúng chỗ nó đang đứng — thay cho việc phải kéo nó một chút. */
+  onPin?: () => void;
+  /** Vắng khi đây là khu cuối cùng: địa điểm không có khu thì không bán được gì. */
+  onRemove?: () => void;
 }) {
   const layout = zone.layout;
   const arc = layout?.shape === 'ARC';
@@ -575,11 +677,24 @@ function ZoneControls({
           </Button>
         </>
       ) : (
-        <p className={styles.fieldHint}>
-          Khu này đang được hệ thống tự xếp xuống dưới sân khấu. Kéo nó trên sơ đồ để đặt chỗ cố
-          định.
-        </p>
+        <>
+          <p className={styles.fieldHint}>
+            Khu này đang được hệ thống tự xếp xuống dưới sân khấu. Kéo nó trên sơ đồ, hoặc ghim tại
+            chỗ rồi gõ Ngang/Dọc.
+          </p>
+          {onPin ? (
+            <Button variant="secondary" onClick={onPin}>
+              Ghim tại chỗ này
+            </Button>
+          ) : null}
+        </>
       )}
+
+      {onRemove ? (
+        <Button variant="danger-soft" onClick={onRemove}>
+          Xoá khu {zone.zoneCode}
+        </Button>
+      ) : null}
     </div>
   );
 }

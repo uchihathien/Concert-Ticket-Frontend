@@ -184,3 +184,19 @@ dialog.editorDialog {
 dialog.editorDialog .canvas {
   height: clamp(420px, 70vh, 820px);
 }
+
+.ok {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nt-success-text);
+  border-inline-start: 2px solid var(--nt-success);
+  padding-inline-start: var(--nt-space-3);
+}
+
+.saveError {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nt-danger-text, var(--nt-warn-text));
+  border-inline-start: 2px solid var(--nt-danger, var(--nt-warn));
+  padding-inline-start: var(--nt-space-3);
+}

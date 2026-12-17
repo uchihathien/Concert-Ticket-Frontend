@@ -144,4 +144,78 @@ describe('FloorPlanEditor — kéo khu', () => {
     };
     expect(finalDraft.zones[0]!.layout).toMatchObject({ originX: 5, originY: 2 });
   });
+
+  const twoZoneVenue = {
+    id: 'v2',
+    name: 'Sân test',
+    city: 'HCM',
+    capacity: 40,
+    stage: null,
+    zones: [
+      {
+        id: 'z1',
+        zoneCode: 'A',
+        name: 'Khu A',
+        kind: 'SEATED',
+        rowCount: 2,
+        seatsPerRow: 10,
+        capacity: null,
+        seatCount: 20,
+        layout: null,
+      },
+      {
+        id: 'z2',
+        zoneCode: 'STAGE',
+        name: 'Stage',
+        kind: 'STANDING',
+        rowCount: null,
+        seatsPerRow: null,
+        capacity: 20,
+        seatCount: 0,
+        layout: null,
+      },
+    ],
+  };
+
+  const button = (text: string) =>
+    [...container.querySelectorAll('button')].find((item) => item.textContent?.includes(text));
+
+  it('báo còn khu chưa đặt vị trí nên chưa có 3D; ghim xong thì hết báo', () => {
+    act(() => {
+      root.render(
+        <FloorPlanEditor
+          organizationId="o1"
+          venue={{ ...twoZoneVenue, zones: [twoZoneVenue.zones[0]] } as never}
+          onSaved={() => {}}
+        />,
+      );
+    });
+    const status = () => container.querySelector('[role="status"]')!.textContent ?? '';
+    expect(status()).toContain('Còn 1 khu chưa đặt vị trí (A)');
+    expect(status()).toContain('chưa có Góc nhìn 3D');
+
+    act(() => button('Ghim tại chỗ này')!.click());
+    expect(status()).toContain('Mọi khu đã có vị trí');
+    const draft = drafts.at(-1) as {
+      zones: Array<{ layout?: { originX: number; originY: number } }>;
+    };
+    expect(draft.zones[0]!.layout).toMatchObject({ originX: 0, originY: 0 });
+  });
+
+  it('xoá khu khỏi bản nháp sau khi xác nhận; khu cuối cùng không có nút xoá', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    act(() => {
+      root.render(
+        <FloorPlanEditor organizationId="o1" venue={twoZoneVenue as never} onSaved={() => {}} />,
+      );
+    });
+    act(() => button('STAGE')!.click());
+    act(() => button('Xoá khu STAGE')!.click());
+
+    expect(confirm).toHaveBeenCalled();
+    const draft = drafts.at(-1) as { zones: Array<{ zoneCode: string }> };
+    expect(draft.zones.map((zone) => zone.zoneCode)).toEqual(['A']);
+    expect(button('Xoá khu')).toBeUndefined();
+    confirm.mockRestore();
+  });
 });
