@@ -216,16 +216,37 @@ export function saleStatusMessage(
 }
 
 /**
- * Trạng thái suy được từ THẺ sự kiện (`nextSessionAt`, `sessionCount`) — chỉ đủ để biết sự kiện đã
- * diễn xong hay chưa. Thẻ không mang mốc mở/đóng bán, nên mọi trạng thái khác là `null` (không
- * đoán).
+ * Trạng thái của THẺ sự kiện, cùng thứ tự ưu tiên với {@link eventSaleStatus}: còn suất đang bán
+ * → đang/sắp đóng bán; không thì có suất sắp mở bán → sắp mở bán; không thì có suất đang diễn →
+ * đang diễn ra; còn suất chưa diễn → đã đóng bán; hết → đã kết thúc.
+ *
+ * Backend cũ không trả khung bán (`salesOpenUntil` là `undefined`): khi đó chỉ biết được "đã kết
+ * thúc", mọi trạng thái khác là `null` — không đoán.
  */
-export function cardSaleStatus(card: {
-  nextSessionAt?: string | null;
-  sessionCount?: number | null;
-}): SaleStatus | null {
+export function cardSaleStatus(
+  card: {
+    nextSessionAt?: string | null;
+    sessionCount?: number | null;
+    salesOpenUntil?: string | null;
+    nextSalesOpenAt?: string | null;
+    liveUntil?: string | null;
+  },
+  now: number = Date.now(),
+): SaleStatus | null {
   const count = card.sessionCount ?? 0;
   if (count === 0) return 'NO_SESSIONS';
-  if (!card.nextSessionAt) return 'ENDED';
-  return null;
+  if (card.salesOpenUntil === undefined) {
+    return card.nextSessionAt ? null : 'ENDED';
+  }
+  const openUntil = time(card.salesOpenUntil);
+  if (openUntil !== null && openUntil > now) {
+    return openUntil - now <= CLOSING_SOON_MS ? 'CLOSING_SOON' : 'ON_SALE';
+  }
+  const opensAt = time(card.nextSalesOpenAt);
+  if (opensAt !== null && opensAt > now) return 'NOT_OPEN';
+  const liveUntil = time(card.liveUntil);
+  if (liveUntil !== null && liveUntil > now) return 'LIVE';
+  const next = time(card.nextSessionAt);
+  if (next !== null && next > now) return 'SALES_CLOSED';
+  return 'ENDED';
 }

@@ -137,6 +137,12 @@ function TemplateForm({
       setError('Giờ mở bán phải trước giờ đóng bán.');
       return;
     }
+    // Catalog cũng chặn (suất đang diễn không nhận đặt vé mới); báo ngay ở đây cho khỏi mất một
+    // lượt gửi.
+    if (Date.parse(salesCloseAt) > Date.parse(startsAt)) {
+      setError('Giờ đóng bán phải trước hoặc đúng giờ bắt đầu suất diễn.');
+      return;
+    }
 
     const zonePrices: Record<string, number> = {};
     for (const zone of zones) {
@@ -203,7 +209,12 @@ function TemplateForm({
         <DateTimeField name="startsAt" label="Bắt đầu" required />
         <DateTimeField name="endsAt" label="Kết thúc" />
         <DateTimeField name="salesOpenAt" label="Mở bán" required />
-        <DateTimeField name="salesCloseAt" label="Đóng bán" required />
+        <DateTimeField
+          name="salesCloseAt"
+          label="Đóng bán"
+          required
+          hint="Trước hoặc đúng giờ bắt đầu — thường 30 phút trước giờ diễn."
+        />
       </fieldset>
 
       <fieldset className="m-0 grid gap-3 border-0 p-0">

@@ -493,13 +493,25 @@ function SessionDialog({
   const create = useCreateSession(organizationId, eventId);
   const update = useUpdateSession(organizationId, eventId);
   const pending = create.isPending || update.isPending;
+  const [windowError, setWindowError] = useState<string | null>(null);
 
   const submit = (formData: FormData) => {
+    setWindowError(null);
     const startsAt = vnLocalToIso(String(formData.get('startsAt') ?? ''));
     const salesOpenAt = vnLocalToIso(String(formData.get('salesOpenAt') ?? ''));
     const salesCloseAt = vnLocalToIso(String(formData.get('salesCloseAt') ?? ''));
     // Ô nhập đã `required`; kiểm lại chỉ để TypeScript biết ba mốc này chắc chắn có.
     if (!startsAt || !salesOpenAt || !salesCloseAt) return;
+
+    // Catalog chặn cả hai luật này; báo ngay ở form cho khỏi mất một lượt gửi.
+    if (Date.parse(salesOpenAt) >= Date.parse(salesCloseAt)) {
+      setWindowError('Giờ mở bán phải trước giờ đóng bán.');
+      return;
+    }
+    if (Date.parse(salesCloseAt) > Date.parse(startsAt)) {
+      setWindowError('Giờ đóng bán phải trước hoặc đúng giờ bắt đầu suất diễn.');
+      return;
+    }
 
     const limits = {
       maxSeatedPerHold: optionalNumber(formData.get('maxSeatedPerHold')),
@@ -549,7 +561,11 @@ function SessionDialog({
           defaultValue={isoToVnLocal(session?.startsAt)}
           hint="Giờ Việt Nam."
         />
-        <DateTimeField name="endsAt" label="Kết thúc" defaultValue={isoToVnLocal(session?.endsAt)} />
+        <DateTimeField
+          name="endsAt"
+          label="Kết thúc"
+          defaultValue={isoToVnLocal(session?.endsAt)}
+        />
         <DateTimeField
           name="salesOpenAt"
           label="Mở bán"
@@ -561,7 +577,13 @@ function SessionDialog({
           label="Đóng bán"
           required
           defaultValue={isoToVnLocal(session?.salesCloseAt)}
+          hint="Trước hoặc đúng giờ bắt đầu — thường 30 phút trước giờ diễn."
         />
+        {windowError ? (
+          <p role="alert" className="m-0 text-sm text-danger">
+            {windowError}
+          </p>
+        ) : null}
         <Input
           name="maxSeatedPerHold"
           type="number"

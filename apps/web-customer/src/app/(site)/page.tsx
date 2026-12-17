@@ -143,14 +143,21 @@ const HERO_CANDIDATES = 6;
 /**
  * Sự kiện cho băng rôn "Mua vé ngay" — chỉ những sự kiện CÒN MUA ĐƯỢC.
  *
- * Thẻ danh sách chỉ biết suất kế tiếp chưa bắt đầu, không biết nó đã đóng bán chưa (đóng bán
- * thường trước giờ diễn 30–60 phút). Băng rôn là chỗ duy nhất có nút mua trên trang chủ, nên tra
- * chi tiết vài ứng viên đầu và lọc bằng quy tắc chung. Tra hỏng thì giữ ứng viên đó: trang sự kiện
- * vẫn tự nói đúng trạng thái, và băng rôn trống còn tệ hơn.
+ * Thẻ có khung bán (catalog trả `salesOpenUntil`) thì quyết ngay bằng `cardSaleStatus`. Backend cũ
+ * chưa trả trường đó: tra chi tiết vài ứng viên đầu và lọc bằng quy tắc chung. Tra hỏng thì giữ
+ * ứng viên: trang sự kiện vẫn tự nói đúng trạng thái, và băng rôn trống còn tệ hơn.
  */
 async function pickHeroEvents(featured: ScheduledEvent[]): Promise<ScheduledEvent[]> {
-  const candidates = featured.slice(0, HERO_CANDIDATES);
   const now = Date.now();
+  if (featured.some((event) => event.salesOpenUntil !== undefined)) {
+    return featured
+      .filter((event) => {
+        const status = cardSaleStatus(event, now);
+        return status !== null && isPurchasable(status);
+      })
+      .slice(0, HERO_SLIDES);
+  }
+  const candidates = featured.slice(0, HERO_CANDIDATES);
   const checks = await Promise.all(
     candidates.map((event) =>
       getPublicEvent(serverApi, event.slug)

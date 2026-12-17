@@ -148,7 +148,8 @@ const PUBLISH_BLOCKERS: Record<string, string> = {
   NO_SESSION: 'Chưa có suất diễn nào',
   SESSION_WITHOUT_TICKET_TYPE:
     'Có suất diễn chưa khai hạng vé nào — chưa có giá thì không bán được',
-  INVALID_SALES_WINDOW: 'Cửa bán không hợp lệ: đóng trước khi mở, hoặc mở sau khi suất đã diễn ra',
+  INVALID_SALES_WINDOW:
+    'Cửa bán không hợp lệ: phải mở trước giờ diễn, đóng sau khi mở và không muộn hơn giờ diễn',
   VENUE_WITHOUT_ZONE: 'Địa điểm chưa có khu vực nào',
 };
 

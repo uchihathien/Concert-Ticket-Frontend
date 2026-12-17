@@ -44,6 +44,17 @@ export interface PublicEventCard {
   /** Ở đây backend có tính sẵn — khác với `PublicSession`. */
   fromPriceVnd: number | null;
   sessionCount: number;
+  /**
+   * Khung bán, để thẻ hiện trạng thái mà không tải chi tiết (catalog PR #49). Không có trong phản
+   * hồi của backend cũ — `undefined` khác `null`: `null` là "không có suất nào như thế".
+   *
+   * Có suất đang mở bán: mốc đóng bán hiệu lực muộn nhất (sớm hơn giữa đóng bán và giờ diễn).
+   */
+  salesOpenUntil?: string | null;
+  /** Mốc mở bán sớm nhất của các suất chưa mở bán. */
+  nextSalesOpenAt?: string | null;
+  /** Có suất đang diễn: giờ kết thúc muộn nhất của chúng. */
+  liveUntil?: string | null;
 }
 
 export interface PublicEventDetail {

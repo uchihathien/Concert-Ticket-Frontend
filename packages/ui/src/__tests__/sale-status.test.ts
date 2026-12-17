@@ -137,7 +137,55 @@ describe('saleStatusMessage', () => {
 });
 
 describe('cardSaleStatus', () => {
-  it('còn suất sắp tới: không đoán', () => {
+  const now = start - 2 * D;
+  const base = {
+    nextSessionAt: iso(start),
+    sessionCount: 1,
+    nextSalesOpenAt: null,
+    liveUntil: null,
+  };
+
+  it('backend có khung bán: đang bán còn xa mốc đóng → ON_SALE', () => {
+    expect(cardSaleStatus({ ...base, salesOpenUntil: iso(start - 30 * 60_000) }, now)).toBe(
+      'ON_SALE',
+    );
+  });
+  it('dưới 24 giờ tới mốc đóng → CLOSING_SOON', () => {
+    expect(cardSaleStatus({ ...base, salesOpenUntil: iso(now + H) }, now)).toBe('CLOSING_SOON');
+  });
+  it('chưa có suất đang bán, có suất sắp mở → NOT_OPEN', () => {
+    expect(
+      cardSaleStatus({ ...base, salesOpenUntil: null, nextSalesOpenAt: iso(now + D) }, now),
+    ).toBe('NOT_OPEN');
+  });
+  it('có suất đang diễn, không suất nào đang bán → LIVE', () => {
+    expect(
+      cardSaleStatus(
+        { ...base, nextSessionAt: null, salesOpenUntil: null, liveUntil: iso(now + H) },
+        now,
+      ),
+    ).toBe('LIVE');
+  });
+  it('còn suất chưa diễn nhưng đã đóng bán → SALES_CLOSED', () => {
+    expect(
+      cardSaleStatus({ ...base, nextSessionAt: iso(now + 20 * 60_000), salesOpenUntil: null }, now),
+    ).toBe('SALES_CLOSED');
+  });
+  it('mốc trong thẻ đã cũ (thẻ cache 2 phút, vừa qua mốc đóng) → không còn tính là đang bán', () => {
+    expect(
+      cardSaleStatus(
+        { ...base, nextSessionAt: iso(now + 20 * 60_000), salesOpenUntil: iso(now - 1) },
+        now,
+      ),
+    ).toBe('SALES_CLOSED');
+  });
+  it('hết suất → ENDED', () => {
+    expect(cardSaleStatus({ ...base, nextSessionAt: null, salesOpenUntil: null }, now)).toBe(
+      'ENDED',
+    );
+  });
+
+  it('backend cũ, còn suất sắp tới: không đoán', () => {
     expect(cardSaleStatus({ nextSessionAt: iso(start), sessionCount: 1 })).toBeNull();
   });
   it('mọi suất đã qua: ENDED', () => {
