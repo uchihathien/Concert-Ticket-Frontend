@@ -84,7 +84,12 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
               ) : null}
               <div className={styles.slideBody}>
                 <span className={styles.slideKicker}>{slide.kicker}</span>
-                <h2 className={styles.slideTitle}>{slide.title}</h2>
+                <h2
+                  className={styles.slideTitle}
+                  data-long={slide.title.length > 36 ? 'true' : undefined}
+                >
+                  {slide.title}
+                </h2>
                 <p className={styles.slideMeta}>{slide.meta}</p>
                 <Link
                   className={styles.slideCta}

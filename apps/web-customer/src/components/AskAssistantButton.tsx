@@ -10,7 +10,7 @@ import styles from './ask-assistant.module.css';
 export function AskAssistantButton({ eventSlug, eventTitle }: { eventSlug: string; eventTitle: string }) {
   return (
     <button type="button" className={styles.button} onClick={() => askSupportAbout({ eventSlug, eventTitle })}>
-      Hỏi trợ lý về sự kiện này
+      Hỏi nhanh về sự kiện
     </button>
   );
 }

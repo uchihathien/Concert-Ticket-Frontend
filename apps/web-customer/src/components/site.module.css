@@ -559,6 +559,13 @@
     display: none;
   }
 
+  /* Hai lớp: gốc của SelectMenu (@nexaticket/ui) tự khai `display`, và tuỳ thứ tự nạp CSS mà nó thắng
+     `.city` ở trên — khi ấy nút "Toàn quốc" vẫn hiện, đẩy "Đăng nhập" xuống hàng thứ hai và header
+     mobile cao ba hàng. Chọn thành phố đã có trong menu ☰. */
+  .headerMain .city {
+    display: none;
+  }
+
   .nav a:not(.login):not(.account) {
     display: none;
   }

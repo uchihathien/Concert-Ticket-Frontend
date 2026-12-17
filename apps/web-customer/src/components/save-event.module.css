@@ -28,6 +28,14 @@
     transform var(--nt-motion-ui);
 }
 
+/* Vùng chạm 44px quanh nút 36px: nút nhìn gọn trên poster, ngón tay vẫn có đủ chỗ bấm. */
+.button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
 .button[data-size='lg'] {
   top: 14px;
   right: 14px;

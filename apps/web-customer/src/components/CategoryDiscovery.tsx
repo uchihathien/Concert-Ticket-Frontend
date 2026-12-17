@@ -79,13 +79,11 @@ export function CategoryDiscovery({
       <div className={styles.inner}>
         <header className={styles.head}>
           <div className={styles.headText}>
-            <p className={styles.eyebrow}>NEXA / DISCOVER</p>
+            <p className={styles.eyebrow}>Thể loại</p>
             <h2 id={id} className={styles.title}>
-              Một thế giới trải nghiệm.
+              Bạn muốn đi xem gì?
             </h2>
-            <p className={styles.subtitle}>
-              Khám phá những sự kiện khiến mỗi khoảnh khắc trở nên đáng nhớ.
-            </p>
+            <p className={styles.subtitle}>Chọn một thể loại để xem các sự kiện đang mở bán.</p>
           </div>
           <Link className={styles.seeAll} href="/events">
             <span className={styles.seeAllText}>Xem tất cả sự kiện</span>

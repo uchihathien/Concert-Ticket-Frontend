@@ -95,6 +95,11 @@
   text-shadow: 0 2px 16px rgb(0 0 0 / 45%);
 }
 
+.title[data-long='true'] {
+  font-size: clamp(30px, 3.6vw, 50px);
+  line-height: 1.05;
+}
+
 .summary {
   margin: var(--nt-space-3) 0 0;
   max-width: 56ch;
@@ -393,8 +398,8 @@
   }
 
   .page {
-    /* Chừa chỗ cho CTA dính đáy VÀ bottom nav ở dưới nó. */
-    padding: var(--nt-space-6) var(--nt-space-4) 140px;
+    /* Chừa chỗ cho CTA dính đáy (bottom nav đã ẩn ở trang này). */
+    padding: var(--nt-space-6) var(--nt-space-4) calc(88px + env(safe-area-inset-bottom));
   }
 
   .panel {
@@ -445,10 +450,11 @@
     gap: var(--nt-space-4);
     position: fixed;
     inset-inline: 0;
-    /* Nằm trên bottom nav, không đè lên nó. */
-    inset-block-end: 56px;
+    /* Sát đáy: trang này ẩn bottom nav (BottomNav.tsx). Chừa vùng an toàn của máy có thanh cử chỉ. */
+    inset-block-end: 0;
     z-index: 15;
-    padding: var(--nt-space-3) var(--nt-space-4);
+    padding: var(--nt-space-3) var(--nt-space-4)
+      calc(var(--nt-space-3) + env(safe-area-inset-bottom));
     background: var(--nt-surface);
     border-top: 1px solid var(--nt-border);
   }

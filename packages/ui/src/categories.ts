@@ -32,8 +32,27 @@ export const EVENT_CATEGORIES: EventCategory[] = [
  * là một thẻ sự kiện thiếu nhãn.
  */
 export function eventCategoryLabel(value: string): string {
-  return EVENT_CATEGORIES.find((item) => item.value === value)?.label ?? value;
+  const known = EVENT_CATEGORIES.find((item) => item.value === value);
+  if (known) return known.label;
+  // Tên cũ/tiếng Anh từng lọt vào database ("CONCERT", "music"…): hiện đúng nhãn tiếng Việt, để
+  // "CONCERT" không đứng cạnh "Ca nhạc" như hai thể loại khác nhau trên cùng một hàng thẻ.
+  const alias = CATEGORY_ALIASES[value.trim().toLowerCase()];
+  return alias ? eventCategoryLabel(alias) : value;
 }
+
+/** Giá trị lạ đã gặp trong dữ liệu → `value` chuẩn. Chỉ để hiển thị; bộ lọc vẫn theo giá trị gốc. */
+const CATEGORY_ALIASES: Record<string, string> = {
+  concert: 'nhac-song',
+  music: 'nhac-song',
+  'ca-nhac': 'nhac-song',
+  'am-nhac': 'nhac-song',
+  theater: 'san-khau',
+  theatre: 'san-khau',
+  sport: 'the-thao',
+  sports: 'the-thao',
+  workshop: 'hoi-thao',
+  conference: 'hoi-thao',
+};
 
 /** Dùng cho chip lọc và thanh danh mục, có thêm mục "Tất cả" ở đầu. */
 export const EVENT_CATEGORY_FILTERS: EventCategory[] = [
