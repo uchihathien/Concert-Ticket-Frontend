@@ -280,6 +280,22 @@ describe('Scanner — quét liên tiếp', () => {
     expect(net.calls).toHaveLength(1);
   });
 
+  // Backend phân biệt ba lý do 403 khác nhau (chưa được gán suất, phân công hết hạn, chưa bắt đầu
+  // ca) và câu của nó nói đúng cách xử lý. Gộp cả ba thành "chưa được cấp quyền" là chỉ sai chỗ.
+  it('403 có detail thì hiện đúng câu của server', async () => {
+    installCamera();
+    reply(403, {
+      code: 'SHIFT_NOT_ACTIVE',
+      detail: 'Bạn chưa bắt đầu ca trực của suất này, hoặc ca đã kết thúc.',
+    });
+    detected.codes = ['QR-1'];
+    await mountScanner();
+    await tick();
+
+    const panel = screen.getByRole('alert');
+    expect(panel).toHaveTextContent('Bạn chưa bắt đầu ca trực của suất này');
+  });
+
   it('khung hình không có mã thì không gọi server', async () => {
     installCamera();
     detected.codes = [];

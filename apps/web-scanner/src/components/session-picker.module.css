@@ -118,6 +118,14 @@
   cursor: pointer;
 }
 
+/* `.accept` dùng cho cả <button> và <a> (mở máy quét): thẻ a không tự canh giữa như nút. */
+a.accept {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .accept:disabled {
   opacity: 0.5;
   cursor: not-allowed;
