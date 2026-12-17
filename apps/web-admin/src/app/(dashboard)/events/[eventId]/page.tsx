@@ -362,6 +362,9 @@ function SessionPanel({
   onDeleteSession: () => void;
 }) {
   const missing = unpricedZones(event, session);
+  // Địa điểm chưa có khu nào thì không có gì để khai giá — lỗi hay gặp nhất khi tạo địa điểm mới
+  // chỉ kèm ảnh sơ đồ. Ảnh không tạo ra khu; khu phải thêm ở trang Địa điểm.
+  const noZones = event.venue.zones.length === 0;
 
   return (
     <Panel>
@@ -381,9 +384,11 @@ function SessionPanel({
             variant="secondary"
             disabled={!editable || missing.length === 0}
             title={
-              missing.length === 0
-                ? 'Mọi khu đã có giá. Thêm khu ở trang Địa điểm để có thêm hạng vé.'
-                : undefined
+              noZones
+                ? 'Địa điểm chưa có khu nào. Thêm khu ở trang Địa điểm trước.'
+                : missing.length === 0
+                  ? 'Mọi khu đã có giá. Thêm khu ở trang Địa điểm để có thêm hạng vé.'
+                  : undefined
             }
             onClick={onAddPrice}
           >
@@ -412,8 +417,22 @@ function SessionPanel({
         caption={`Hạng vé của suất ${formatDateTime(session.startsAt)}`}
         rows={session.ticketTypes}
         rowKey={(row) => row.id}
-        emptyTitle="Chưa khai giá cho khu nào"
-        emptyDescription="Suất này chưa bán được vé nào. Thêm hạng vé để đặt giá cho từng khu của địa điểm."
+        emptyTitle={noZones ? 'Địa điểm chưa có khu nào' : 'Chưa khai giá cho khu nào'}
+        emptyDescription={
+          noZones ? (
+            <>
+              Mỗi hạng vé là giá của một khu, nên phải có khu trước. Ảnh sơ đồ chỉ để khách xem, không
+              tự tạo khu. Vào trang{' '}
+              <Link href="/venues" className="font-semibold text-primary-text underline">
+                Địa điểm
+              </Link>
+              , mở địa điểm «{event.venue.name}» và thêm khu (khu ngồi: số hàng × ghế; khu đứng: sức
+              chứa), rồi quay lại đây.
+            </>
+          ) : (
+            'Suất này chưa bán được vé nào. Thêm hạng vé để đặt giá cho từng khu của địa điểm.'
+          )
+        }
         columns={[
           {
             key: 'zone',
