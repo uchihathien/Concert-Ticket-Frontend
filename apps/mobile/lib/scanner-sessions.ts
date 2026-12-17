@@ -4,11 +4,13 @@ import {
   getMyPermissions,
   listCheckinSessions,
   listMyShifts,
+  startShift,
   type CheckinSession,
   type MyCheckinAssignment,
   type MyShift,
 } from '@nexaticket/ts-sdk';
 import { api } from './api';
+import { deviceId } from './offline/store';
 
 export interface ScannerSession extends CheckinSession {
   organizationId: string;
@@ -159,6 +161,17 @@ export async function loadMyShifts(): Promise<MyShiftsContext> {
     hasScannerOrganization: scanner.organizations.length > 0,
     scanner,
   };
+}
+
+/**
+ * Bấm vào ca trực — "chấm công" vào ca.
+ *
+ * Nhân viên chỉ có vai soát vé KHÔNG quét được nếu chưa mở phiên ca này: backend
+ * (`CheckinAccess.requireScannerOnShift`) từ chối mọi lượt quét với SHIFT_NOT_ACTIVE. Người quản lý
+ * sự kiện thì không cần — họ được bỏ qua cả phân công lẫn ca.
+ */
+export async function beginShift(shift: MyShiftItem): Promise<MyShift> {
+  return startShift(api, shift.organizationId, shift.id, await deviceId());
 }
 
 /** Tham số mở máy quét cho một ca đã bắt đầu: cổng cố định theo ca. */
