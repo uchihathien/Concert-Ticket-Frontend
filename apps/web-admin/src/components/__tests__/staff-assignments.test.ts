@@ -18,6 +18,28 @@ function session(startsAt: string, endsAt: string | null = null): StatsSession {
 }
 
 describe('phân công soát vé', () => {
+  /**
+   * Hình dạng THẬT mà production trả về khi gán cả sự kiện: không có trường `eventSessionId` nào cả.
+   * Các test khác ở đây đều dựng sẵn `eventSessionId: null`, nên không chỗ nào chạm tới nhánh này —
+   * và lỗi "mở hộp Gán sự kiện soát vé thì sự kiện đã gán không còn dấu tích" lọt qua được.
+   */
+  const wholeEventFromServer = {
+    eventId: 'e93de646',
+    eventTitle: 'Những Thành Phố Mơ Màng – Summer Tour',
+    startsAt: '2026-12-17T17:00:00Z',
+    expiresAt: '2026-12-18T20:00:00Z',
+    status: 'UPCOMING',
+  } as StaffAssignment;
+
+  it('gán cả sự kiện: backend bỏ hẳn eventSessionId khỏi JSON, vẫn phải hiểu là CẢ sự kiện', () => {
+    const selection = selectionFromAssignments([wholeEventFromServer]);
+    expect(selection.get('e93de646')).toBe('ALL');
+    expect(activeTargets([wholeEventFromServer])).toEqual([{ eventId: 'e93de646', eventSessionId: null }]);
+    // Và lượt Lưu kế tiếp phải gửi lại đúng phân công đó, chứ không âm thầm gỡ mất.
+    expect(targetsFromSelection(selection)).toEqual([{ eventId: 'e93de646', eventSessionId: null }]);
+    expect(covers([wholeEventFromServer], 'e93de646', 'suat-bat-ky')).toBe('WHOLE_EVENT');
+  });
+
   it('bỏ qua phân công đã hết hạn khi dựng danh sách gửi lên — chúng là lịch sử, backend tự giữ', () => {
     expect(activeTargets([assignment('a', null), assignment('b', null, 'EXPIRED')])).toEqual([
       { eventId: 'a', eventSessionId: null },
