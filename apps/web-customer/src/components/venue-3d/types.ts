@@ -110,6 +110,11 @@ export interface StageConfig {
   screens: StageScreen[];
   /** Khung mái sân khấu: tâm, kích thước mặt bằng, chiều cao. */
   rig?: { center: Point2; size: [number, number]; height: number };
+  /**
+   * Nhãn sân khấu trên sơ đồ 2D. Mặc định "SÂN KHẤU" ở tâm bục đầu tiên — sân khấu chữ T thì tâm
+   * đó rơi ra mép thanh ngang, nên mô hình đặt tay vị trí và cỡ chữ.
+   */
+  label?: { text?: string; at?: Point2; size?: number };
 }
 
 /** Vật che tầm nhìn giữa sân: tháp FOH, tháp loa trễ. */
@@ -145,6 +150,18 @@ export interface VenueEvent3D {
     distance: number;
     polarDeg: number;
     frame?: { halfWidth: number; halfLength: number };
+  };
+  /**
+   * Mô hình đo thẳng trên ảnh sơ đồ ban tổ chức tải lên: cho biết cách đổi mét → điểm ảnh, để đặt
+   * đúng các khu lên ảnh tĩnh và cho khách bấm chọn khu ngay trên ảnh. Chỉ khai khi ảnh trong
+   * catalog chính là ảnh đã dùng để đo (cùng kích thước); bỏ trống thì ảnh tĩnh chỉ để xem.
+   */
+  imagePlan?: {
+    width: number;
+    height: number;
+    /** Điểm ảnh ứng với gốc toạ độ (0, 0) của mô hình. */
+    origin: [number, number];
+    pxPerMeter: number;
   };
 }
 

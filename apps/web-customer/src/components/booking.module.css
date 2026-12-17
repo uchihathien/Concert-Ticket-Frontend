@@ -231,6 +231,26 @@
   border-color: var(--nt-primary);
 }
 
+/* Khu hết chỗ trống: mờ đi, bộ đếm đã khoá — vẫn hiện để khách biết khu đó có tồn tại. */
+.zone[data-stock] {
+  opacity: 0.6;
+}
+
+.zoneStock {
+  font-weight: 600;
+  color: var(--nt-warning, #f5a524);
+}
+
+.zoneStock[data-stock='sold'] {
+  color: var(--nt-danger, #f31260);
+}
+
+.zoneStockNote {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+
 .zoneHead {
   display: flex;
   align-items: flex-start;

@@ -372,6 +372,58 @@ describe('SeatPicker', () => {
     expect(await screen.findByText('Suất này đã bán hết.')).toBeInTheDocument();
   });
 
+  it('khu hết chỗ trống: "Tạm hết vé" khi còn người đang giữ, "Hết vé" khi đã bán hết', async () => {
+    mount(
+      routes({
+        'GET /v1/sessions/s1/seats': () => ({
+          status: 200,
+          body: {
+            ...SEAT_MAP,
+            seats: [
+              seat('A-1', 'A', 'SOLD', 1_500_000),
+              seat('B-1', 'B', 'HELD', 800_000),
+              seat('B-2', 'B', 'SOLD', 800_000),
+            ],
+          },
+        }),
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Khu A', level: 3 });
+    expect(within(zone('Khu A')).getByText('Hết vé')).toBeInTheDocument();
+    expect(within(zone('Khu B')).getByText('Tạm hết vé')).toBeInTheDocument();
+    expect(within(zone('Khu B')).getByText(/không thanh toán trong 10 phút/)).toBeInTheDocument();
+    expect(zone('Khu B')).toHaveAttribute('data-stock', 'held');
+    expect(within(zone('Khu B')).getByRole('button', { name: /Thêm một vé/ })).toBeDisabled();
+    // Khu còn vé vẫn mua được.
+    expect(within(zone('Vé đứng')).getByRole('button', { name: /Thêm một vé/ })).toBeEnabled();
+  });
+
+  it('vào từ sơ đồ với khu chọn sẵn nhưng khu vừa bị giữ hết: bộ đếm về 0, không gửi giữ chỗ', async () => {
+    renderWithApi(
+      <SeatPicker
+        eventSessionId="s1"
+        eventSlug="show"
+        eventTitle="Đêm nhạc Hạ"
+        saleWindow={OPEN_WINDOW}
+        renderedAt={Date.now()}
+        initialZone="B"
+      />,
+      routes({
+        'GET /v1/sessions/s1/seats': () => ({
+          status: 200,
+          body: {
+            ...SEAT_MAP,
+            seats: SEAT_MAP.seats.map((s) => (s.zoneCode === 'B' ? { ...s, status: 'HELD' } : s)),
+          },
+        }),
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Khu B', level: 3 });
+    await waitFor(() =>
+      expect(within(zone('Khu B')).getByText('0', { selector: 'span' })).toBeInTheDocument(),
+    );
+  });
+
   it('tên khu chứa HTML do ban tổ chức đặt hiện ra thành chữ', async () => {
     const evil = '<img src=x onerror="window.__xss=1">';
     const { container } = mount(

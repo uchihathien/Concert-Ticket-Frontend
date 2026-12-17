@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import styles from './zoomable-map-image.module.css';
 
@@ -44,9 +45,15 @@ export function ZoomableMapImage({
   src,
   alt,
   onRatio,
+  overlay,
 }: {
   src: string;
   alt: string;
+  /**
+   * Lớp đè lên ảnh (vùng bấm chọn khu). Phóng và kéo cùng ảnh; phải tự canh theo khung bằng
+   * `viewBox` + `xMidYMid meet` như ảnh `object-fit: contain`.
+   */
+  overlay?: ReactNode;
   /** Tỷ lệ rộng/cao của ảnh, báo mỗi khi ảnh tải xong. */
   onRatio?: (ratio: number) => void;
 }) {
@@ -127,13 +134,16 @@ export function ZoomableMapImage({
     // nuốt mất cú bấm của nút.
     if ((event.target as Element).closest('button')) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    // Bấm vào một khu của lớp đè: không giữ con trỏ ở khung — giữ thì cú bấm bị chuyển sang khung
+    // và khu không nhận được click. Kéo bắt đầu từ khu vẫn chạy vì pointermove nổi bọt lên khung.
+    const onZone = (event.target as Element).closest('[data-zone-code]') !== null;
     if (pointers.current.size === 2) {
       pinch.current = { distance: spread(), zoom: zoomRef.current };
       drag.current = null;
     } else if (zoomRef.current > 1) {
       drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
     }
-    if (pointers.current.size > 1 || zoomRef.current > 1) {
+    if (!onZone && (pointers.current.size > 1 || zoomRef.current > 1)) {
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
   };
@@ -251,7 +261,7 @@ export function ZoomableMapImage({
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
         onDoubleClick={(event) => {
-          if ((event.target as Element).closest('button')) return;
+          if ((event.target as Element).closest('button, [data-zone-code]')) return;
           if (zoomRef.current > 1) reset();
           else zoomTo(2);
         }}
@@ -286,6 +296,14 @@ export function ZoomableMapImage({
               onError={() => setLoad('error')}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
             />
+            {overlay && load === 'ready' ? (
+              <div
+                className={styles.overlay}
+                style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+              >
+                {overlay}
+              </div>
+            ) : null}
             {load === 'loading' ? (
               <div className={styles.state} aria-live="polite">
                 <p>Đang tải sơ đồ…</p>

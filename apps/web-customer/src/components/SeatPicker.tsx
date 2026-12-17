@@ -42,6 +42,8 @@ import {
   useSeatPicker3D,
 } from './venue-3d/Venue3DPanel';
 import { VenueMap2D } from './venue-3d/VenueMap2D';
+import { ImageZoneOverlay } from './venue-3d/ImageZoneOverlay';
+import { ZoomableMapImage } from './ZoomableMapImage';
 import { tierLabel } from '@nexaticket/ui';
 import { zoneColorsByPrice, type ZonePrice } from '@nexaticket/ui/zone-pricing';
 
@@ -154,6 +156,25 @@ export function SeatPicker({
 
   const offers = useMemo(() => buildOffers(map, floorPlan ?? null), [map, floorPlan]);
 
+  // Số vé đã chọn không được vượt số còn lại: khách vào thẳng từ sơ đồ với `?zone=` (1 vé chọn
+  // sẵn) đúng lúc khu vừa bị người khác giữ hết, hay đang xem thì WebSocket báo khu hết — bộ đếm
+  // phải về đúng số còn mua được, không thì nút giữ chỗ gửi đi một yêu cầu chắc chắn bị từ chối.
+  useEffect(() => {
+    if (submitting || offers.length === 0) return;
+    setQuantities((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const offer of offers) {
+        const quantity = next[offer.zoneCode] ?? 0;
+        if (quantity > offer.available) {
+          next[offer.zoneCode] = Math.max(0, offer.available);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [offers, submitting]);
+
   const picked = useMemo(
     () =>
       offers
@@ -179,6 +200,12 @@ export function SeatPicker({
   }, [map]);
 
   const groups = useMemo(() => groupZonesByPrice(offers), [offers]);
+
+  /** Khu hết chỗ trống: "held" (còn người đang giữ, có thể mở lại) hay "sold" (đã bán hết). */
+  const zoneStock = (zoneCode: string) => {
+    const offer = offers.find((candidate) => candidate.zoneCode === zoneCode);
+    return offer ? stockOf(offer) : undefined;
+  };
 
   const availableByZone = useMemo(
     () => new Map(offers.map((offer) => [offer.zoneCode, offer.available])),
@@ -411,13 +438,34 @@ export function SeatPicker({
       <div className={styles.map}>
         {soldOut ? <p className={styles.soldOut}>Suất này đã bán hết.</p> : null}
 
-        {venue3d?.source === 'hand-built' ? (
+        {venue3d?.source === 'hand-built' && venue3d.venue.imagePlan && seatMapImageUrl ? (
+          <figure className={styles.planFigure}>
+            <ZoomableMapImage
+              src={seatMapImageUrl}
+              alt={`Sơ đồ chỗ ${eventTitle}`}
+              overlay={
+                <ImageZoneOverlay
+                  binding={venue3d}
+                  selected={pickedZones}
+                  onSelectZone={pickZoneFromMap}
+                  stockOf={zoneStock}
+                  labelOf={(code) => offers.find((offer) => offer.zoneCode === code)?.name}
+                />
+              }
+            />
+            <figcaption className={styles.planCaption}>
+              Bấm vào một khu trên sơ đồ để thêm 1 vé ở khu đó — khu đã chọn được viền sáng, khu đã
+              hết chỗ bị làm mờ. Hệ thống tự xếp ghế tốt nhất còn trống.
+            </figcaption>
+          </figure>
+        ) : venue3d?.source === 'hand-built' ? (
           <figure className={styles.planFigure}>
             <VenueMap2D
               venue={venue3d.venue}
               zoneCodeOf={venue3d.zoneCodeOf}
               highlightedZones={pickedZones}
               onSelectZone={pickZoneFromMap}
+              stockOf={zoneStock}
               labelOf={(code) => offers.find((offer) => offer.zoneCode === code)?.name}
               hint="Bấm vào một khu để thêm 1 vé ở khu đó. Khu bạn đã chọn vé được viền sáng."
             />
@@ -751,6 +799,19 @@ interface ZoneOffer {
   kind: 'SEATED' | 'STANDING';
   priceVnd: number;
   available: number;
+  /**
+   * Chỗ đang có người giữ hoặc chờ thanh toán (HELD / RESERVED) — có thể quay lại nếu họ không trả
+   * tiền kịp. Khu hết chỗ trống mà còn chỗ như vậy là "tạm hết vé", không phải "hết vé".
+   */
+  pending: number;
+}
+
+/** Trạng thái hết chỗ của một khu, để nói đúng với khách và làm mờ khu trên sơ đồ. */
+export function stockOf(
+  offer: Pick<ZoneOffer, 'available' | 'pending'>,
+): 'held' | 'sold' | undefined {
+  if (offer.available > 0) return undefined;
+  return offer.pending > 0 ? 'held' : 'sold';
 }
 
 /**
@@ -770,16 +831,24 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
 
   const seatedByZone = new Map<
     string,
-    { available: number; priceVnd: number; label: string | null; tierName: string | null }
+    {
+      available: number;
+      pending: number;
+      priceVnd: number;
+      label: string | null;
+      tierName: string | null;
+    }
   >();
   for (const seat of map.seats) {
     const current = seatedByZone.get(seat.zoneCode) ?? {
       available: 0,
+      pending: 0,
       priceVnd: seat.priceVnd,
       label: seat.sectionLabel ?? seat.ticketTypeName,
       tierName: seat.ticketTypeName ?? null,
     };
     if (seat.status === 'AVAILABLE') current.available += 1;
+    else if (seat.status === 'HELD' || seat.status === 'RESERVED') current.pending += 1;
     seatedByZone.set(seat.zoneCode, current);
   }
   for (const [zoneCode, zone] of seatedByZone) {
@@ -791,6 +860,7 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
       kind: 'SEATED',
       priceVnd: zone.priceVnd,
       available: zone.available,
+      pending: zone.pending,
     });
   }
 
@@ -803,6 +873,8 @@ function buildOffers(map: SeatMap | null, floorPlan: FloorPlan | null): ZoneOffe
       kind: 'STANDING',
       priceVnd: zone.priceVnd,
       available: zone.available,
+      // Vé đứng chỉ có số còn lại, không tách được giữ chỗ với đã bán.
+      pending: 0,
     });
   }
 
@@ -835,12 +907,14 @@ function ZoneRow({
   onPreview?: () => void;
 }) {
   const unit = offer.kind === 'SEATED' ? 'ghế' : 'chỗ';
+  const stock = stockOf(offer);
 
   return (
     <section
       id={`zone-row-${offer.zoneCode}`}
       className={styles.zone}
       data-picked={quantity > 0 ? 'true' : undefined}
+      data-stock={stock}
     >
       <header className={styles.zoneHead}>
         <div>
@@ -856,9 +930,21 @@ function ZoneRow({
           </h3>
           <p className={styles.zoneMeta}>
             {offer.tierName ? `${tierLabel(offer.tierName)} · ` : ''}
-            {offer.available > 0 ? `Còn ${formatNumber(offer.available)} ${unit}` : `Hết ${unit}`}
+            {stock === undefined ? (
+              `Còn ${formatNumber(offer.available)} ${unit}`
+            ) : (
+              <span className={styles.zoneStock} data-stock={stock}>
+                {stock === 'held' ? 'Tạm hết vé' : 'Hết vé'}
+              </span>
+            )}
             {offer.kind === 'STANDING' ? ' · khu đứng, không đánh số' : ''}
           </p>
+          {stock === 'held' ? (
+            <p className={styles.zoneStockNote}>
+              Có khách đang giữ chỗ cuối cùng — nếu họ không thanh toán trong 10 phút, chỗ sẽ mở
+              lại.
+            </p>
+          ) : null}
           {onPreview ? <Venue3DZoneButton zoneName={offer.name} onClick={onPreview} /> : null}
         </div>
         <span className={styles.zonePrice}>{formatVnd(offer.priceVnd)}</span>

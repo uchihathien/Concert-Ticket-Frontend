@@ -67,6 +67,13 @@ const ZONE_CODES: Record<string, string[]> = {
     'BK-1',
     'BK-2',
   ],
+  'nhung-thanh-pho-mo-mang-summer-tour': [
+    'STANDING-A',
+    'STANDING-B',
+    'SEATING-A',
+    'SEATING-B',
+    'SEATING-C',
+  ],
   'demo-chong-dat-trung-mot-ghe': ['GHE'],
   'demo-show-gan-het-ve': ['GHE', 'DUNG'],
   'demo-dem-nhac-het-ve': ['GHE'],

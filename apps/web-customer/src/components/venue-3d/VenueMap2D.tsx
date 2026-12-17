@@ -60,6 +60,8 @@ export interface VenueMap2DProps {
    * hình — với mô hình dựng tay đó thường là mã khu, khách khó đối chiếu với bảng giá.
    */
   labelOf?: (zoneCode: string) => string | undefined;
+  /** Khu hết chỗ trống ("held" tạm hết, "sold" hết vé): làm mờ và không bấm được. */
+  stockOf?: (zoneCode: string) => 'held' | 'sold' | undefined;
 }
 
 /** Tâm khối bao và bề ngang/cao của một đa giác — đủ để đặt và co nhãn. */
@@ -96,6 +98,7 @@ export function VenueMap2D({
   highlightedZones,
   hint,
   labelOf,
+  stockOf,
 }: VenueMap2DProps) {
   const zones = venue.zones
     .map((zone) => ({
@@ -128,9 +131,12 @@ export function VenueMap2D({
   // tràn ra đè lên khu ghế.
   const stageWidth =
     main.length > 0 ? Math.max(...main.map(([x]) => x)) - Math.min(...main.map(([x]) => x)) : 0;
-  const stageFont = Math.min(5.5, stageWidth / 6);
-  // Cỡ chữ nhãn khu theo cỡ cả sơ đồ (≈ 11 px trên khung rộng 700 px), rồi co cho vừa khối.
-  const labelMax = (maxX - minX) / 60;
+  const label = venue.stage.label;
+  const [stageTextX, stageTextZ] = label?.at ?? [stageX, stageZ];
+  const stageFont = label?.size ?? Math.min(5.5, stageWidth / 6);
+  // Cỡ chữ nhãn khu theo cỡ cả sơ đồ (≈ 11 px trên khung rộng 700 px), rồi co cho vừa khối. Khán
+  // phòng ít khu thì khu to — nhãn được phép to gấp đôi.
+  const labelMax = (maxX - minX) / (venue.categories.length <= 8 ? 36 : 60);
 
   return (
     <figure className={styles.map2d}>
@@ -147,19 +153,28 @@ export function VenueMap2D({
               : `${name} · ${category.name}`
             : `${zone.name} · không mở bán`;
           const picked = code !== null && (highlightedZones?.has(code) ?? false);
+          const stock = code !== null ? stockOf?.(code) : undefined;
           const shape = (
             <polygon
               points={points(polygon)}
               fill={category?.color ?? UNSOLD}
-              fillOpacity={category ? 0.92 : 0.55}
+              fillOpacity={stock ? 0.22 : category ? 0.92 : 0.55}
               stroke={picked ? '#ffffff' : '#070913'}
               strokeWidth={picked ? 3 : 0.45}
               vectorEffect={picked ? 'non-scaling-stroke' : undefined}
             >
-              <title>{label}</title>
+              <title>
+                {stock ? `${label} · ${stock === 'held' ? 'tạm hết vé' : 'hết vé'}` : label}
+              </title>
             </polygon>
           );
-          if (!interactive || code === null) return <g key={zone.id}>{shape}</g>;
+          if (!interactive || code === null || stock) {
+            return (
+              <g key={zone.id} data-zone-code={code ?? undefined} data-stock={stock}>
+                {shape}
+              </g>
+            );
+          }
           const select = () => onSelectZone(code);
           return (
             <g
@@ -241,18 +256,35 @@ export function VenueMap2D({
             <title>{tower.name}</title>
           </rect>
         ))}
+        {venue.obstructions.map((tower) =>
+          Math.min(...tower.size) >= 1.5 ? (
+            <text
+              key={`label-${tower.id}`}
+              x={tower.center[0]}
+              y={tower.center[1]}
+              fontSize={Math.min(tower.size[1] * 0.45, tower.size[0] / (tower.name.length * 0.7))}
+              fontWeight={700}
+              fill="#c9cfe3"
+              textAnchor="middle"
+              dominantBaseline="central"
+              pointerEvents="none"
+            >
+              {tower.name}
+            </text>
+          ) : null,
+        )}
 
         {main.length > 0 ? (
           <text
-            x={stageX}
-            y={stageZ}
+            x={stageTextX}
+            y={stageTextZ}
             fontSize={stageFont}
             fontWeight={700}
             fill="#070913"
             textAnchor="middle"
             dominantBaseline="central"
           >
-            SÂN KHẤU
+            {label?.text ?? 'SÂN KHẤU'}
           </text>
         ) : null}
       </svg>

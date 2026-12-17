@@ -17,12 +17,21 @@ import {
   type ZonePrice,
 } from '@nexaticket/ui/zone-pricing';
 import Link from 'next/link';
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import styles from './seat-map-preview.module.css';
 import { SEAT_MAP_VIEW_LABEL, resolveSeatMapViews, type SeatMapView } from './seat-map-views';
 import type { ZonePricing } from './venue-3d/fromFloorPlan';
 import { Venue3DSeatView, useEventVenue3D } from './venue-3d/Venue3DPanel';
 import { VenueMap2D } from './venue-3d/VenueMap2D';
+import { ImageZoneOverlay } from './venue-3d/ImageZoneOverlay';
 import { zoneColorsOf } from './venue-3d/binding';
 import { ZoomableMapImage } from './ZoomableMapImage';
 import { useSaleClock } from '@/lib/use-sale-clock';
@@ -106,6 +115,7 @@ export function EventSeatMapPreview({
     seatMapImageUrl,
     floorPlan,
     handBuilt,
+    imageInteractive: handBuilt && modelled?.venue.imagePlan !== undefined,
   });
   const binding = views.includes('3d') ? modelled : null;
   const available = views.filter((option) => option !== '3d' || binding !== null);
@@ -151,8 +161,22 @@ export function EventSeatMapPreview({
 
   let figure: ReactNode = null;
   if (view === 'image' && seatMapImageUrl) {
+    const overlay =
+      handBuilt && modelled?.venue.imagePlan ? (
+        <ImageZoneOverlay
+          binding={modelled}
+          selected={highlighted}
+          onSelectZone={toggle}
+          labelOf={(code) => priceByZone.get(code)?.name}
+        />
+      ) : undefined;
     figure = (
-      <ZoomableMapImage src={seatMapImageUrl} alt="Sơ đồ khu vực ghế" onRatio={setImageRatio} />
+      <ZoomableMapImage
+        src={seatMapImageUrl}
+        alt="Sơ đồ khu vực ghế"
+        onRatio={setImageRatio}
+        overlay={overlay}
+      />
     );
   } else if (view === '2d' && handBuilt && modelled) {
     figure = (
@@ -208,7 +232,8 @@ export function EventSeatMapPreview({
     : '#thong-tin-ve';
   // Ảnh do ban tổ chức tải lên tự tô màu theo ý họ; hệ thống không biết màu nào trên ảnh là hạng
   // nào, nên khi đang xem ảnh thì không hiện chấm màu (một chấm sai màu còn tệ hơn không có chấm).
-  const showColors = view === '2d' || view === '3d';
+  const showColors =
+    view === '2d' || view === '3d' || (handBuilt && modelled?.venue.imagePlan !== undefined);
   const portrait = view === 'image' && imageRatio !== null && imageRatio < 0.95;
 
   return (
@@ -309,6 +334,15 @@ function ZonePrices({
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
   const searchId = useId();
+  // Chọn khu trên sơ đồ thì cuộn bảng giá tới đúng dòng đó — bảng dài cuộn trong khung riêng, dòng
+  // vừa chọn có thể đang nằm khuất. `nearest`: dòng đã thấy thì không xô trang.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!picked) return;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('li[data-zone-code]') ?? [];
+    const row = [...rows].find((item) => item.dataset.zoneCode === picked);
+    row?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [picked]);
   if (zones.length === 0) return null;
 
   const needle = fold(query);
@@ -343,6 +377,7 @@ function ZonePrices({
         </div>
       ) : null}
       <ul
+        ref={listRef}
         className={styles.prices}
         aria-label="Hạng vé"
         data-collapsed={collapsed ? 'true' : undefined}
@@ -352,7 +387,7 @@ function ZonePrices({
           // Dòng phụ chỉ khi tên hạng vé nói thêm điều gì so với tên khu.
           const extra = extraTierLabels(price);
           return (
-            <li key={zoneCode}>
+            <li key={zoneCode} data-zone-code={zoneCode}>
               <button
                 type="button"
                 className={styles.priceRow}
