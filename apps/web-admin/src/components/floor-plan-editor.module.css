@@ -173,3 +173,14 @@
   stroke: var(--nt-primary, currentColor);
   stroke-width: 0.2;
 }
+
+/* Hộp thoại chứa trình sửa: khung 560px mặc định của Modal chỉ chừa ~200px cho khung vẽ, không đủ
+   để kéo khu hay nhìn ảnh nền. `dialog.` để thắng `.modal` bất kể thứ tự nạp CSS. */
+dialog.editorDialog {
+  width: min(1280px, calc(100vw - 32px));
+  max-width: none;
+}
+
+dialog.editorDialog .canvas {
+  height: clamp(420px, 70vh, 820px);
+}

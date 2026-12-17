@@ -30,7 +30,7 @@ import {
 } from '@nexaticket/ui';
 import { useMemo, useState } from 'react';
 import { LayoutGrid, MapPin, Plus } from 'lucide-react';
-import { FloorPlanEditor } from '@/components/FloorPlanEditor';
+import { FloorPlanEditor, floorPlanDialogClassName } from '@/components/FloorPlanEditor';
 import { OrganizationGate } from '@/components/OrganizationGate';
 
 /**
@@ -252,6 +252,7 @@ function VenuesContent({ organization }: { organization: OrganizationSummary }) 
         <Modal
           open
           dismissible={false}
+          className={floorPlanDialogClassName}
           onClose={() => setPlanFor(null)}
           title={`Sơ đồ · ${planFor.name}`}
           footer={
