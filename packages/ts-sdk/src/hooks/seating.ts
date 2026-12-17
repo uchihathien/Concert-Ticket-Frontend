@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   configureVenueZones,
   getSeatMapImages,
@@ -58,6 +58,9 @@ export function useFloorPlanPreview(
     // Bản nháp là đầu vào thuần: cùng một bản nháp luôn cho cùng một mặt bằng, nên không có lý do
     // hỏi lại.
     staleTime: staleTime.FLOOR_PLAN,
+    // Mỗi lần kéo/sửa là một bản nháp mới, tức một khoá truy vấn mới. Không giữ bản cũ thì trong
+    // lúc chờ server, trình sửa thay khung vẽ bằng khung chờ — cú kéo đang dở bị cắt ngang.
+    placeholderData: keepPreviousData,
   });
 }
 

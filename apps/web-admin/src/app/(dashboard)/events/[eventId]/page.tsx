@@ -5,6 +5,7 @@ import {
   useAdminEvent,
   useCreateSession,
   useCreateTicketType,
+  useCreateZone,
   useDeleteSession,
   useDeleteTicketType,
   usePublishEvent,
@@ -14,6 +15,7 @@ import {
   type AdminEventDetail,
   type AdminSession,
   type AdminTicketType,
+  type AdminVenue,
   type AdminZone,
   type OrganizationSummary,
 } from '@nexaticket/ts-sdk';
@@ -288,6 +290,7 @@ function EventDetailContent({
           session={priceForm.session}
           ticketType={priceForm.ticketType}
           zones={unpricedZones(event, priceForm.session)}
+          venue={event.venue}
           onClose={() => setPriceForm(null)}
         />
       ) : null}
@@ -382,14 +385,7 @@ function SessionPanel({
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
-            disabled={!editable || missing.length === 0}
-            title={
-              noZones
-                ? 'Địa điểm chưa có khu nào. Thêm khu ở trang Địa điểm trước.'
-                : missing.length === 0
-                  ? 'Mọi khu đã có giá. Thêm khu ở trang Địa điểm để có thêm hạng vé.'
-                  : undefined
-            }
+            disabled={!editable}
             onClick={onAddPrice}
           >
             Thêm hạng vé
@@ -421,13 +417,8 @@ function SessionPanel({
         emptyDescription={
           noZones ? (
             <>
-              Mỗi hạng vé là giá của một khu, nên phải có khu trước. Ảnh sơ đồ chỉ để khách xem, không
-              tự tạo khu. Vào trang{' '}
-              <Link href="/venues" className="font-semibold text-primary-text underline">
-                Địa điểm
-              </Link>
-              , mở địa điểm «{event.venue.name}» và thêm khu (khu ngồi: số hàng × ghế; khu đứng: sức
-              chứa), rồi quay lại đây.
+              Mỗi hạng vé là giá của một khu. Ảnh sơ đồ chỉ để khách xem, không tự tạo khu. Bấm “Thêm
+              hạng vé” để tạo khu (khu ngồi: số hàng × ghế; khu đứng: sức chứa) và đặt giá luôn.
             </>
           ) : (
             'Suất này chưa bán được vé nào. Thêm hạng vé để đặt giá cho từng khu của địa điểm.'
@@ -483,12 +474,7 @@ function SessionPanel({
           {missing.length === 0 ? (
             <>
               Mọi khu của địa điểm đều đã có giá ở suất này — mỗi khu chỉ có một hạng vé mỗi suất.
-              Địa điểm có {formatNumber(event.venue.zones.length)} khu; muốn thêm hạng vé, thêm khu ở
-              trang{' '}
-              <Link href="/venues" className="font-semibold text-primary-text underline">
-                Địa điểm
-              </Link>
-              .
+              Bấm “Thêm hạng vé” để tạo khu mới kèm giá ngay tại đây.
             </>
           ) : ( // Liệt kê hết 91 tên khu cho ra một đoạn văn 1.800 ký tự mà không ai đọc. Nêu vài cái
               // đầu để nhận ra dãy nào còn thiếu, còn con số mới là thứ cần biết.
@@ -638,6 +624,7 @@ function TicketTypeDialog({
   session,
   ticketType,
   zones,
+  venue,
   onClose,
 }: {
   organizationId: string;
@@ -645,21 +632,62 @@ function TicketTypeDialog({
   session: AdminSession;
   ticketType: AdminTicketType | null;
   zones: AdminZone[];
+  venue: AdminVenue;
   onClose: () => void;
 }) {
   const toast = useToast();
   const create = useCreateTicketType(organizationId, eventId, session.id);
   const update = useUpdateTicketType(organizationId, eventId);
-  const pending = create.isPending || update.isPending;
+  const createZone = useCreateZone(organizationId, venue.id);
+  const pending = create.isPending || update.isPending || createZone.isPending;
 
+  // Hết khu chưa có giá thì mở thẳng chế độ tạo khu: đó là lý do duy nhất người ta bấm nút lúc này.
+  const [newZone, setNewZone] = useState(zones.length === 0);
+  const [kind, setKind] = useState<'SEATED' | 'STANDING'>('SEATED');
+  const [newZoneName, setNewZoneName] = useState('');
+  // Khu tạo xong nhưng khai giá hỏng: nhớ id để bấm Lưu lần nữa không tạo trùng khu.
+  const [createdZoneId, setCreatedZoneId] = useState<string | null>(null);
   const [zoneId, setZoneId] = useState(zones[0]?.id ?? '');
   const [price, setPrice] = useState(String(ticketType?.priceVnd ?? ''));
   const zone = zones.find((item) => item.id === zoneId);
 
-  const submit = (formData: FormData) => {
+  const submit = async (formData: FormData) => {
     const name = String(formData.get('name') ?? '').trim();
     const priceVnd = Number(String(formData.get('priceVnd') ?? '').trim());
     if (!Number.isFinite(priceVnd)) return;
+
+    let venueZoneId = zoneId;
+    if (!ticketType && newZone) {
+      if (createdZoneId) {
+        venueZoneId = createdZoneId;
+      } else {
+        const number = (key: string) => {
+          const raw = String(formData.get(key) ?? '').trim();
+          return raw === '' ? undefined : Number(raw);
+        };
+        try {
+          // Cùng API với nút “Thêm khu vực” ở trang Địa điểm: thêm khu không bị chặn khi địa điểm
+          // từng có sự kiện mở bán (chỉ sửa/xoá khu cũ mới bị chặn).
+          const created = await createZone.mutateAsync({
+            zoneCode: String(formData.get('zoneCode') ?? '')
+              .trim()
+              .toUpperCase(),
+            name: newZoneName.trim(),
+            kind,
+            // Gửi đúng bộ trường của loại khu đang chọn. Gửi thừa thì domain từ chối.
+            ...(kind === 'SEATED'
+              ? { rowCount: number('rowCount'), seatsPerRow: number('seatsPerRow') }
+              : { capacity: number('capacity') }),
+            sortOrder: venue.zones.length,
+          });
+          venueZoneId = created.id;
+          setCreatedZoneId(created.id);
+        } catch (error) {
+          toast.showError(error instanceof ApiError ? error : null);
+          return;
+        }
+      }
+    }
 
     const options = {
       onSuccess: onClose,
@@ -672,7 +700,7 @@ function TicketTypeDialog({
         options,
       );
     } else {
-      create.mutate({ venueZoneId: zoneId, name, priceVnd }, options);
+      create.mutate({ venueZoneId, name, priceVnd }, options);
     }
   };
 
@@ -702,6 +730,57 @@ function TicketTypeDialog({
             Khu <strong>{ticketType.zoneCode}</strong> · {ticketType.zoneName} ·{' '}
             {formatNumber(ticketType.capacity)} chỗ
           </p>
+        ) : newZone ? (
+          <fieldset className="grid gap-3 rounded-lg border border-border p-3">
+            <legend className="px-1 text-sm font-semibold">Khu mới của «{venue.name}»</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                name="zoneCode"
+                label="Mã khu"
+                required
+                maxLength={16}
+                pattern="[A-Za-z0-9_\-]+"
+                hint="Ví dụ: HERO, VIP-1."
+              />
+              <Input
+                label="Tên khu"
+                required
+                maxLength={100}
+                value={newZoneName}
+                onChange={(event) => setNewZoneName(event.target.value)}
+              />
+            </div>
+            <Select
+              label="Loại khu"
+              value={kind}
+              onChange={(event) => setKind(event.target.value as 'SEATED' | 'STANDING')}
+              options={[
+                { value: 'SEATED', label: 'Khu ngồi (hàng × ghế)' },
+                { value: 'STANDING', label: 'Khu đứng (sức chứa)' },
+              ]}
+            />
+            {kind === 'SEATED' ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Input name="rowCount" type="number" min={1} label="Số hàng" required />
+                <Input name="seatsPerRow" type="number" min={1} label="Số ghế mỗi hàng" required />
+              </div>
+            ) : (
+              <Input name="capacity" type="number" min={1} label="Sức chứa" required />
+            )}
+            <p className="m-0 text-[13px] text-muted">
+              Số chỗ của hạng vé lấy từ khu này. Khu được thêm vào địa điểm, dùng được cho mọi sự
+              kiện tại đây; vị trí trên sơ đồ chỉnh ở Địa điểm → Sơ đồ.
+            </p>
+            {zones.length > 0 ? (
+              <button
+                type="button"
+                className="justify-self-start text-sm text-primary-text underline"
+                onClick={() => setNewZone(false)}
+              >
+                Chọn khu có sẵn
+              </button>
+            ) : null}
+          </fieldset>
         ) : (
           <Select
             label="Khu vực"
@@ -714,19 +793,30 @@ function TicketTypeDialog({
                 item.kind === 'SEATED' ? item.seatCount : (item.capacity ?? 0),
               )} chỗ`,
             }))}
-            hint="Chỉ liệt kê khu chưa có giá ở suất này — mỗi khu chỉ có đúng một mức giá. Sức chứa lấy từ khu (số hàng × ghế, hoặc sức chứa khu đứng); muốn thêm khu hay đổi sức chứa, sửa ở trang Địa điểm."
+            hint={
+              <>
+                Chỉ liệt kê khu chưa có giá ở suất này — mỗi khu chỉ có đúng một mức giá.{' '}
+                <button
+                  type="button"
+                  className="text-primary-text underline"
+                  onClick={() => setNewZone(true)}
+                >
+                  + Tạo khu mới
+                </button>
+              </>
+            }
           />
         )}
 
         <Input
           // `key` để ô tên nạp lại mặc định khi đổi khu; không có nó thì defaultValue đứng yên ở
           // khu chọn đầu tiên.
-          key={zoneId}
+          key={newZone ? 'new-zone' : zoneId}
           name="name"
           label="Tên hạng vé"
           required
           maxLength={100}
-          defaultValue={ticketType?.name ?? zone?.name ?? ''}
+          defaultValue={ticketType?.name ?? (newZone ? '' : (zone?.name ?? ''))}
           hint="Tên khách nhìn thấy khi chọn chỗ, ví dụ “Hạng A” hay “VIP”."
         />
 

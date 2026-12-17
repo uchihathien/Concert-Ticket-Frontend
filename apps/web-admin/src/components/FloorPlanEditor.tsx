@@ -18,6 +18,9 @@ import { Button, ErrorState, Input, Select, Skeleton, cx, useDebouncedValue, use
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './floor-plan-editor.module.css';
 
+/** Gắn vào `className` của Modal chứa trình sửa để có đủ chỗ cho khung vẽ. */
+export const floorPlanDialogClassName = styles.editorDialog;
+
 export interface FloorPlanEditorProps {
   organizationId: string;
   venue: AdminVenue;
@@ -261,6 +264,13 @@ function PlanCanvas({
   const dragRef = useRef<{ zoneCode: string; x: number; y: number; originX: number; originY: number } | null>(
     null,
   );
+  // Độ dời của khu đang kéo, vẽ ngay tại chỗ. Server chỉ được hỏi một lần khi thả chuột: hỏi theo
+  // từng nhịp di chuột thì khu đứng yên cho tới khi mạng trả lời, và trông như không kéo được.
+  // Giữ độ dời sau khi thả cho tới khi bản xem trước mới về, để khu không giật ngược về chỗ cũ.
+  const [offset, setOffset] = useState<{ zoneCode: string; dx: number; dy: number } | null>(null);
+  useEffect(() => {
+    if (!dragRef.current) setOffset(null);
+  }, [plan]);
 
   const traceHeight = trace ? trace.width / trace.aspect : 0;
   // Khung nhìn phải ôm cả ảnh nền, không thì phần ảnh nằm ngoài các khu bị cắt và không đồ được.
@@ -294,16 +304,29 @@ function PlanCanvas({
         const scale = Math.max(rect.width / box.width, rect.height / box.height);
         const dx = (event.clientX - drag.x) * scale;
         const dy = (event.clientY - drag.y) * scale;
-
-        // Làm tròn 0,5 đơn vị: toạ độ lưu ở NUMERIC(8,2), và một khu đặt ở 12,3847 không chính xác
-        // hơn một khu đặt ở 12,5 — chỉ khó đọc hơn khi cần chỉnh tay.
-        onMove(drag.zoneCode, round(drag.originX + dx), round(drag.originY + dy));
+        setOffset({ zoneCode: drag.zoneCode, dx, dy });
       }}
       onPointerUp={() => {
+        const drag = dragRef.current;
         dragRef.current = null;
+        if (!drag || !offset || offset.zoneCode !== drag.zoneCode) {
+          setOffset(null);
+          return;
+        }
+        // Làm tròn 0,5 đơn vị: toạ độ lưu ở NUMERIC(8,2), và một khu đặt ở 12,3847 không chính xác
+        // hơn một khu đặt ở 12,5 — chỉ khó đọc hơn khi cần chỉnh tay.
+        const originX = round(drag.originX + offset.dx);
+        const originY = round(drag.originY + offset.dy);
+        if (originX === drag.originX && originY === drag.originY) {
+          setOffset(null);
+          return;
+        }
+        setOffset({ zoneCode: drag.zoneCode, dx: originX - drag.originX, dy: originY - drag.originY });
+        onMove(drag.zoneCode, originX, originY);
       }}
       onPointerCancel={() => {
         dragRef.current = null;
+        setOffset(null);
       }}
     >
       {trace?.url ? (
@@ -322,7 +345,15 @@ function PlanCanvas({
       <Stage plan={plan} />
 
       {plan.zones.map((zone) => (
-        <g key={zone.zoneCode} className={styles.zoneGroup}>
+        <g
+          key={zone.zoneCode}
+          className={styles.zoneGroup}
+          transform={
+            offset && offset.zoneCode === zone.zoneCode
+              ? `translate(${offset.dx} ${offset.dy})`
+              : undefined
+          }
+        >
           <path
             d={outlinePath(zone.outline)}
             className={cx(
