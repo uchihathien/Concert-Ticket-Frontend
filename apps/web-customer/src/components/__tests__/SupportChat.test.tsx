@@ -3,9 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupportChat } from '../SupportChat';
 import { renderWithApi, type FakeCall } from './harness';
 
+// Đổi được giữa các test: "chưa đăng nhập" là một trường hợp nghiệm thu của trợ lý đặt vé.
+const auth = vi.hoisted(() => ({ state: 'authenticated' as 'authenticated' | 'unauthenticated' }));
+
 vi.mock('@nexaticket/auth/client', () => ({
-  useSessionState: () => ({ state: 'authenticated' }),
+  useSessionState: () => ({ state: auth.state }),
 }));
+
+// Mỗi test mở đầu bằng khách đã đăng nhập; chỉ test "chưa đăng nhập" đổi nó.
+beforeEach(() => {
+  auth.state = 'authenticated';
+});
 
 const chips = {
   kind: 'CHOICES',
@@ -63,6 +71,7 @@ function asked(calls: FakeCall[]) {
 
 describe('SupportChat — đặt vé bằng chip', () => {
   beforeEach(() => {
+    auth.state = 'authenticated';
     window.sessionStorage.clear();
     // jsdom không cài scrollTo cho phần tử; khung chat cuộn xuống tin mới nhất sau mỗi lượt.
     Element.prototype.scrollTo = vi.fn();
@@ -95,6 +104,53 @@ describe('SupportChat — đặt vé bằng chip', () => {
 
     await waitFor(() => expect(asked(calls)).toContain('Đổi lựa chọn'));
     expect(await screen.findByText('Bạn chọn hạng vé nào?')).toBeInTheDocument();
+  });
+});
+
+describe('SupportChat — đề xuất hết hạn', () => {
+  beforeEach(() => {
+    auth.state = 'authenticated';
+    window.sessionStorage.clear();
+    Element.prototype.scrollTo = vi.fn();
+  });
+
+  it('đề xuất quá hạn hiện nút Đặt lại, bấm là gửi câu dựng lại đơn cũ', async () => {
+    const expired = { ...proposal, expiresAt: new Date(Date.now() - 1_000).toISOString() };
+    const { calls } = mount([expired, proposal]);
+
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'đặt 2 vé VIP' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    expect(await screen.findByText(/Đề xuất đã hết hạn/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt lại' }));
+
+    await waitFor(() => expect(asked(calls)).toEqual(['đặt 2 vé VIP', 'Đặt lại như cũ']));
+  });
+
+  it('thẻ đề xuất còn hạn gợi ý cách sửa bằng lời', async () => {
+    mount([proposal]);
+
+    fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'đặt 2 vé VIP' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    expect(await screen.findByText(/đổi thành 3 vé/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đặt lại' })).not.toBeInTheDocument();
+  });
+});
+
+describe('SupportChat — chưa đăng nhập', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    Element.prototype.scrollTo = vi.fn();
+    auth.state = 'unauthenticated';
+  });
+
+  it('mời đăng nhập thay vì cho gõ rồi báo lỗi; không gọi API nào', async () => {
+    const { calls } = mount([proposal]);
+
+    expect(await screen.findByRole('link', { name: 'Đăng nhập để bắt đầu' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Tin nhắn')).not.toBeInTheDocument();
+    expect(asked(calls)).toEqual([]);
   });
 });
 

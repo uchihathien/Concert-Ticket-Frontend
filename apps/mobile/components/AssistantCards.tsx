@@ -27,6 +27,9 @@ import { formatVnd } from '@nexaticket/ui/format';
 /** Câu nút "Đổi lựa chọn" gửi đi — server nhận đúng câu này (ChatBookingFlow). */
 export const CHANGE_SELECTION = 'Đổi lựa chọn';
 
+/** Câu nút "Đặt lại" (đề xuất hết hạn) gửi đi — server dựng lại đúng đề xuất vừa hết hạn, không hỏi lại gì. */
+export const REBOOK = 'Đặt lại như cũ';
+
 export function ChoicesCardView({
   card,
   busy,
@@ -121,7 +124,10 @@ export function ProposalCardView({
       <Text style={styles.total}>Tạm tính {formatVnd(card.totalVnd)}</Text>
 
       {state === 'expired' ? (
-        <Text style={styles.cardNote}>Đề xuất đã hết hạn — bạn hỏi lại trợ lý nhé.</Text>
+        <>
+          <Text style={styles.cardNote}>Đề xuất đã hết hạn — chưa giữ chỗ nào. Đặt lại một cú bấm nhé.</Text>
+          <PrimaryButton label="Đặt lại" disabled={busy} onPress={() => onSend(REBOOK)} />
+        </>
       ) : typeof state === 'object' ? (
         <>
           <Text style={styles.cardError}>{state.rejected}</Text>
