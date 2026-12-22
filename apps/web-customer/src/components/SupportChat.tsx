@@ -603,9 +603,17 @@ function ProposalCard({
       <p className={styles.cardTotal}>Tổng {formatVnd(card.totalVnd)}</p>
 
       {state.kind === 'expired' ? (
-        <p className={styles.cardDone} role="status">
-          Đề xuất đã hết hạn — hỏi lại trợ lý nhé.
-        </p>
+        <>
+          <p className={styles.cardDone} role="status">
+            Đề xuất đã hết hạn — chưa giữ chỗ nào. Đặt lại một cú bấm nhé.
+          </p>
+          <div className={styles.cardActions}>
+            {/* Server dựng lại đúng sự kiện, suất, hạng và số vé của đề xuất vừa hết hạn (ChatBookingFlow). */}
+            <Button disabled={busy} onClick={() => onSend(REBOOK)}>
+              Đặt lại
+            </Button>
+          </div>
+        </>
       ) : state.kind === 'rejected' ? (
         <>
           <p className={styles.cardError} role="status">
@@ -627,7 +635,7 @@ function ProposalCard({
             Còn {formatMmSs(remaining)}
           </p>
           <p className={styles.cardHint}>
-            Bấm <strong>Đồng ý</strong> để mình giữ chỗ.
+            Bấm <strong>Đồng ý</strong> để mình giữ chỗ. Muốn đổi, cứ nhắn (vd. “đổi thành 3 vé”, “loại rẻ hơn”).
           </p>
           <div className={styles.cardActions}>
             <Button
@@ -660,6 +668,12 @@ function ProposalCard({
  * lại hạng vé, giữ sự kiện, suất và số vé.
  */
 const CHANGE_SELECTION = 'Đổi lựa chọn';
+
+/**
+ * Câu nút "Đặt lại" (đề xuất hết hạn) gửi đi. Server nhận đúng câu này: dựng lại đề xuất giống hệt từ đề xuất
+ * gần nhất của phiên — không hỏi lại sự kiện, suất, hạng hay số vé.
+ */
+const REBOOK = 'Đặt lại như cũ';
 
 /**
  * Thẻ chip: trợ lý cần khách chọn sự kiện, suất, hạng vé hoặc số vé.
