@@ -1,28 +1,28 @@
 /*
  * "Khám phá theo thể loại" — concept CINEMATIC DISCOVERY. Xem `CategoryDiscovery.tsx`.
  *
- * Bảng màu riêng của khối (dải sáng giữa trang tối), khai làm biến cục bộ để không lẫn vào token
- * chung: nền sáng #F7F7F5, thẻ than #111318, chữ mực #17191F, nhấn lime #D9FF57. Lime CHỈ đứng
- * trên nền tối của thẻ (số thứ tự, mũi tên) — trên nền sáng nó gần như không đọc được.
+ * Khối này nằm trên cùng nền tối với băng rôn (token `--nt-bg` của tông Framer), không còn là một
+ * dải sáng riêng. Chữ dùng `--nt-text` / `--nt-text-muted`; số thứ tự và mũi tên trên thẻ màu trắng.
  */
 
 .band {
-  --cd-bg: #f7f7f5;
+  --cd-bg: var(--nt-bg);
   --cd-card: #111318;
   --cd-card-2: #202127;
-  --cd-ink: #17191f;
-  --cd-ink-muted: #5c5f67;
-  --cd-accent: #d9ff57;
+  --cd-ink: var(--nt-text);
+  --cd-ink-muted: var(--nt-text-muted);
+  --cd-accent: #fff;
   --cd-radius: 16px;
   --cd-gap: 16px;
-  --cd-gutter: 24px;
+  /* Cùng lề với `.container` của trang chủ (đổi 24px → 16px ở màn hẹp) để mép trái thẳng hàng. */
+  --cd-gutter: var(--gutter, 24px);
   --cd-ease: cubic-bezier(0.22, 0.7, 0.18, 1);
 
+  /* Cùng nhịp với các khối khác: không còn dải nền riêng nên không cần đệm trên/dưới thêm. */
   margin-top: var(--fx-section);
-  padding-block: clamp(56px, 7vw, 112px);
   background: var(--cd-bg);
   color: var(--cd-ink);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .inner {
@@ -325,14 +325,14 @@
 
   .card:hover .arrow {
     transform: translateX(5px);
-    border-color: rgb(217 255 87 / 55%);
-    background: rgb(217 255 87 / 10%);
+    border-color: rgb(255 255 255 / 55%);
+    background: rgb(255 255 255 / 10%);
   }
 }
 
 .card:focus-visible .arrow {
   transform: translateX(5px);
-  border-color: rgb(217 255 87 / 55%);
+  border-color: rgb(255 255 255 / 55%);
 }
 
 /* Tablet: hai cột, thẻ âm nhạc trải trọn hàng đầu. ---------------------------------------------- */
@@ -372,7 +372,6 @@
 
 @media (max-width: 639px) {
   .band {
-    --cd-gutter: 16px;
     --cd-gap: 12px;
   }
 

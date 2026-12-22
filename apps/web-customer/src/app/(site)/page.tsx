@@ -16,7 +16,6 @@ import {
   isPurchasable,
   eventScheduleLabel,
   formatDate,
-  formatNumber,
   formatTime,
   formatVnd,
 } from '@nexaticket/ui';
@@ -34,11 +33,10 @@ import styles from './page.module.css';
  * Nhịp trang theo Framer: mỗi dải một tuyên bố, nền đen làm khoảng thở, và ĐÚNG HAI thẻ gradient
  * chen giữa để ngắt nhịp — ba thẻ trở lên là "moodboard", không còn là hệ thống nữa.
  *
- *   1. Mở đầu: tiêu đề cỡ áp phích + số liệu thật từ catalog + hai nút viên thuốc.
- *   2. Băng rôn xoay vòng — nằm trong màn hình đầu: nội dung vẫn đi trước thương hiệu.
- *   3. Dải sáng "khám phá theo thể loại" (`CategoryDiscovery`) → lưới "Mới mở bán" → dải "Bán chạy".
- *   4. Hai thẻ gradient: trợ lý AI và lối vào cho ban tổ chức.
- *   5. Các dải theo thể loại → "Sắp diễn ra" dạng lịch diễn (đổi chế độ hiển thị để ngắt nhịp).
+ *   1. Băng rôn xoay vòng ngay dưới header — nội dung đi trước thương hiệu.
+ *   2. "Khám phá theo thể loại" (`CategoryDiscovery`, nền tối như phần còn lại) → lưới "Mới mở bán" → dải "Bán chạy".
+ *   3. Hai thẻ gradient: trợ lý AI và lối vào cho ban tổ chức.
+ *   4. Các dải theo thể loại → "Sắp diễn ra" dạng lịch diễn (đổi chế độ hiển thị để ngắt nhịp).
  *
  * Mỗi khối là **một truy vấn thật có nghĩa**, không phải cắt một danh sách rồi đặt bốn cái tên
  * khác nhau. Cụ thể:
@@ -52,7 +50,6 @@ import styles from './page.module.css';
  *   sắp ở đây, trên một lượt lấy có giới hạn (backend chặn trần `size` ở 60). Khi catalog vượt 60
  *   sự kiện đang bán thì khối này chỉ đúng trong phạm vi đó — cần thêm `sort=startsAt` ở backend
  *   để làm cho tử tế.
- * - Dòng số liệu ở đầu trang — `total` và `cities` của chính lượt gọi trên, không đếm tay.
  */
 
 /** Backend đặt Cache-Control 2 phút; ISR ở đây khớp theo để hai lớp cache không đá nhau. */
@@ -249,35 +246,10 @@ export default async function HomePage() {
     imageUrl: event.posterUrl ?? undefined,
   }));
 
-  const summary = [
-    `${formatNumber(latest.total)} sự kiện`,
-    latest.cities.length > 1 ? `${latest.cities.length} thành phố` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <main data-theme="framer" className={styles.page}>
-      <section className={`${styles.container} ${styles.intro}`} aria-labelledby="home-title">
-        <div>
-          {latest.total > 0 ? <p className={styles.eyebrow}>{summary}</p> : null}
-          {/* Hai tông trong một tiêu đề: dòng sau lùi về ink-muted — phân cấp bằng sáng/tối,
-              không bằng màu, đúng tinh thần Framer. */}
-          <h1 id="home-title" className={styles.display}>
-            Đêm nay <span className={styles.displayMuted}>có gì hay?</span>
-          </h1>
-        </div>
-        <div className={styles.introAside}>
-          <p className={styles.lead}>Tìm show, chọn ghế, nhận vé điện tử — chỉ trong vài phút.</p>
-          {/* Một nút duy nhất: "Vé của tôi" đã có trên header và bottom nav, nhắc lại lần thứ ba ở
-              đây chỉ tranh chỗ với nút chính. */}
-          <div className={styles.actions}>
-            <Link className={`${styles.pill} ${styles.pillPrimary}`} href="/events">
-              Tìm sự kiện
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* Không còn tiêu đề hiển thị, nhưng trang vẫn cần một <h1> cho trình đọc màn hình. */}
+      <h1 className={styles.srOnly}>NexaTicket — vé ca nhạc, sân khấu, thể thao</h1>
 
       {slides.length > 0 ? (
         <section className={`${styles.container} ${styles.showcase}`}>
